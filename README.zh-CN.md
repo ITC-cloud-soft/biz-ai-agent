@@ -17,6 +17,12 @@
 [使用手册](docs/MANUAL.md) · [幻灯片](docs/MANUAL.pptx) ·
 [框架：biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
 
+![AI Agent，像 Web 应用一样开放：用自己的话描述业务，AI 编程工具来构建；代码是你 git 里的普通 Node.js 项目；像网站一样部署，模型由你选；员工在常用的聊天里按本人权限使用](docs/images/open-agent-zh.gif)
+
+**像 Web 应用一样开放。** 就像 Web 应用归你自己所有一样，AI agent 也归你自己：代码在你自己的 git 里，运行在你的服务器上、
+用你选的模型；就像任何浏览器都能打开 Web 应用一样，员工从任何聊天工具（13 种 SNS）都能使用它。没有封闭平台，也没有拖拽式
+流程编辑器。
+
 biz-ai-agent 是一个完整的 AI agent 框架。agent 是在员工平常用的聊天工具（LINE、Slack、Teams、企业微信、钉钉、飞书等 13 种
 SNS）里工作的 AI 员工：**以员工本人的权限**根据公司文档回答问题，把审批卡片发给该批的人，解释"这件事为什么发给我？"，并做报告。
 **业务系统始终是数据正本，由人来决定。**

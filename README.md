@@ -17,6 +17,12 @@
 [Manual (Chinese)](docs/MANUAL.md) · [Slides](docs/MANUAL.pptx) ·
 [Framework: biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
 
+![An AI agent, as open as a web app: describe the business and an AI coding tool builds it; the code is an ordinary Node.js project in your git; deploy it like a website with the model you choose; staff use it in their own chat with their own rights](docs/images/open-agent-en.gif)
+
+**Open, like a web app.** You own an AI agent the way you own a web application: the code is in your git, it runs on your
+server with the model you choose, and staff reach it from any chat (13 SNS) the way people reach a web app from any browser.
+No closed platform, no drag-and-drop flow editor.
+
 biz-ai-agent is a complete AI agent framework. An agent is an AI employee that works in your staff's own chat (LINE, Slack,
 Teams, WeCom, DingTalk, Feishu and more — 13 SNS): it answers from company documents **with each employee's own rights**, sends
 approval cards to the right person, explains *"why did this reach me?"*, and reports — while **your business system stays the

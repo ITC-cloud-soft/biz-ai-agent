@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An AI agent, as open as a web app.</title>
+<style>
+  :root { --ink: #0f1b2d; --muted: #5b6677; --line: #d9dee6; --chat: #eef1f5; --me: #d7f5dc; --ok: #1f8f4e; --accent: #2f6fde; --green: #6fd39a; }
+  * { box-sizing: border-box; }
+  :root { --ui: "Segoe UI", system-ui, -apple-system, "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Microsoft YaHei UI", "PingFang SC", sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, "Yu Gothic UI", "Microsoft YaHei UI", monospace; }
+  :root:lang(zh-CN) { --ui: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace; }
+  html, body { margin: 0; background: #ffffff; font-family: var(--ui); color: var(--ink); }
+  #stage { position: relative; width: 800px; height: 520px; overflow: hidden; background: #f6f7f9; margin: 0 auto; }
+  .left { position: absolute; left: 0; top: 0; bottom: 0; width: 360px; padding: 30px 24px 22px 28px; background: var(--ink); color: #fff; }
+  .left h1 { margin: 0 0 18px; font-size: 25px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+  .step { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 11px; font-size: 13.5px; line-height: 1.35; color: #8d99ad; }
+  .step b { flex: none; width: 22px; height: 22px; border-radius: 11px; border: 2px solid #3a4a63; display: grid; place-items: center; font-size: 11.5px; color: #8d99ad; }
+  .step.on { color: #fff; } .step.on b { border-color: var(--green); color: var(--ink); background: var(--green); }
+  .step.past { color: #c9d2df; } .step.past b { border-color: var(--green); color: var(--green); }
+  .cmp { margin-top: 14px; padding-top: 10px; border-top: 1px solid #26354d; font-size: 11.5px; }
+  .cmp .r { display: grid; grid-template-columns: 70px 1fr 1.25fr; gap: 6px; padding: 3px 0; color: #6c7a90; }
+  .cmp .r.h { color: #8d99ad; font-weight: 700; letter-spacing: 0.02em; }
+  .cmp .r.h span:last-child { color: var(--green); }
+  .cmp .r.lit { color: #c9d2df; } .cmp .r.lit span:last-child { color: #fff; font-weight: 600; }
+  .foot { position: absolute; left: 28px; bottom: 12px; font-size: 10.5px; color: #6c7a90; }
+  .panel { position: absolute; left: 392px; top: 18px; width: 380px; height: 484px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--chat); }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .bar { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #1b2638; color: #8d99ad; font-size: 12px; font-family: var(--mono); }
+  .bar i { width: 10px; height: 10px; border-radius: 5px; background: #3a4a63; }
+  .bar span { margin-left: 8px; }
+  .bar.light { background: #fff; color: var(--muted); border-bottom: 1px solid var(--line); font-family: var(--mono); }
+  .bar .repo { margin: 0; padding: 2px 8px; border-radius: 10px; background: #e8eefb; color: var(--accent); font-size: 11.5px; }
+  .term { background: #0b1322; }
+  .term .body { padding: 14px 16px; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: #dbe3ef; }
+  .ln { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; }
+  .ln.you { color: #fff; } .ln.dim { color: #7f8ba0; } .ln.ok { color: var(--green); }
+  .pr { color: #7f8ba0; }
+  .caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: #dbe3ef; opacity: 0; }
+  .models { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #121d31; border: 1px solid #26354d; font-family: var(--ui); }
+  .mt { font-size: 12px; color: #c9d2df; margin-bottom: 8px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-style: normal; font-size: 11.5px; padding: 3px 9px; border-radius: 11px; border: 1px solid #3a4a63; color: #c9d2df; }
+  .tree { background: #fff; }
+  .tree .body { padding: 10px 14px; }
+  .file { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 8px 6px; border-bottom: 1px solid #eef1f5; font-size: 12.5px; }
+  .file b { font-family: var(--mono); font-weight: 600; color: var(--ink); font-size: 12.5px; }
+  .file span { color: var(--muted); font-size: 12px; text-align: right; }
+  .gitline { margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: #e4f5ea; color: var(--ok); font-weight: 600; font-size: 12.5px; text-align: center; }
+  .chat header { height: 58px; display: flex; gap: 10px; align-items: center; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--line); }
+  .av { width: 34px; height: 34px; border-radius: 17px; background: #1f8f4e; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  .who { font-weight: 700; font-size: 15px; } .sub { font-size: 11.5px; color: var(--muted); }
+  .msgs { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; overflow: hidden; }
+  .track { position: absolute; left: 0; right: 0; top: 0; padding: 12px 12px 14px; }
+  .chat .item { display: flex; margin: 0 0 9px; } .chat .item.me { justify-content: flex-end; } .chat .item.tag { justify-content: center; }
+  .bubble { max-width: 300px; padding: 8px 11px; border-radius: 14px; font-size: 13px; line-height: 1.45; background: #fff; border: 1px solid var(--line); }
+  .bubble.me { background: var(--me); border-color: #bfe8c7; border-bottom-right-radius: 4px; }
+  .bubble.bot { border-bottom-left-radius: 4px; }
+  .src { margin-top: 6px; font-size: 11.5px; color: var(--accent); }
+  .rights { font-size: 11.5px; color: var(--ok); background: #e4f5ea; border-radius: 10px; padding: 3px 10px; }
+  .item { opacity: 0; }
+  .typing { position: absolute; left: 12px; top: 0; display: flex; gap: 4px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; opacity: 0; }
+  .typing i { width: 6px; height: 6px; border-radius: 3px; background: #9aa4b2; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="left">
+    <h1>An AI agent,<br>as open as a web app.</h1>
+    <div class="step" data-step="0"><b>1</b><span>Describe the business: an AI coding tool builds it</span></div>
+    <div class="step" data-step="1"><b>2</b><span>Your code, in your git: an ordinary Node.js project</span></div>
+    <div class="step" data-step="2"><b>3</b><span>Deploy it like a website: your server, your model</span></div>
+    <div class="step" data-step="3"><b>4</b><span>Staff use it in their own chat, with their own rights</span></div>
+    <div class="cmp">
+      <div class="r h"><span></span><span>Web app</span><span>AI agent</span></div>
+      <div class="r" data-row="0"><span>Built with</span><span>your tools</span><span>your AI coding tool</span></div>
+      <div class="r" data-row="1"><span>Code</span><span>your git</span><span>your git</span></div>
+      <div class="r" data-row="2"><span>Runs on</span><span>your server</span><span>your server + model</span></div>
+      <div class="r" data-row="3"><span>Used from</span><span>any browser</span><span>any chat (13 SNS)</span></div>
+    </div>
+    <div class="foot">Illustration · examples/equipment-loans in this repository · fictional data</div>
+  </div>
+  <div class="panel">
+    <section class="scene term" data-start="0">
+      <header class="bar"><i></i><i></i><i></i><span>biz-ai-agent — AI coding tool</span></header>
+      <div class="body">
+        <div class="ln"><span class="pr">$</span> claude</div>
+        <div class="ln you"><span class="pr">&gt;</span> <span class="type" data-from="500" data-to="2600">Use the agent-builder skill to build an &quot;equipment loans&quot; agent: staff borrow laptops, projectors and cameras; a high-value item or a loan over 7 days needs a manager's approval.</span><i class="caret"></i></div>
+        <div class="ln dim item" data-at="2900">● agent-builder</div>
+        <div class="ln ok item" data-at="3300">✓ AGENT_PLAN.md: decisions, &quot;to confirm&quot;</div>
+        <div class="ln ok item" data-at="3750">✓ bridge.manifest.yaml: validate --strict → ok</div>
+        <div class="ln ok item" data-at="4200">✓ knowledge/ (en · ja · zh) + evals</div>
+        <div class="ln ok item" data-at="4650">✓ conformance 52 / 52</div>
+        <div class="ln ok item" data-at="5100">✓ npm test → 87 tests, 0 fail</div>
+      </div>
+    </section>
+    <section class="scene tree" data-start="6400">
+      <header class="bar light"><span class="repo">⎇ main</span><span>examples/equipment-loans</span></header>
+      <div class="body">
+        <div class="file item" data-at="6700"><b>AGENT_PLAN.md</b><span>the decisions</span></div>
+        <div class="file item" data-at="6960"><b>bridge.manifest.yaml</b><span>roles, events, tools</span></div>
+        <div class="file item" data-at="7220"><b>src/app.mjs</b><span>the business system</span></div>
+        <div class="file item" data-at="7480"><b>src/server.mjs</b><span>the entry point</span></div>
+        <div class="file item" data-at="7740"><b>knowledge/*.md</b><span>documents + who may read</span></div>
+        <div class="file item" data-at="8000"><b>evals/</b><span>eval questions</span></div>
+        <div class="file item" data-at="8260"><b>test/*.test.mjs</b><span>rules, permissions</span></div>
+        <div class="file item" data-at="8520"><b>README.md</b><span>how to run it</span></div>
+        <div class="gitline item" data-at="9000">git · pull requests · code review</div>
+      </div>
+    </section>
+    <section class="scene term" data-start="10600">
+      <header class="bar"><i></i><i></i><i></i><span>deploy</span></header>
+      <div class="body">
+        <div class="ln item" data-at="10900"><span class="pr">$</span> npm install</div>
+        <div class="ln item" data-at="11400"><span class="pr">$</span> NODE_ENV=production node src/server.mjs</div>
+        <div class="ln ok item" data-at="12000">✓ https://loans.example.com</div>
+        <div class="ln dim item" data-at="12100">  your domain, behind nginx / Caddy</div>
+        <div class="ln ok item" data-at="12600">✓ AI plane (DSH): one more process, 127.0.0.1 only</div>
+        <div class="models item" data-at="13100"><div class="mt">Conversation model — your choice</div><div class="chips"><i class="chip">OpenAI</i><i class="chip">Azure OpenAI</i><i class="chip">Anthropic</i><i class="chip">DeepSeek</i><i class="chip">self-hosted (vLLM …)</i></div></div>
+      </div>
+    </section>
+    <section class="scene chat" data-start="15000">
+      <header><div class="av">S</div><div><div class="who">Staff member</div><div class="sub">chat · Equipment Loans AI</div></div></header>
+      <div class="msgs"><div class="track">
+        <div class="item me" data-at="15500"><div class="bubble me">Can I borrow a camera for 10 days?</div></div>
+<div class="item" data-at="16300" data-typing="900"><div class="bubble bot">Yes, with approval: all cameras are high value, and 10 days is longer than 7, so a manager approves the loan. Request it in Equipment Loans — nobody approves their own loan.<div class="src">Sources: Equipment lending rules › When a loan needs approval</div></div></div>
+<div class="item me" data-at="18900"><div class="bubble me">How many high-value items may one person hold?</div></div>
+<div class="item" data-at="19700" data-typing="800"><div class="bubble bot">I could not find that in the documents you can read. A manager can tell you.</div></div>
+<div class="item tag" data-at="20900"><div class="rights">🔒 answered with the staff member's own rights</div></div>
+      </div><div class="typing"><i></i><i></i><i></i></div></div>
+    </section>
+  </div>
+</div>
+<script>
+(() => {
+  const S = {"scenes":[0,6400,10600,15000],"end":22500}
+  const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3))
+  const scenes = [...document.querySelectorAll('.scene')].map((sc) => ({ sc, start: +sc.dataset.start }))
+  const items = [...document.querySelectorAll('.item')].map((el) => ({ el, at: +el.dataset.at, typing: +(el.dataset.typing || 0) }))
+  const types = [...document.querySelectorAll('.type')].map((el) => ({ el, text: el.textContent, from: +el.dataset.from, to: +el.dataset.to, caret: el.nextElementSibling }))
+  const steps = [...document.querySelectorAll('.step')]
+  const rows = [...document.querySelectorAll('.cmp .r[data-row]')]
+  const chips = [...document.querySelectorAll('.chip')]
+  const chat = document.querySelector('.chat')
+  const track = chat.querySelector('.track')
+  const view = chat.querySelector('.msgs').clientHeight
+  const chatItems = [...chat.querySelectorAll('.item')].map((el) => ({ el, at: +el.dataset.at, typing: +(el.dataset.typing || 0), bottom: el.offsetTop + el.offsetHeight + 14 }))
+  const dots = chat.querySelector('.typing')
+  const chipAt = S.scenes[2] + 2700
+  function render(t) {
+    scenes.forEach((L, i) => {
+      const next = scenes[i + 1]?.start ?? Infinity
+      const vis = t >= L.start && t < next + 350 ? Math.min(ease((t - L.start) / 350), t >= next ? 1 - ease((t - next) / 350) : 1) : 0
+      L.sc.style.opacity = vis
+      L.sc.style.transform = 'translateX(' + (t < next ? (1 - ease((t - L.start) / 350)) * 24 : -ease((t - next) / 350) * 24) + 'px)'
+    })
+    for (const it of items) {
+      const k = ease((t - it.at - it.typing) / 300)
+      it.el.style.opacity = k
+      it.el.style.transform = 'translateY(' + (1 - k) * 8 + 'px)'
+    }
+    for (const ty of types) {
+      const n = Math.round(ty.text.length * Math.max(0, Math.min(1, (t - ty.from) / (ty.to - ty.from))))
+      ty.el.textContent = ty.text.slice(0, n)
+      ty.caret.style.opacity = t >= ty.from - 300 && t < ty.to + 300 && Math.floor(t / 400) % 2 === 0 ? 1 : t >= ty.from && t < ty.to ? 1 : 0
+    }
+    chips.forEach((c, i) => { const k = ease((t - chipAt - i * 140) / 250); c.style.opacity = 0.2 + 0.8 * k; c.style.borderColor = k > 0.5 ? '#6fd39a' : '#3a4a63' })
+    // the chat: the newest message stays in view; typing dots where the answer will appear
+    let prev = 0, target = 0, last = 0, typing = null
+    for (const it of chatItems) {
+      const shown = it.at + it.typing
+      if (it.typing && t >= it.at && t < shown) typing = it.el
+      if (t >= shown) { prev = target; target = Math.max(target, it.bottom - view); last = shown }
+    }
+    const scroll = prev + (target - prev) * ease((t - last) / 300)
+    track.style.transform = 'translateY(' + -scroll + 'px)'
+    dots.style.opacity = typing ? 1 : 0
+    if (typing) dots.style.top = Math.min(typing.offsetTop - scroll, view - 44) + 'px'
+    steps.forEach((el, i) => {
+      el.classList.toggle('on', t >= S.scenes[i] && (i === steps.length - 1 || t < S.scenes[i + 1]))
+      el.classList.toggle('past', t >= (S.scenes[i + 1] ?? Infinity))
+    })
+    rows.forEach((el, i) => el.classList.toggle('lit', t >= S.scenes[i] + 400))
+  }
+  window.__duration = S.end
+  window.__seek = (t) => render(t)
+  if (!/[?&]still\b/.test(location.search)) {
+    let t0 = null
+    const loop = (now) => { t0 ??= now; render((now - t0) % (S.end + 1500)); requestAnimationFrame(loop) }
+    requestAnimationFrame(loop)
+  } else render(S.end)
+})()
+</script>
+</body>
+</html>

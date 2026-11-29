@@ -25,7 +25,7 @@ One file (`src/app.mjs`), the kit's memory store, fictional data only.
 ```sh
 npm install                                                   # at the biz-ai-agent root
 npm run validate -w @biz-ai-agent/example-equipment-loans     # ok
-npm test -w @biz-ai-agent/example-equipment-loans             # 84 tests (conformance 52 / 52)
+npm test -w @biz-ai-agent/example-equipment-loans             # 87 tests (conformance 52 / 52)
 npm run evals -w @biz-ai-agent/example-equipment-loans        # the eval report
 npm start -w @biz-ai-agent/example-equipment-loans            # http://127.0.0.1:19760 (LOANS_WEB_URL: the web base in sources)
 ```
