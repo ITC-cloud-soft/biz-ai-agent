@@ -12,6 +12,11 @@
 
 **把任何 IT 系统变成 AI agent —— 一个业务系统 + 一个 DSH = 一个 AI 员工。**
 
+> **这个仓库是用 AI 编程工具造 agent 的起点。** 核心插件在 **[Biz AI（ITC-cloud-soft/biz-ai）](https://github.com/ITC-cloud-soft/biz-ai)**，这里是拷入的副本。
+> ⭐ 如果觉得有用，请到 **[Biz AI 点 Star](https://github.com/ITC-cloud-soft/biz-ai)** —— Star 请点在那边，这能帮其他 DSH 开发者找到它。
+
+▶ **[在浏览器里直接看 Biz AI —— 无需安装](https://biz-ai.myaiportal.net/zh/demo/speaks-first-zh.html)**
+
 [用 AI 编程工具造 agent](#用-ai-编程工具造-agent) ·
 [快速开始](#快速开始) ·
 [使用手册](docs/MANUAL.md) · [幻灯片](docs/MANUAL.pptx) ·
@@ -31,7 +36,7 @@ SNS）里工作的 AI 员工：**以员工本人的权限**根据公司文档回
 
 | 部分 | 内容 |
 |---|---|
-| **Biz Assistant Framework**（从 [biz-ai](https://github.com/ITC-cloud-soft/biz-ai) 拷入；包名 `@dsh-bridge/*`，fork 为 `@care/*`） | 业务系统一侧的 Bridge v1 和 server-kit；DSH（DeepSeek Harness）上的 AI 面：SNS 身份连携和连携码、业务工具、事件、通知、审批、长期记忆、AI 员工资料、文档读取、Web 助手；13 种 SNS 的 IM 网关 dsh-im；web-kit；DSH 网关；产品 profile；测试工具 |
+| **Biz AI**（从 [biz-ai](https://github.com/ITC-cloud-soft/biz-ai) 拷入；包名 `@dsh-bridge/*`，fork 为 `@care/*`） | 业务系统一侧的 Bridge v1 和 server-kit；DSH（DeepSeek Harness）上的 AI 面：SNS 身份连携和连携码、业务工具、事件、通知、审批、长期记忆、AI 员工资料、文档读取、Web 助手；13 种 SNS 的 IM 网关 dsh-im；web-kit；DSH 网关；产品 profile；测试工具 |
 | **agent 层**（本仓库自己的） | 按权限的**知识**（以提问者的权限检索，出处是业务画面）、**图谱**（"这件事为什么发给我？"）、**设置插件** `/agent-settings`（模型、文档、检索方式 BM25F / RAG / 知识图谱、SNS 审批和报告）、员工本人的 SNS 连携页 `/me/sns`、登录页、两个示例系统和 **agent-builder skill** |
 
 **模型可以自己选。** DeepSeek 只是默认值。对话模型在 DSH 的 Models 页面设置，可选 OpenAI、Azure OpenAI、Anthropic、DeepSeek、OpenAI 兼容网关或自建服务器（vLLM 等），由 DSH 自带的 `dsh-llm-pi-ai` 适配器连接。默认的检索（BM25F）不用模型；RAG 和知识图谱可以接任何 OpenAI 兼容或 Azure OpenAI 端点。
@@ -181,7 +186,7 @@ flowchart LR
 | `docs/` | 手册、设计、API · ★ GUIDELINE（日 / 英 / 中）、ARCHITECTURE 等 |
 | `e2e/run.mjs` | 真实 DSH 上的端到端测试 |
 
-★ = 由 [`scripts/sync-framework.mjs`](scripts/sync-framework.mjs) 从 Biz Assistant Framework 拷入的部分（来源 commit 见
+★ = 由 [`scripts/sync-framework.mjs`](scripts/sync-framework.mjs) 从 Biz AI 拷入的部分（来源 commit 见
 [`framework.sync.json`](framework.sync.json)）。不要在这里直接改：在框架（[biz-ai](https://github.com/ITC-cloud-soft/biz-ai)）里改好再同步
 （`npm run sync-framework -- --from <框架的克隆>`，见手册第 13 章）。
 

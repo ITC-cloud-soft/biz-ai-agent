@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "license": "Apache-2.0",
-  "description": "A complete AI agent framework: the Biz Assistant Framework (DSH core, dsh-im, memory, approvals, notify … copied in by scripts/sync-framework.mjs) plus the agent layer (knowledge, graph, settings)",
+  "description": "A complete AI agent framework: Biz AI (DSH core, dsh-im, memory, approvals, notify … copied in by scripts/sync-framework.mjs) plus the agent layer (knowledge, graph, settings)",
   "type": "module",
   "workspaces": [
     "packages/*",

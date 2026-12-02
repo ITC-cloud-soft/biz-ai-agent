@@ -12,6 +12,11 @@
 
 **Turn any IT system into an AI agent — one business system + one DSH = one AI employee.**
 
+> **This repository is the starting point for building an agent with an AI coding tool.** The core plugins live in **[Biz AI (ITC-cloud-soft/biz-ai)](https://github.com/ITC-cloud-soft/biz-ai)** and are copied in here.
+> ⭐ If this is useful, please **[star Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** — stars go there, and they help other DSH developers find it.
+
+▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**
+
 [Build an agent with an AI coding tool](#build-an-agent-with-an-ai-coding-tool) ·
 [Quick start](#quick-start) ·
 [Manual (Chinese)](docs/MANUAL.md) · [Slides](docs/MANUAL.pptx) ·
@@ -32,7 +37,7 @@ Everything is in this repository:
 
 | part | what |
 |---|---|
-| **Biz Assistant Framework** (copied in from [biz-ai](https://github.com/ITC-cloud-soft/biz-ai); packages `@dsh-bridge/*`, forks `@care/*`) | Bridge v1 and server-kit for the business system; the AI plane on DSH (DeepSeek Harness): SNS identity and link codes, business tools, events, notifications, approvals, long-term memory, the AI employee's profile, document reading, the web assistant; dsh-im, the IM gateway for 13 SNS; web-kit; the DSH gateway; the product profile; the test harness |
+| **Biz AI** (copied in from [biz-ai](https://github.com/ITC-cloud-soft/biz-ai); packages `@dsh-bridge/*`, forks `@care/*`) | Bridge v1 and server-kit for the business system; the AI plane on DSH (DeepSeek Harness): SNS identity and link codes, business tools, events, notifications, approvals, long-term memory, the AI employee's profile, document reading, the web assistant; dsh-im, the IM gateway for 13 SNS; web-kit; the DSH gateway; the product profile; the test harness |
 | **agent layer** (this repository's own) | permission-aware **knowledge** (search with the asker's rights, sources on the business screens), the **graph** ("why did this reach me?"), the **settings plugin** `/agent-settings` (models, documents, search method BM25F / RAG / knowledge graph, SNS approvals and reports), the employee's SNS link page `/me/sns`, the sign-in page, two example systems and the **agent-builder skill** |
 
 **Models: your choice.** DeepSeek is only the default. The conversation model is set on DSH's Models page: OpenAI, Azure OpenAI, Anthropic, DeepSeek, any OpenAI-compatible gateway or a self-hosted server (vLLM and the like), through the `dsh-llm-pi-ai` adapter that ships with DSH. The default search (BM25F) needs no model; RAG and the knowledge graph take any OpenAI-compatible or Azure OpenAI endpoint.
@@ -194,7 +199,7 @@ flowchart LR
 | `docs/` | the manual, designs and APIs · ★ GUIDELINE (ja / en / zh), ARCHITECTURE … |
 | `e2e/run.mjs` | the end-to-end run on a real DSH |
 
-★ = copied from the Biz Assistant Framework at the commit in [`framework.sync.json`](framework.sync.json) by
+★ = copied from Biz AI at the commit in [`framework.sync.json`](framework.sync.json) by
 [`scripts/sync-framework.mjs`](scripts/sync-framework.mjs). Do not edit those copies here: fix the framework
 ([biz-ai](https://github.com/ITC-cloud-soft/biz-ai)) and sync again (`npm run sync-framework -- --from <framework checkout>`; manual §13).
 

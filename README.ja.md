@@ -12,6 +12,11 @@
 
 **どんな IT システムも AI エージェントに — 業務システム 1 つ + DSH 1 つ = AI 社員 1 人。**
 
+> **このリポジトリは、AI コーディングツールでエージェントを作るための出発点です。** 中核のプラグインは **[Biz AI（ITC-cloud-soft/biz-ai）](https://github.com/ITC-cloud-soft/biz-ai)** にあり、ここに取り込んでいます。
+> ⭐ 役に立ちそうなら、**[Biz AI に Star](https://github.com/ITC-cloud-soft/biz-ai)** をお願いします。Star はあちらへ。ほかの DSH 開発者が見つけやすくなります。
+
+▶ **[Biz AI をブラウザで見る — インストール不要](https://biz-ai.myaiportal.net/demo/speaks-first-ja.html)**
+
 [AI コーディングツールでエージェントを作る](#ai-コーディングツールでエージェントを作る) ·
 [クイックスタート](#クイックスタート) ·
 [マニュアル（中国語）](docs/MANUAL.md) · [スライド](docs/MANUAL.pptx) ·
@@ -31,7 +36,7 @@ WeCom、DingTalk、Feishu など 13 種類の SNS）で働く AI 社員のこと
 
 | 部分 | 内容 |
 |---|---|
-| **Biz Assistant Framework**（[biz-ai](https://github.com/ITC-cloud-soft/biz-ai) から取り込み。パッケージ `@dsh-bridge/*`、フォーク `@care/*`） | 業務システム側の Bridge v1 と server-kit。DSH（DeepSeek Harness）上の AI 面：SNS の本人連携と連携コード、業務ツール、イベント、通知、承認、長期記憶、AI 社員のプロフィール、文書読み取り、Web アシスタント。13 種類の SNS の IM ゲートウェイ dsh-im。web-kit。DSH ゲートウェイ。製品プロファイル。テストツール |
+| **Biz AI**（[biz-ai](https://github.com/ITC-cloud-soft/biz-ai) から取り込み。パッケージ `@dsh-bridge/*`、フォーク `@care/*`） | 業務システム側の Bridge v1 と server-kit。DSH（DeepSeek Harness）上の AI 面：SNS の本人連携と連携コード、業務ツール、イベント、通知、承認、長期記憶、AI 社員のプロフィール、文書読み取り、Web アシスタント。13 種類の SNS の IM ゲートウェイ dsh-im。web-kit。DSH ゲートウェイ。製品プロファイル。テストツール |
 | **エージェント層**（このリポジトリ独自） | 権限を守る**ナレッジ**（質問者の権限で検索し、出典は業務画面）、**グラフ**（「なぜ自分に届いたのか」）、**設定プラグイン** `/agent-settings`（モデル、文書、検索方式 BM25F / RAG / ナレッジグラフ、SNS の承認と報告）、社員本人の SNS 連携ページ `/me/sns`、サインイン画面、2 つのサンプルシステム、**agent-builder スキル** |
 
 **モデルは選べます。** DeepSeek は既定値にすぎません。会話のモデルは DSH の Models 画面で、OpenAI・Azure OpenAI・Anthropic・DeepSeek・OpenAI 互換のゲートウェイ・自社で動かすサーバー（vLLM など）から選べます（DSH に同梱の `dsh-llm-pi-ai` アダプター）。既定の検索（BM25F）はモデルを使いません。RAG とナレッジグラフは、OpenAI 互換または Azure OpenAI のエンドポイントを使えます。
@@ -189,7 +194,7 @@ flowchart LR
 | `docs/` | マニュアル、設計、API · ★ GUIDELINE（日 / 英 / 中）、ARCHITECTURE など |
 | `e2e/run.mjs` | 本物の DSH でのエンドツーエンドテスト |
 
-★ = Biz Assistant Framework から [`scripts/sync-framework.mjs`](scripts/sync-framework.mjs) で取り込んだもの（コミットは
+★ = Biz AI から [`scripts/sync-framework.mjs`](scripts/sync-framework.mjs) で取り込んだもの（コミットは
 [`framework.sync.json`](framework.sync.json)）。ここで直接編集せず、フレームワーク（[biz-ai](https://github.com/ITC-cloud-soft/biz-ai)）を
 直してから同期し直します（`npm run sync-framework -- --from <フレームワークのチェックアウト>`。マニュアル第 13 章）。
 
