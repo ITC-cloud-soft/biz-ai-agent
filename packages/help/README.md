@@ -1,5 +1,7 @@
 # @dsh-bridge/help
 
+**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 Employees ask the AI secretary on SNS "how do I …?", "where is …?". This package lets a business system answer **from its own manual**,
 with **the right screen's URL**, for **the asker's role** — and keeps the manual in step with the screens in CI. Japanese / Chinese work
 without a tokenizer (character bigrams). No runtime dependency; the only I/O is reading a manual folder you name.
@@ -51,11 +53,11 @@ own) and `_exclude.txt` (routes without a section, with a reason).
 
 1. **Manual and CI** (business repo): write `docs/manual/NN-*.md`; a script builds the index from the manual and **your route table**
    (where the screens' guards are: e.g. the app's router), commits it, and fails CI when it is stale; a test runs the `check*` functions.
-   Reference: care-ai-native `tools/manual-index.mjs` and `services/care-api/test/help-manual.test.mjs`; the minimal one:
+   The first production user is wired this way; the minimal reference is
    `examples/equipment-inspection/src/help.mjs` and `test/help.test.mjs`.
 2. **API**: server-kit `createBridgeApp({ …, help: createHelpService(index, { webBase, roleLabels }) })` serves
    `GET /bridge/v1/help/search`, `/help/public`, `/help/sections/:sectionId` (optional operations of Bridge v1). `help.onQuestion` may keep
-   a log (your rules: no personal data). A system with its own API serves the same shapes (ケアビリング: `/api/help/*`, v1 aliases).
+   a log (your rules: no personal data). A system with its own API serves the same shapes (e.g. the first production user: `/api/help/*`, with the v1 paths as aliases).
 3. **Manifest**: declare the tool and the capability:
    ```yaml
    help:

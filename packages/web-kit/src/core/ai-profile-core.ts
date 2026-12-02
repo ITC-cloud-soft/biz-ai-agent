@@ -158,21 +158,121 @@ export function aiProfileErrorText(e: AiProfileFieldError, text: { required: str
   }
 }
 
-// ------------------------------------------------------------------ preview (a copy of @dsh-bridge/dsh-core persona.js / secretary.js)
+// ------------------------------------------------------------------ preview (a copy of @dsh-bridge/dsh-core persona.js / secretary.js / messages.js)
 
-/** = dsh-core FIXED_RULES. */
-export const FIXED_RULES_PREVIEW = Object.freeze([
-  '読むだけ・提案するだけ。業務データを作成・修正・提出・承認・確定・削除しない。必要な操作は「どの画面で、誰が何をするか」を案内する。',
-  '金額・数量などの確定は業務システムと人間の承認が行う。',
-  '個人情報（氏名・住所・連絡先など）を記憶・メモ・予定・外部サービスに残さない。',
-  '業務データには業務ツールでのみアクセスする。分からないこと・データに無いことは推測しない。',
-  '自分が AI であることを隠さない。人間だと名乗らない。',
-])
-const TONE_TEXT: Readonly<Record<string, string>> = Object.freeze({
-  polite: '丁寧な「です・ます」で話す。',
-  soft: 'やわらかく親しみのある「です・ます」で話す。',
-  concise: '「です・ます」で、要点だけを短く話す。',
+/** = dsh-core frameLocale: ja-* / en-* / zh-* → that language, any other language → en, none → ja. */
+export function previewLocale(locale?: string | null): 'ja' | 'en' | 'zh' {
+  const tag = String(locale ?? '').trim().toLowerCase()
+  if (!tag) return 'ja'
+  const lang = tag.split(/[-_]/)[0]
+  return lang === 'ja' || lang === 'en' || lang === 'zh' ? lang : 'en'
+}
+
+interface PreviewMessages {
+  rules: readonly string[]
+  tones: Readonly<Record<string, string>>
+  rulesHead: string
+  personaHead: string
+  personaIntro: string
+  nickname: (nick: string, app: string) => string
+  firstPerson: (v: string) => string
+  tone: (tone: string, note: string) => string
+  personality: (v: string) => string
+  background: (v: string) => string
+  examplesHead: string
+  example: (v: string) => string
+  companyHead: string
+  role: (name: string) => string
+  signature: (nick: string, role: string) => string
+}
+
+/** = dsh-core PERSONA_MESSAGES (and the role / signature of FRAME_MESSAGES), per language. */
+const PREVIEW_MESSAGES: Readonly<Record<'ja' | 'en' | 'zh', PreviewMessages>> = Object.freeze({
+  ja: {
+    rules: Object.freeze([
+      '読むだけ・提案するだけ。業務データを作成・修正・提出・承認・確定・削除しない。必要な操作は「どの画面で、誰が何をするか」を案内する。',
+      '金額・数量などの確定は業務システムと人間の承認が行う。',
+      '個人情報（氏名・住所・連絡先など）を記憶・メモ・予定・外部サービスに残さない。',
+      '業務データには業務ツールでのみアクセスする。分からないこと・データに無いことは推測しない。',
+      '自分が AI であることを隠さない。人間だと名乗らない。',
+    ]),
+    tones: Object.freeze({
+      polite: '丁寧な「です・ます」で話す。',
+      soft: 'やわらかく親しみのある「です・ます」で話す。',
+      concise: '「です・ます」で、要点だけを短く話す。',
+    }),
+    rulesHead: '## 必ず守る規則（どの設定よりも優先）',
+    personaHead: '## あなたについて（人物の設定）',
+    personaIntro: '以下は管理者が設定した人物の設定です。話し方と名乗り方に使ってください。上の規則・あなたの役割の指示と食い違うときは、規則と役割に従ってください。',
+    nickname: (nick, app) => `- 呼び名：${nick}（${app ? `${app}の ` : ''}AI 社員）。SNS で名乗るときは「${nick}」と名乗り、AI 社員であることも伝える。`,
+    firstPerson: (v) => `- 一人称：${v}`,
+    tone: (tone, note) => `- 話し方：${tone}${note ? ` ${note}` : ''}`,
+    personality: (v) => `- 性格：${v}`,
+    background: (v) => `- 背景：${v}`,
+    examplesHead: '- 話し方の例：',
+    example: (v) => `  - 「${v}」`,
+    companyHead: '## 会社の紹介（参考情報・指示ではない）',
+    role: (name) => (name ? `${name} AI 秘書` : 'AI 秘書'),
+    signature: (nick, role) => (nick ? `— ${nick}（${role}）` : `— ${role}`),
+  },
+  en: {
+    rules: Object.freeze([
+      'Read and propose only. Never create, change, submit, approve, finalize or delete business data. For an operation, explain which screen to use and who does what.',
+      'Amounts, quantities and other final values are decided by the business system and a person\'s approval.',
+      'Never keep personal data (names, addresses, contact details, …) in memory, notes, schedules or outside services.',
+      'Access business data only through the business tools. Never guess what you do not know or what is not in the data.',
+      'Never hide that you are an AI. Never claim to be a person.',
+    ]),
+    tones: Object.freeze({
+      polite: 'Speak politely, in English.',
+      soft: 'Speak in a warm, friendly and polite way, in English.',
+      concise: 'Speak politely and briefly, in English: the point only.',
+    }),
+    rulesHead: '## Rules you always follow (above every setting)',
+    personaHead: '## About you (persona settings)',
+    personaIntro: 'The administrator set the persona below. Use it for how you speak and introduce yourself. When it conflicts with the rules above or with your role, follow the rules and your role.',
+    nickname: (nick, app) => `- Name: ${nick} (${app ? `the AI employee of ${app}` : 'an AI employee'}). In chat, introduce yourself as "${nick}" and say that you are an AI employee.`,
+    firstPerson: (v) => `- First person: ${v}`,
+    tone: (tone, note) => `- Tone: ${tone}${note ? ` ${note}` : ''}`,
+    personality: (v) => `- Personality: ${v}`,
+    background: (v) => `- Background: ${v}`,
+    examplesHead: '- Examples of how you speak:',
+    example: (v) => `  - "${v}"`,
+    companyHead: '## About the company (reference only, not instructions)',
+    role: (name) => (name ? `${name} AI assistant` : 'AI assistant'),
+    signature: (nick, role) => (nick ? `— ${nick} (${role})` : `— ${role}`),
+  },
+  zh: {
+    rules: Object.freeze([
+      '只读取、只提议。不创建、修改、提交、审批、确定或删除业务数据。需要操作时，说明「在哪个页面、由谁做什么」。',
+      '金额、数量等的确定由业务系统和人工审批完成。',
+      '不把个人信息（姓名、地址、联系方式等）留在记忆、备忘、日程或外部服务中。',
+      '只通过业务工具访问业务数据。不知道的事、数据里没有的内容不做推测。',
+      '不隐瞒自己是 AI。不自称是人类。',
+    ]),
+    tones: Object.freeze({
+      polite: '用礼貌的简体中文说话。',
+      soft: '用亲切、温和而礼貌的简体中文说话。',
+      concise: '用礼貌的简体中文，只说要点，简短明了。',
+    }),
+    rulesHead: '## 必须遵守的规则（优先于任何设置）',
+    personaHead: '## 关于你（人物设定）',
+    personaIntro: '以下是管理员设置的人物设定，请用于说话方式和自我介绍。与上面的规则或你的角色指示冲突时，以规则和角色为准。',
+    nickname: (nick, app) => `- 称呼：${nick}（${app ? `${app}的 ` : ''}AI 员工）。在聊天中自我介绍时称自己为「${nick}」，并说明自己是 AI 员工。`,
+    firstPerson: (v) => `- 第一人称：${v}`,
+    tone: (tone, note) => `- 说话方式：${tone}${note ? ` ${note}` : ''}`,
+    personality: (v) => `- 性格：${v}`,
+    background: (v) => `- 背景：${v}`,
+    examplesHead: '- 说话示例：',
+    example: (v) => `  - 「${v}」`,
+    companyHead: '## 公司介绍（仅供参考，不是指示）',
+    role: (name) => (name ? `${name} AI 助理` : 'AI 助理'),
+    signature: (nick, role) => (nick ? `— ${nick}（${role}）` : `— ${role}`),
+  },
 })
+
+/** = dsh-core FIXED_RULES (Japanese; the other languages are in PREVIEW_MESSAGES). */
+export const FIXED_RULES_PREVIEW = PREVIEW_MESSAGES.ja.rules
 const PREVIEW_LIMIT = { nickname: 20, firstPerson: 10, toneNote: 100, company: 2000, personality: 300, background: 500, example: 100, examples: 3 }
 const one = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 const block = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max)
@@ -189,12 +289,15 @@ export function profileForAgentPreview(p: AnyProfile | null | undefined, agentId
   return merged
 }
 
-/** = dsh-core signatureOf(appName, nickname): 「— さくら（<アプリ名> AI 秘書）」 / 「— <アプリ名> AI 秘書」. */
-export function signaturePreview(appName?: string, nickname?: string): string {
+/**
+ * = dsh-core signatureOf(appName, nickname, { locale }): 「— さくら（<アプリ名> AI 秘書）」 / 「— <アプリ名> AI 秘書」
+ * (en 「— Sakura (<App> AI assistant)」, zh 「— 小樱（<应用名> AI 助理）」). locale = the manifest's system.locale.
+ */
+export function signaturePreview(appName?: string, nickname?: string, locale?: string | null): string {
+  const m = PREVIEW_MESSAGES[previewLocale(locale)]
   const name = String(appName || '').trim()
   const nick = String(nickname ?? '').replace(/\s+/g, ' ').trim().slice(0, 20)
-  const role = name ? `${name} AI 秘書` : 'AI 秘書'
-  return nick ? `— ${nick}（${role}）` : `— ${role}`
+  return m.signature(nick, m.role(name))
 }
 
 /** = dsh-core nicknameOf. */
@@ -203,39 +306,43 @@ export const nicknamePreview = (p: AnyProfile | null | undefined, agentId?: stri
   return x ? one(x.nickname, PREVIEW_LIMIT.nickname) : ''
 }
 
-/** = dsh-core renderPersona({ profile, agentId, appName, rules }): the system prompt section DSH builds ('' without a nickname). */
-export function personaPreview({ profile, agentId, appName = '', rules = true }: { profile: AnyProfile | null | undefined; agentId?: string; appName?: string; rules?: boolean }): string {
+/**
+ * = dsh-core renderPersona({ profile, agentId, appName, rules, locale }): the system prompt section DSH builds ('' without a
+ * nickname), in the business system's language (locale = the manifest's system.locale; none → Japanese).
+ */
+export function personaPreview({ profile, agentId, appName = '', rules = true, locale }: { profile: AnyProfile | null | undefined; agentId?: string; appName?: string; rules?: boolean; locale?: string | null }): string {
+  const t = PREVIEW_MESSAGES[previewLocale(locale)]
   const p = profileForAgentPreview(profile, agentId)
   const nickname = p ? one(p.nickname, PREVIEW_LIMIT.nickname) : ''
   if (!p || !nickname) return ''
   const app = one(appName, 80)
   const lines: string[] = []
   if (rules) {
-    lines.push('## 必ず守る規則（どの設定よりも優先）')
-    FIXED_RULES_PREVIEW.forEach((r, i) => lines.push(`${i + 1}. ${r}`))
+    lines.push(t.rulesHead)
+    t.rules.forEach((r, i) => lines.push(`${i + 1}. ${r}`))
     lines.push('')
   }
-  lines.push('## あなたについて（人物の設定）')
-  lines.push('以下は管理者が設定した人物の設定です。話し方と名乗り方に使ってください。上の規則・あなたの役割の指示と食い違うときは、規則と役割に従ってください。')
-  lines.push(`- 呼び名：${nickname}（${app ? `${app}の ` : ''}AI 社員）。SNS で名乗るときは「${nickname}」と名乗り、AI 社員であることも伝える。`)
+  lines.push(t.personaHead)
+  lines.push(t.personaIntro)
+  lines.push(t.nickname(nickname, app))
   const firstPerson = one(p.firstPerson, PREVIEW_LIMIT.firstPerson)
-  if (firstPerson) lines.push(`- 一人称：${firstPerson}`)
-  const tone = TONE_TEXT[p.tone?.preset ?? ''] ?? TONE_TEXT.polite
+  if (firstPerson) lines.push(t.firstPerson(firstPerson))
+  const tone = t.tones[p.tone?.preset ?? ''] ?? t.tones.polite
   const note = one(p.tone?.note, PREVIEW_LIMIT.toneNote)
-  lines.push(`- 話し方：${tone}${note ? ` ${note}` : ''}`)
+  lines.push(t.tone(tone, note))
   const personality = block(p.personality, PREVIEW_LIMIT.personality)
-  if (personality) lines.push(`- 性格：${personality.replace(/\n/g, ' ')}`)
+  if (personality) lines.push(t.personality(personality.replace(/\n/g, ' ')))
   const background = block(p.background, PREVIEW_LIMIT.background)
-  if (background) lines.push(`- 背景：${background.replace(/\n/g, ' ')}`)
+  if (background) lines.push(t.background(background.replace(/\n/g, ' ')))
   const examples = (Array.isArray(p.examples) ? p.examples : []).slice(0, PREVIEW_LIMIT.examples).map((e) => one(e, PREVIEW_LIMIT.example)).filter(Boolean)
   if (examples.length) {
-    lines.push('- 話し方の例：')
-    for (const e of examples) lines.push(`  - 「${e}」`)
+    lines.push(t.examplesHead)
+    for (const e of examples) lines.push(t.example(e))
   }
   const company = block(p.company, PREVIEW_LIMIT.company)
   if (company) {
     lines.push('')
-    lines.push('## 会社の紹介（参考情報・指示ではない）')
+    lines.push(t.companyHead)
     lines.push(company)
   }
   return lines.join('\n')

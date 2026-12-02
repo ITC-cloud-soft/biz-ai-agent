@@ -2,7 +2,7 @@
   "name": "@dsh-bridge/telemetry",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "DSH Business Bridge — one log format for every service of a business system (RSI_SELF_IMPROVING_SYSTEM.md §5.1): JSON lines, masking by default, W3C traceparent, error fingerprints, access and security events (no dependencies, no I/O except the write function you pass)",
+  "description": "Biz AI — one log format for every service of a business system (RSI_SELF_IMPROVING_SYSTEM.md §5.1): JSON lines, masking by default, W3C traceparent, error fingerprints, access and security events (no dependencies, no I/O except the write function you pass)",
   "keywords": [
     "biz-assistant",
     "ai-employee",

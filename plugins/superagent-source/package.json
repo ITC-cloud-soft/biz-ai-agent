@@ -1,0 +1,64 @@
+{
+  "name": "@dsh-bridge/plugin-superagent-source",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "A Source for DeepSeek's dsh-superagent: a business system that speaks Bridge v1 wakes the proactive agent the way GitHub and Feishu do; replies go back as proposals a person reviews",
+  "keywords": [
+    "biz-assistant",
+    "ai-employee",
+    "ai-agent",
+    "business-systems",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-superagent",
+    "proactive-agent"
+  ],
+  "homepage": "https://github.com/ITC-cloud-soft/biz-ai/tree/main/plugins/superagent-source#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ITC-cloud-soft/biz-ai.git",
+    "directory": "plugins/superagent-source"
+  },
+  "bugs": {
+    "url": "https://github.com/ITC-cloud-soft/biz-ai/issues"
+  },
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./kind": "./src/kind.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "peerDependencies": {
+    "@dsh-bridge/dsh-core": "^0.2.0"
+  },
+  "devDependencies": {
+    "@dsh-bridge/dsh-core": "0.2.0",
+    "@dsh-bridge/example-purchase-requests": "0.1.0",
+    "@dsh-bridge/server-kit": "0.1.1"
+  },
+  "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.mjs",
+    "example": "node example/run.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

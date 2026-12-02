@@ -2,7 +2,7 @@
   "name": "@dsh-bridge/server-kit",
   "version": "0.1.1",
   "license": "Apache-2.0",
-  "description": "L2 of the DSH Business Bridge: Node parts for a business system that implements Bridge protocol v1 (node:http handler, gate, stores, hooks)",
+  "description": "L2 of Biz AI: Node parts for a business system that implements Bridge protocol v1 (node:http handler, gate, stores, hooks)",
   "keywords": [
     "biz-assistant",
     "ai-employee",
@@ -32,10 +32,16 @@
     "./alias": "./src/alias.mjs",
     "./extract": "./src/extract/index.mjs",
     "./connectors": "./src/connectors/index.mjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./effect-report": "./src/effect-report.mjs"
+  },
+  "bin": {
+    "bridge-effect-report": "./bin/bridge-effect-report.mjs"
   },
   "files": [
     "src",
+    "sql",
+    "bin",
     "README.md",
     "LICENSE",
     "NOTICE"

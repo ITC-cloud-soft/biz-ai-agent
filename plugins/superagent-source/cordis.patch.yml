@@ -1,0 +1,8 @@
+# superagent-bridge-source: registers the `bridge` Source kind with DeepSeek's dsh-superagent (its `orchestrator` service), so
+# a business system that speaks Bridge v1 wakes the agent. Without dsh-superagent it logs that and reads nothing.
+# Business systems come from the bridge-apps registry (ctx.bridgeApps); without it, from `applications` below
+# (the bridge-apps entry format: id, apiUrl, serviceTokenEnv, ...). Which systems the agent listens to is set in
+# superagent's own panel (Sources → Business system).
+- insert:
+    - id: superagent-bridge-source
+      name: '@dsh-bridge/plugin-superagent-source'

@@ -1,59 +1,62 @@
-# @dsh-bridge/plugin-approvals（DSH プラグイン `bridge-approvals`）
+# @dsh-bridge/plugin-approvals (DSH plugin `bridge-approvals`)
 
-業務システムの承認依頼を IM に届け、ボタンまたは文字返信で決定する。承認の正本・権限・期限は業務システム。
+**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-## 流れ（経路はレジストリの `paths`。既定は Bridge v1）
-1. `approval.requested`（bridge-events）→ ボットのあるプラットフォームだけを `platformPriority`（既定 `DEFAULT_PLATFORM_PRIORITY`、email は使わない）順に、
-   最大 10 件を `POST /bridge/v1/approvals/{id}/deliveries {platforms}` に **1 回だけ**。業務システムが各承認者に連携済みの最優先のプラットフォームで delivery を 1 件発行。
-   - 既存 delivery のプラットフォームがリストにあれば `reused`（再送しない）。リストから外れたプラットフォームの delivery は業務システムが無効にするので、旧カードを
-     【ご報告】…（無効）に更新し、別のプラットフォームの新 delivery は `approval:<id>:<userId>:<deliveryId>` のキーで送り直す。
-2. `ctx.dshIm.sendCard`（`idempotencyKey = approval:<id>:<userId>`、既定以外は `approval:<applicationId>:<id>:<userId>`）。送信ボットは承認者が
-   連携に使ったボット（そのアプリケーションのもの）→ 設定 → レジストリ → listBots。ボタン actionId は `bridge_approval:approve|reject:<deliveryId>`
-   （既定以外は `<applicationId>/<deliveryId>`）、value は deliveryId だけ。送付前に記録・索引する（直後のボタン操作でも引ける）。
-3. ボタン（`onAction('bridge_approval:')`）→ `POST /bridge/v1/approvals/{id}/im-decision {token, action, comment?, source, channelMessageId}`。
-   差戻の理由（B-028）：① カードの入力欄（差戻のボタンに `input`。Teams は Input.Text、Feishu / Lark は form）に書いた文
-   （`e.inputText`）→ ② `openReasonDialog`（Slack のモーダル）→ ③ どちらも無い・空のときは、その人が同じ会話へ 10 分以内に送る
-   **次の文**を理由として受け取る（「取消」でやめる。LINE など文字だけのチャネルもこれで番号なしに差戻しできる）。
-   「差戻 123456 理由」の文字返信も使える（番号と理由の間の空白は無くてよい）。
-4. 文字返信（`claimReplies`、語は `replyWords`、既定 承認 / 差戻、全角可）→ `POST /bridge/v1/approvals/im-decisions {replyCode, action, comment?, source}`。
-   承認の特定と本人照合は業務システム。差戻で理由が無ければ送らずに案内。
-5. 結果・エラーは日本語で返信（`identity_mismatch` / `invalid_reply_code`（残り回数）/ `role_not_permitted` / `self_approval_forbidden` / `delivery_locked` /
-   `too_many_attempts` / `already_<status>` / `delivery_used` / `delivery_revoked` / `expired` / 到達不能など。`decisionErrorMessage`）。
-6. 決定成功時と `approval.decided`（executed = 承認 / rejected / cancelled）・`approval.expired` で関連カードを全部 `updateCard`（ボタンを消し【ご報告】…（承認済み）など）。
-   冪等。更新できない理由が分かるもの（WeChat のコンテキスト切れ・宛先不正）は理由を残して諦め、イベントの流れを止めない。一時的な失敗はイベントごと再試行。
+Delivers the business system's approval requests to IM and lets the approver decide with a button or a text reply. The approval itself, who may decide and the deadline all stay with the business system.
 
-## 分離と秘密
-- card token と replyCode はプラグイン内部（DSH のストレージサービスの domain `bridge_approvals`）だけ。ボタン・カード本文・LLM 文脈に出さない。決定・取消・期限切れで消し、記録は 7 日で削除。
-- token / 返信コードは**発行したアプリケーションにしか送らない**：ボタンはカードを送ったボットか同じアプリケーションのボットからだけ、返信コードは手元の記録で
-  発行元を確かめ、別のアプリケーションのボットに送られたコードは送らずに断る（手元に無いコードは会話のアプリケーションへ）。
-- deliveries は業務システム側で冪等（`reused: true` で同じ token）なので、ローカル状態を失っても再処理で復元できる。
+## Flow (routes come from the registry's `paths`; the default is Bridge v1)
+1. `approval.requested` (bridge-events) → only the platforms that have a bot, in `platformPriority` order (default `DEFAULT_PLATFORM_PRIORITY`; email is never used),
+   up to 10 of them, are sent **once** to `POST /bridge/v1/approvals/{id}/deliveries {platforms}`. For each approver, the business system issues one delivery on the highest-priority platform that approver has linked.
+   - If an existing delivery's platform is in the list, it comes back `reused` (not sent again). Deliveries on platforms that dropped out of the list are revoked by the business system, so the old card is
+     updated to 【ご報告】…（無効） ("[FYI] … (invalid)"), and a new delivery on a different platform is sent again under the key `approval:<id>:<userId>:<deliveryId>`.
+2. `ctx.dshIm.sendCard` (`idempotencyKey = approval:<id>:<userId>`; for non-default applications `approval:<applicationId>:<id>:<userId>`). The sending bot is: the bot the approver
+   used for linking (one belonging to that application) → config → registry → listBots. Button actionIds are `bridge_approval:approve|reject:<deliveryId>`
+   (for non-default applications `<applicationId>/<deliveryId>`); the value is the deliveryId only. The delivery is recorded and indexed before sending (so a button pressed right away can still be looked up).
+3. Button (`onAction('bridge_approval:')`) → `POST /bridge/v1/approvals/{id}/im-decision {token, action, comment?, source, channelMessageId}`.
+   Reason for a rejection (B-028): ① the text written in the card's input field (`input` on the reject button; Input.Text on Teams, a form on Feishu / Lark)
+   (`e.inputText`) → ② `openReasonDialog` (a Slack modal) → ③ if neither is available or the text is empty, the **next message** that person sends to the same conversation within 10 minutes
+   is taken as the reason (「取消」 / "cancel" aborts; this also lets text-only channels such as LINE reject without a code).
+   A text reply 「差戻 123456 理由」 ("reject 123456 reason") also works (the space between the code and the reason is optional).
+4. Text reply (`claimReplies`; words from `replyWords`, default 承認 / 差戻 (approve / reject), full-width characters accepted) → `POST /bridge/v1/approvals/im-decisions {replyCode, action, comment?, source}`.
+   The business system identifies the approval and verifies the person. A rejection without a reason is not sent; the user is told what to add instead.
+5. Results and errors are replied in the application's language (Japanese by default; see [Extension points](#extension-points)) (`identity_mismatch` / `invalid_reply_code` (with the remaining attempts) / `role_not_permitted` / `self_approval_forbidden` / `delivery_locked` /
+   `too_many_attempts` / `already_<status>` / `delivery_used` / `delivery_revoked` / `expired` / unreachable, etc.; `decisionErrorMessage`).
+6. On a successful decision, and on `approval.decided` (executed = approved / rejected / cancelled) and `approval.expired`, every related card is updated with `updateCard` (buttons removed, 【ご報告】…（承認済み） ("[FYI] … (approved)"), etc.).
+   Idempotent. When the reason a card cannot be updated is known (WeChat context expired, invalid recipient), the reason is recorded and the update is given up without stopping the event flow. Transient failures retry the whole event.
 
-## 文面（AI 秘書）
-依頼カード：件名【承認のお願い】<何の承認か（業務システムのカード件名から「の承認依頼」を外したもの）>、本文はあいさつ・
-▶ お願いしたいこと（期限は expiresAt があるときだけ）・ボタンの説明・業務システムの本文（「ご参考：…」。`showBusinessBody: false` で出さない）、
-footer に返信コードの案内と署名「— <アプリ名> AI 秘書」（AI 社員の呼び名があれば「— <呼び名>（<アプリ名> AI 秘書）」。業務システムのプロフィール、bridge-persona）。項目（fields）とリンク（`webUrl` の `{id}`）は業務システム / 設定のもの。
-業務システムはカードに任意の `wording`（`lead`・`ask`・`buttons.approve / reject`・`replies.approved / rejected`・
-`statusBody.approved / rejected / expired / cancelled`。各 300 字まで、`cardWording`）を付けられ、その承認だけ、あいさつの後の一文・
-お願いしたいこと・ボタンの説明・ボタン／返信の結果の返事・更新したカードの本文をその文にする（無い項目は既定の文。件名は変えない）。
+## Isolation and secrets
+- Card tokens and replyCodes live only inside the plugin (domain `bridge_approvals` of DSH's storage service). They never appear in buttons, card text or the LLM context. They are cleared on decision, cancellation and expiry, and records are deleted after 7 days.
+- A token / reply code is **only ever sent to the application that issued it**: a button press is accepted only from the bot that sent the card or a bot of the same application; for a reply code, the issuing application is checked
+  against the local records, and a code sent to a bot of another application is refused instead of forwarded (a code not in the local records goes to the conversation's application).
+- Deliveries are idempotent on the business-system side (`reused: true` with the same token), so if local state is lost it is restored by reprocessing.
 
-## サービス
-- 提供：`ctx.bridgeApprovals` — `ready`、`handleEvent(event)`、`status()`、`platformPriority()`。
-- inject：`dshIm`（bridge fork：`sendCard` / `updateCard` / `onAction` / `claimReplies`）、`storageDomain`。任意：`bridgeApps`、`bridgeEvents`。
+## Wording (AI secretary)
+Request card: subject 【承認のお願い】<what is being approved> ("[For your approval] …"; the business system's card subject with 「の承認依頼」 ("approval request for") removed). The body has a greeting,
+▶ お願いしたいこと ("what we ask of you"; the deadline only when there is an expiresAt), an explanation of the buttons, and the business system's body (「ご参考：…」 ("For reference: …"); hidden with `showBusinessBody: false`).
+The footer has the reply-code instructions and the signature 「— <app name> AI 秘書」 ("— <app name> AI secretary"; with an AI employee nickname, 「— <nickname>（<app name> AI 秘書）」. From the business system's profile, bridge-persona). The fields and the link (`{id}` in `webUrl`) come from the business system / config.
+The business system can attach an optional `wording` to a card (`lead`, `ask`, `buttons.approve / reject`, `replies.approved / rejected`,
+`statusBody.approved / rejected / expired / cancelled`; up to 300 characters each, `cardWording`). For that approval only, these replace the sentence after the greeting,
+the "what we ask of you" text, the button explanation, the reply after a button / text decision, and the body of the updated card (missing items use the default text; the subject never changes).
 
-## 設定（Config）
-`apiUrl` / `serviceToken` / `applicationName`（レジストリが無いとき）、`platformPriority`、`bots`（プラットフォーム → botId）、`webUrl`（`{id}` を承認 ID に置換）、
-`showBusinessBody`（true）、`replyWords`（`{approve: [承認], reject: [差戻]}`。ボタンの表示名と返信コードの案内も同じ語）、
-`applications.<id>`（`platformPriority` / `bots` / `webUrl` / `showBusinessBody`）。
-`messages`（業務システムのエラーコード → 返事の文。例 `identity_not_linked: …業務Webの「設定」画面で連携してください。`。`MSG.code` の項目を置き換える。
-`invalid_reply_code` には残り回数が後ろに付く）。
-`actionPrefix`（既定 `bridge_approval:`）・`stateDomain`（既定 `bridge_approvals`）：別の名前で動いていた導入先を引き継ぐときだけ変える
-（送付済みのカードのボタン ID と送付記録をそのまま使う。`actionPrefix` は起動時に決まるので変えたら再起動）。
+## Services
+- Provides: `ctx.bridgeApprovals` — `ready`, `handleEvent(event)`, `status()`, `platformPriority()`.
+- inject: `dshIm` (bridge fork: `sendCard` / `updateCard` / `onAction` / `claimReplies`), `storageDomain`. Optional: `bridgeApps`, `bridgeEvents`.
 
-## 拡張点
-- 語：`replyWords`。文面の定数は `MSG`（export）、エラーの文は `messages` で上書き。
-- 部品：`createApprovalsIm`（ctx 無し）、`replyMatcher`、`parseActionTarget`、`actionPrefixOf` / `actionPattern`、`decisionErrorMessage(error, overrides)`、`normalizeStatus`、`approvalSubject`。
+## Configuration (Config)
+`apiUrl` / `serviceToken` / `applicationName` (when there is no registry), `platformPriority`, `bots` (platform → botId), `webUrl` (`{id}` is replaced with the approval ID),
+`showBusinessBody` (true), `replyWords` (`{approve: [承認], reject: [差戻]}`; the button labels and the reply-code instructions use the same words),
+`applications.<id>` (`platformPriority` / `bots` / `webUrl` / `showBusinessBody`).
+`messages` (business-system error code → reply text, e.g. `identity_not_linked: …業務Webの「設定」画面で連携してください。` ("…please link it on the Settings screen of the business web app."); replaces the entries of `MSG.code`;
+`invalid_reply_code` gets the remaining attempts appended).
+`actionPrefix` (default `bridge_approval:`) / `stateDomain` (default `bridge_approvals`): change these only when taking over a deployment that ran under another name
+(cards already sent keep their button IDs and delivery records; `actionPrefix` is fixed at startup, so restart after changing it).
 
-## テスト
-`node --test --test-isolation=none test/*.test.mjs` — `approvals.test.mjs`（bridge-events と組み合わせた E2E：カード・ボタン・ダイアログ・返信コード・
-エラー・期限切れ・取消・再起動・状態の復元・プラットフォームの変更・届かないカード）、`linked-bot.test.mjs`（連携に使ったボット・email を使わない）、
-`multi-app.test.mjs`（2 アプリ・アプリごとの経路・token / 返信コードの分離・`replyWords`）。データは架空。
+## Extension points
+- Words: `replyWords`. The wording constants are `MSG` (exported, Japanese); per language `MESSAGES.{ja,en,zh}` (`src/messages.js`). Error texts are overridden with `messages`.
+- Language: the application manifest's `system.locale` / `system.timezone` (dsh-core `localeOf` / `timeZoneOf`; without them, Japanese and Japan time). If `replyWords` is not set (or equals the Japanese default), cards use that language's default words (承認 / 差戻, Approve / Reject, 批准 / 驳回), and text replies accept the words of any of the three languages.
+- Building blocks: `createApprovalsIm` (no ctx), `replyMatcher`, `parseActionTarget`, `actionPrefixOf` / `actionPattern`, `decisionErrorMessage(error, overrides)`, `normalizeStatus`, `approvalSubject`.
+
+## Tests
+`node --test --test-isolation=none test/*.test.mjs` — `approvals.test.mjs` (E2E together with bridge-events: cards, buttons, dialogs, reply codes,
+errors, expiry, cancellation, restart, state restore, platform changes, undeliverable cards), `linked-bot.test.mjs` (the bot used for linking, email not used),
+`multi-app.test.mjs` (two apps, per-app routes, token / reply-code isolation, `replyWords`). All data is fictional.

@@ -1,6 +1,6 @@
 # @dsh-bridge/testing
 
-Test helpers for systems built on the DSH Business Bridge. Nothing here talks to a real model or a real IM platform: every
+Test helpers for systems built on Biz AI. Nothing here talks to a real model or a real IM platform: every
 mock listens on `127.0.0.1` (port `0` = a free port; use the returned `url`) and records what it received.
 
 | module | exports | what it is |

@@ -1,0 +1,253 @@
+{
+  "lang": "en",
+  "generatedAt": "2026-11-28",
+  "product": "purchase-requests (examples/purchase-requests)",
+  "how": "real DSH + framework plugins, scripted model, mock LINE (examples/purchase-requests/demo/run.mjs)",
+  "systemName": "Purchase Requests",
+  "requestNo": "PR-1041",
+  "ok": true,
+  "checks": [
+    {
+      "step": "1 a request waited 3 days → purchase.unanswered + approval.requested → only the named approver gets the notice and the card [Approve] [Reject]",
+      "status": "pass"
+    },
+    {
+      "step": "2 the approver taps Approve → recorded in the business system (approved, by the approver, channel im) → card updated → the requester is told",
+      "status": "pass"
+    },
+    {
+      "step": "3a the requester asks → purchase_list_requests with the requester's own delegation → the answer has the request and its status",
+      "status": "pass"
+    },
+    {
+      "step": "3b another staff member asks about the same request → purchase_get_request is \"not found\" for them (404) → the AI says it cannot see it",
+      "status": "pass"
+    }
+  ],
+  "timeline": [
+    {
+      "t": 0,
+      "chat": "approver",
+      "from": "business",
+      "kind": "note",
+      "note": "waited",
+      "facts": {
+        "requestNo": "PR-1041",
+        "days": 3
+      }
+    },
+    {
+      "t": 29,
+      "chat": "approver",
+      "from": "system",
+      "messages": [
+        {
+          "kind": "card",
+          "title": "[Action needed] Purchase request waiting",
+          "fields": [],
+          "text": "Good morning. Purchase request PR-1041 has waited 3 day(s) for your decision.\n▶ What I'd like you to do: Approve or reject it with the card in this chat (or in Purchase Requests).",
+          "buttons": [
+            {
+              "label": "Open and take action",
+              "kind": "link"
+            }
+          ],
+          "footer": "— Purchase Requests AI assistant"
+        }
+      ]
+    },
+    {
+      "t": 95,
+      "chat": "approver",
+      "from": "system",
+      "messages": [
+        {
+          "kind": "card",
+          "title": "[For your approval] Purchase request",
+          "fields": [
+            {
+              "label": "Request",
+              "value": "PR-1041"
+            },
+            {
+              "label": "Item",
+              "value": "Laptop stand × 2"
+            },
+            {
+              "label": "Amount",
+              "value": "¥12,800"
+            },
+            {
+              "label": "Waiting",
+              "value": "3 days"
+            }
+          ],
+          "text": "Good morning. PR-1041 has waited 3 days for your decision.\n▶ What I'd like you to do (due 12/12 09:13): Approve or reject it here. The decision is recorded in Purchase Requests.\n• Approve: approved, and the requester is told\n• Reject: sent back to the requester",
+          "buttons": [
+            {
+              "label": "Approve",
+              "kind": "action"
+            },
+            {
+              "label": "Reject",
+              "kind": "action"
+            },
+            {
+              "label": "View details in the web app",
+              "kind": "link"
+            }
+          ],
+          "footer": "Reply in text: “Approve ••••••” / “Reject •••••• reason”\n— Purchase Requests AI assistant"
+        }
+      ]
+    },
+    {
+      "t": 3104,
+      "chat": "approver",
+      "from": "person",
+      "kind": "tap",
+      "label": "Approve"
+    },
+    {
+      "t": 3116,
+      "chat": "approver",
+      "from": "system",
+      "messages": [
+        {
+          "kind": "text",
+          "text": "Approved. Recorded in Purchase Requests; the requester is being told."
+        }
+      ]
+    },
+    {
+      "t": 3116,
+      "chat": "approver",
+      "from": "business",
+      "kind": "note",
+      "note": "recorded",
+      "facts": {
+        "requestNo": "PR-1041",
+        "status": "approved",
+        "channel": "im"
+      }
+    },
+    {
+      "t": 3120,
+      "chat": "approver",
+      "from": "system",
+      "update": true,
+      "messages": [
+        {
+          "kind": "card",
+          "title": "[FYI] Purchase request (Approved)",
+          "fields": [
+            {
+              "label": "Request",
+              "value": "PR-1041"
+            },
+            {
+              "label": "Item",
+              "value": "Laptop stand × 2"
+            },
+            {
+              "label": "Amount",
+              "value": "¥12,800"
+            },
+            {
+              "label": "Waiting",
+              "value": "3 days"
+            }
+          ],
+          "text": "Approved in Purchase Requests. Nothing more to do.",
+          "buttons": [
+            {
+              "label": "View details in the web app",
+              "kind": "link"
+            }
+          ],
+          "footer": "Status: approved\n— Purchase Requests AI assistant"
+        }
+      ]
+    },
+    {
+      "t": 3233,
+      "chat": "requester",
+      "from": "system",
+      "messages": [
+        {
+          "kind": "card",
+          "title": "[FYI] Purchase request decided",
+          "fields": [],
+          "text": "Good morning. Your purchase request PR-1041 was approved.\nNo action needed. This is just for your information.",
+          "buttons": [
+            {
+              "label": "View in the web app",
+              "kind": "link"
+            }
+          ],
+          "footer": "— Purchase Requests AI assistant"
+        }
+      ]
+    },
+    {
+      "t": 3233,
+      "chat": "requester",
+      "from": "person",
+      "kind": "text",
+      "text": "Where is my request?"
+    },
+    {
+      "t": 4622,
+      "chat": "requester",
+      "from": "ai",
+      "messages": [
+        {
+          "kind": "text",
+          "text": "I checked Purchase Requests with your access: PR-1041 (Laptop stand × 2, ¥12,800) was approved today. Nothing more is needed from you."
+        }
+      ]
+    },
+    {
+      "t": 4623,
+      "chat": "requester",
+      "from": "business",
+      "kind": "note",
+      "note": "own-rights",
+      "facts": {
+        "reads": [
+          "GET /api/purchase-requests → 200"
+        ]
+      }
+    },
+    {
+      "t": 4623,
+      "chat": "other",
+      "from": "person",
+      "kind": "text",
+      "text": "Where is PR-1041?"
+    },
+    {
+      "t": 5955,
+      "chat": "other",
+      "from": "ai",
+      "messages": [
+        {
+          "kind": "text",
+          "text": "I can't see PR-1041 with your access — you can only see your own requests. The requester or their approver can check it."
+        }
+      ]
+    },
+    {
+      "t": 5956,
+      "chat": "other",
+      "from": "business",
+      "kind": "note",
+      "note": "refused",
+      "facts": {
+        "reads": [
+          "GET /api/purchase-requests/{requestNo} → 404"
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 # @dsh-bridge/telemetry
 
-The log format of a business system on the DSH Business Bridge (`docs/RSI_SELF_IMPROVING_SYSTEM.md` §5.1). It has no dependencies, and it does no I/O except through the `write` function you pass.
+**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
+The log format of a business system on Biz AI (`docs/RSI_SELF_IMPROVING_SYSTEM.md` §5.1). It has no dependencies, and it does no I/O except through the `write` function you pass.
 
 | Part | What it does |
 |---|---|
@@ -16,4 +18,4 @@ Rules for callers:
 - Keep `msg` short and constant. Values go in `attrs`.
 - Name events `domain.action[.result]`, for example `http.request`, `auth.login.failed`, `outbox.event.gave_up`.
 
-The first user is care-ai-native. Its design is in `docs/design/LOGGING_MONITORING_RSI.md`.
+Its first user is a business system in production.

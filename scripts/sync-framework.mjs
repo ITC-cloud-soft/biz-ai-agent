@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copies the Biz Assistant Framework into this repository, so biz-ai-agent is a complete agent framework on its own:
+// Copies the Biz AI framework into this repository, so biz-ai-agent is a complete agent framework on its own:
 //   packages/*  dsh-core, gateway, help, protocol, server-kit, telemetry, testing, web-kit
 //   plugins/*   approvals, assistant, events, identity, memory, notify, persona, reader, tools
 //   profile/    the DSH profile template and its install scripts
@@ -76,7 +76,7 @@ for (const f of files) {
 
 const commit = git('rev-parse', 'HEAD').trim()
 writeFileSync(RECORD, JSON.stringify({
-  note: 'Copied from the Biz Assistant Framework by scripts/sync-framework.mjs. Change these files in the framework, then sync again.',
+  note: 'Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.',
   commit, subject: git('log', '-1', '--format=%s').trim(), syncedAt: new Date().toISOString(), dirs: DIRS, files: files.map(dest),
 }, null, 2) + '\n')
 console.log(`synced ${files.length} files from framework ${commit.slice(0, 7)}${removed ? `, removed ${removed}` : ''}`)

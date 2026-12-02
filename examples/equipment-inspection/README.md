@@ -2,7 +2,7 @@
 
 A deliberately small business system — a facility's equipment inspection app (消火器・非常灯・AED・給湯器 …) — that
 integrates with DSH **through the Bridge protocol v1 only**, built on [`@dsh-bridge/server-kit`](../../packages/server-kit).
-It is the `examples/bridge-demo` system of care-ai-native rebuilt on the kit: the business keeps its own tables, users and
+It is the first production user's native v1 demo system rebuilt on the kit: the business keeps its own tables, users and
 rules; every Bridge endpoint, the gate, link codes, delegations, the event outbox, notification resolution, approval cards,
 reports, proposals and the manifest endpoint come from the kit.
 

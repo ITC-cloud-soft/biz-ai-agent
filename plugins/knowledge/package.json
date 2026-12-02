@@ -24,10 +24,10 @@
     "test": "node --test --test-isolation=none test/*.test.mjs"
   },
   "peerDependencies": {
-    "@dsh-bridge/dsh-core": "^0.1.0",
-    "@dsh-bridge/plugin-tools": "^0.1.0"
+    "@dsh-bridge/dsh-core": "^0.2.0",
+    "@dsh-bridge/plugin-tools": "^0.2.0"
   },
   "devDependencies": {
-    "@dsh-bridge/dsh-core": "^0.1.0"
+    "@dsh-bridge/dsh-core": "^0.2.0"
   }
 }

@@ -23,7 +23,7 @@ export {
   readEnv, splitPublicHooks, launchTokenFromEnv, mountPathFromEnv, gatewayOptionsFromEnv,
 } from './config.mjs'
 export {
-  prepareAssistantAttachments, checkAssistantAttachments, attachmentErrorStatus, ASSISTANT_ATTACHMENT_LIMITS, DEFAULT_ATTACHMENT_PROMPT, MAX_SCANNED_PAGES,
+  prepareAssistantAttachments, checkAssistantAttachments, attachmentErrorStatus, ASSISTANT_ATTACHMENT_LIMITS, DEFAULT_ATTACHMENT_PROMPT, ATTACHMENT_PROMPTS, attachmentPromptFor, MAX_SCANNED_PAGES,
 } from './assistant-attachments.mjs'
 
 const HOP_BY_HOP = new Set([

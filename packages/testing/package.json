@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "Test helpers for DSH Business Bridge: mock OpenAI-compatible LLM, mock LINE / iLink (personal WeChat) / WeCom APIs, isolated DSH home and process helpers, a DSH host client, auto-task template installer",
+  "description": "Test helpers for Biz AI: mock OpenAI-compatible LLM, mock LINE / iLink (personal WeChat) / WeCom APIs, isolated DSH home and process helpers, a DSH host client, auto-task template installer",
   "type": "module",
   "main": "src/index.mjs",
   "exports": {

@@ -1,135 +1,139 @@
 # @dsh-bridge/gateway
 
-業務 Web の BFF に組み込み、DSH の設定画面を業務 Web の `/dsh/*` で安全に表示するための認証ゲートウェイ。
-ESM・Node の組み込みモジュールのみ。構成の全体は `docs/ARCHITECTURE.md`。
+**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
+An authentication gateway built into the business web app's BFF, so that DSH's settings screens can be shown safely under the business web app's `/dsh/*`.
+ESM, Node built-in modules only. For the overall architecture see `docs/ARCHITECTURE.md`.
 
 ```js
 import { createDshGateway, gatewayOptionsFromEnv } from '@dsh-bridge/gateway'
 
-const env = gatewayOptionsFromEnv(process.env)          // null = 未設定（/dsh は 503 にする）
+const env = gatewayOptionsFromEnv(process.env)          // null = not configured (/dsh answers 503)
 const gateway = env && createDshGateway({
-  target: env.target,                                   // DSH_URL（既定 http://127.0.0.1:3180）
-  mountPath: env.mountPath,                             // DSH_MOUNT_PATH（既定 /dsh）
-  publicPaths: env.publicPaths,                         // DSH_PUBLIC_HOOK_PATHS の完全一致パス
-  publicPrefixes: env.publicPrefixes,                   // DSH_PUBLIC_HOOK_PATHS の '/wecom-app-callback/*'
+  target: env.target,                                   // DSH_URL (default http://127.0.0.1:3180)
+  mountPath: env.mountPath,                             // DSH_MOUNT_PATH (default /dsh)
+  publicPaths: env.publicPaths,                         // exact-match paths in DSH_PUBLIC_HOOK_PATHS
+  publicPrefixes: env.publicPrefixes,                   // '/wecom-app-callback/*' in DSH_PUBLIC_HOOK_PATHS
   launchToken: env.launchToken,                         // DSH_LAUNCH_LOG / DSH_SUPERVISE=1 / DSH_LAUNCH_TOKEN
-  getSessionUser: async (req) => /* 業務 API のログイン確認（例 GET /api/auth/me）を req の cookie で呼ぶ */ null,
+  getSessionUser: async (req) => /* call the business API's login check (e.g. GET /api/auth/me) with req's cookie */ null,
   isAllowed: (u) => u?.role === 'admin',
-  rpcAllowlist: [/* 下記 */],
+  rpcAllowlist: [/* see below */],
 })
 
 http.createServer(async (req, res) => {
-  if (gateway && await gateway.handleRequest(req, res)) return   // ← /api/* を業務 API に流すより「前」に呼ぶ
-  // ... 静的配信 / 業務 API プロキシ
+  if (gateway && await gateway.handleRequest(req, res)) return   // ← call this BEFORE proxying /api/* to the business API
+  // ... static files / business API proxy
 }).on('upgrade', async (req, socket, head) => {
   if (gateway && await gateway.handleUpgrade(req, socket, head)) return
   socket.destroy()
 })
 ```
 
-- `/dsh` → 308 `/dsh/`。`getSessionUser` が null → 401、`isAllowed` が false → 403（JSON）。cross-site / 他オリジンの `Origin` → 403。
-- launch token → cookie 交換はサーバ側。DSH の cookie はメモリ内 jar にだけ持ち、ブラウザには出さない（`Set-Cookie` は吸収）。ブラウザの
-  cookie・`Authorization`・`x-service-token`・`x-bff-secret`・`x-delegation-token`・`x-bridge-actor`（旧名 `x-care-actor`）は DSH に転送しない
-  （`DEFAULT_STRIP_REQUEST_HEADERS`。業務固有のヘッダは `stripRequestHeaders` で足す）。
-- DSH が 401 を返したら（再起動・期限切れ）自動で再交換し、GET/HEAD/upgrade は 1 回だけ再送する。
-- 応答に `X-Frame-Options: SAMEORIGIN` と `Content-Security-Policy: frame-ancestors 'self'` を付ける（上流のフレーム埋め込みポリシーは上書き）。
-- `rootPaths`（既定 `DEFAULT_ROOT_PATHS`）：マウントを無視して絶対 URL を叩くプラグイン（dsh-proactive・dsh-auto-tasks）の経路も同じ認可で中継する。
+- `/dsh` → 308 `/dsh/`. `getSessionUser` returns null → 401; `isAllowed` returns false → 403 (JSON). A cross-site / other-origin `Origin` → 403.
+- The launch token → cookie exchange happens on the server. DSH's cookie is kept only in an in-memory jar and never reaches the browser (`Set-Cookie` is absorbed). The browser's
+  cookies, `Authorization`, `x-service-token`, `x-bff-secret`, `x-delegation-token` and `x-bridge-actor` (legacy name `x-care-actor`) are not forwarded to DSH
+  (`DEFAULT_STRIP_REQUEST_HEADERS`; add business-specific headers with `stripRequestHeaders`).
+- When DSH answers 401 (restart, expiry), the gateway re-exchanges automatically and resends GET/HEAD/upgrade once.
+- Responses get `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (overriding the upstream's framing policy).
+- `rootPaths` (default `DEFAULT_ROOT_PATHS`): routes of plugins that ignore the mount and call absolute URLs (dsh-proactive, dsh-auto-tasks) are relayed with the same authorization.
 
-テスト：`node --test --test-isolation=none test/*.test.mjs`（ルートでは `pnpm test:gateway`）。試験サーバ：`examples/trial-server.mjs`（:3190、固定の偽 admin）。
+Tests: `node --test --test-isolation=none test/*.test.mjs` (`pnpm test:gateway` from the repo root). Trial server: `examples/trial-server.mjs` (:3190, a fixed fake admin).
 
-## 環境変数（`gatewayOptionsFromEnv` / `launchTokenFromEnv` / `readEnv`）
+## Environment variables (`gatewayOptionsFromEnv` / `launchTokenFromEnv` / `readEnv`)
 
-ゲートウェイ本体（`createDshGateway`）は環境変数を読まない。BFF が同じ名前を使えるように、読み方をここにまとめる。
+The gateway itself (`createDshGateway`) does not read environment variables. How they are read is collected here so that BFFs can use the same names.
 
-| 名前 | 意味 | 旧名（読むのは新しい名前が空のときだけ） |
+| Name | Meaning | Legacy name (read only when the new name is empty) |
 |---|---|---|
-| `DSH_URL` | DSH の listener（既定 `http://127.0.0.1:3180`） | |
-| `DSH_MOUNT_PATH` | BFF 内のマウント（既定 `/dsh`） | |
-| `DSH_LAUNCH_LOG` | DSH の起動ログ（`dsh web: ...?token=`）のファイル → `fromFile` | |
-| `DSH_SUPERVISE=1` | BFF が DSH を子プロセスとして起動する → `supervise`（`DSH_HOME` 必須。個人の `~/.dsh` は使わない） | |
-| `DSH_HOME` / `DSH_PROFILE` / `DSH_BIN` | supervise する DSH のホーム・製品 profile 名（既定 `bridge`）・CLI の場所 | |
-| `DSH_PUBLIC_URL` / `PUBLIC_ORIGIN` | supervise する DSH の `--public-url`（既定 `<PUBLIC_ORIGIN>/dsh/`、`PUBLIC_ORIGIN` の既定 `http://127.0.0.1:3010`） | |
-| `DSH_LAUNCH_TOKEN` | launch token の値（または `?token=` 付き URL）→ `fromEnv` | |
-| `DSH_PUBLIC_HOOK_PATHS` | カンマ区切りの公開 webhook（`/dsh-hooks/line,/dsh-hooks/teams,/wecom-app-callback/*`） | |
-| `DSH_WECOM_APP_CALLBACK_URL` | `/wecom-app-callback/*` の転送先（既定 `DSH_URL` のホストの 30987） | |
-| `BRIDGE_API_URL` | BFF が前に立つ業務 API（supervise する DSH にも `BRIDGE_API_URL` として渡す） | `CARE_API_URL` |
-| `BRIDGE_BFF_SECRET` | 業務 API と共有する BFF 専用の秘密（`x-bff-secret`） | `CARE_BFF_SECRET` |
-| `BRIDGE_DSH_WORKSPACE` | supervise する DSH の作業ディレクトリ（既定 `<DSH_HOME>/workspace`） | `CARE_DSH_WORKSPACE` |
+| `DSH_URL` | DSH listener (default `http://127.0.0.1:3180`) | |
+| `DSH_MOUNT_PATH` | Mount point inside the BFF (default `/dsh`) | |
+| `DSH_LAUNCH_LOG` | File with DSH's startup log (`dsh web: ...?token=`) → `fromFile` | |
+| `DSH_SUPERVISE=1` | The BFF starts DSH as a child process → `supervise` (`DSH_HOME` required; a personal `~/.dsh` is never used) | |
+| `DSH_HOME` / `DSH_PROFILE` / `DSH_BIN` | Home, product profile name (default `bridge`) and CLI location of the supervised DSH | |
+| `DSH_PUBLIC_URL` / `PUBLIC_ORIGIN` | `--public-url` of the supervised DSH (default `<PUBLIC_ORIGIN>/dsh/`; `PUBLIC_ORIGIN` defaults to `http://127.0.0.1:3010`) | |
+| `DSH_LAUNCH_TOKEN` | Launch token value (or a URL with `?token=`) → `fromEnv` | |
+| `DSH_PUBLIC_HOOK_PATHS` | Comma-separated public webhooks (`/dsh-hooks/line,/dsh-hooks/teams,/wecom-app-callback/*`) | |
+| `DSH_WECOM_APP_CALLBACK_URL` | Target of `/wecom-app-callback/*` (default: port 30987 on `DSH_URL`'s host) | |
+| `BRIDGE_API_URL` | The business API the BFF fronts (also passed to the supervised DSH as `BRIDGE_API_URL`) | `CARE_API_URL` |
+| `BRIDGE_BFF_SECRET` | BFF-only secret shared with the business API (`x-bff-secret`) | `CARE_BFF_SECRET` |
+| `BRIDGE_DSH_WORKSPACE` | Working directory of the supervised DSH (default `<DSH_HOME>/workspace`) | `CARE_DSH_WORKSPACE` |
 
-旧名はケアビリング（最初の利用者）の BFF との互換のため（`ENV_ALIASES`）。supervise する DSH の環境に旧名が必要なら
-`launchTokenFromEnv(env, { childEnv: { CARE_API_URL: ... } })` で足す。launch token の優先順は `DSH_LAUNCH_LOG` → `DSH_SUPERVISE=1` →
-`DSH_LAUNCH_TOKEN`。どれも無く `DSH_URL` も無ければ `gatewayOptionsFromEnv` は `null`（BFF は `/dsh` を 503 `dsh_gateway_not_configured` にする）。
+The legacy names keep compatibility with the BFF of the first production user (`ENV_ALIASES`). If the supervised DSH's environment needs a legacy name, add it with
+`launchTokenFromEnv(env, { childEnv: { CARE_API_URL: ... } })`. Launch token precedence is `DSH_LAUNCH_LOG` → `DSH_SUPERVISE=1` →
+`DSH_LAUNCH_TOKEN`. If none is set and there is no `DSH_URL` either, `gatewayOptionsFromEnv` returns `null` (the BFF answers `/dsh` with 503 `dsh_gateway_not_configured`).
 
-## 公開 webhook パス（`publicPaths` / `publicPrefixes`）
+## Public webhook paths (`publicPaths` / `publicPrefixes`)
 
 ```js
 createDshGateway({
   // ...
-  ...splitPublicHooks(process.env.DSH_PUBLIC_HOOK_PATHS, { dshUrl: process.env.DSH_URL }), // 例: '/dsh-hooks/line,/dsh-hooks/teams'
+  ...splitPublicHooks(process.env.DSH_PUBLIC_HOOK_PATHS, { dshUrl: process.env.DSH_URL }), // e.g. '/dsh-hooks/line,/dsh-hooks/teams'
 })
 ```
 
-- **完全一致**のパス名への **POST だけ**を、BFF の認証なしで DSH に転送する（オリジン直下のパスのまま。マウント配下のパスは指定不可）。同じパスへの他メソッドは 405、`/dsh-hooks/line/` や `/dsh-hooks/line/x` のような近いパスは対象外（BFF に落ちる）。
-- ブラウザの cookie・actor ヘッダ・`x-service-token`・`forwarded` 系ヘッダは落とし、**DSH の cookie は注入しない**（launch token 交換も起きない）。`Authorization`（Teams の Bot Framework JWT）と `X-Line-Signature` はそのまま渡す。上流の `Set-Cookie` は返さない。
-- `publicPrefixes`：WeCom（企業微信）の自社開発アプリのコールバック `/wecom-app-callback/<botId>/<secret>`（dsh-im の別 listener、既定ポート 30987）。接頭辞の下は 1〜4 個の単純なセグメントだけ、パスと query はそのまま（WeCom が署名する）、既定は GET（URL 検証）+ POST。
-- 署名検証は DSH 側（dsh-im の `/dsh-hooks/line` = HMAC-SHA256、`/dsh-hooks/teams` = Bot Framework JWT、wecom-app = msg_signature）で行う。未指定なら空（何も公開しない）。
+- **Only POST** to an **exact-match** path name is forwarded to DSH without BFF authentication (the path stays directly under the origin; paths under the mount cannot be listed). Other methods on the same path get 405; near paths such as `/dsh-hooks/line/` or `/dsh-hooks/line/x` are not covered (they fall through to the BFF).
+- Browser cookies, actor headers, `x-service-token` and `forwarded`-type headers are dropped, and **DSH's cookie is not injected** (no launch token exchange happens either). `Authorization` (Teams' Bot Framework JWT) and `X-Line-Signature` are passed through as-is. The upstream's `Set-Cookie` is not returned.
+- `publicPrefixes`: the callback of a WeCom (企业微信) self-built app, `/wecom-app-callback/<botId>/<secret>` (a separate dsh-im listener, default port 30987). Below the prefix only 1–4 simple segments are allowed; path and query are kept as-is (WeCom signs them); the default methods are GET (URL verification) + POST.
+- Signatures are verified on the DSH side (dsh-im's `/dsh-hooks/line` = HMAC-SHA256, `/dsh-hooks/teams` = Bot Framework JWT, wecom-app = msg_signature). If unset, the list is empty (nothing is public).
 
-## サーバ側 RPC（`gateway.rpc`、許可リスト必須）
+## Server-side RPC (`gateway.rpc`, allowlist required)
 
-admin 以外の利用者が自分の画面（例：「IM 連携」で自分の WeChat を QR 接続）から dsh-im の管理 RPC を使うとき、BFF はブラウザを `/dsh/*` に通さず、サーバ側でこれを呼ぶ。
+When a non-admin user uses dsh-im's admin RPC from their own screen (e.g. connecting their own WeChat by QR code under "IM linking"), the BFF calls this on the server instead of letting the browser through to `/dsh/*`.
 
 ```js
 const gateway = createDshGateway({
   // ...
   rpcAllowlist: [
     { channel: '/weixin', methods: ['provision.begin', 'provision.poll', 'provision.verify', 'provision.cancel', 'bot.delete'] },
-    // dsh-im 以外のプラグイン：業務 Web の AI アシスタント（@dsh-bridge/plugin-assistant。POST /api/bridge-assistant/assistant、method bridge-assistant/assistant）
+    // A plugin other than dsh-im: the business web app's AI assistant (@dsh-bridge/plugin-assistant; POST /api/bridge-assistant/assistant, method bridge-assistant/assistant)
     { plugin: 'bridge-assistant', channel: '/assistant', methods: ['agents.list', 'conversation.get', 'message.send', 'message.cancel', 'conversation.reset'] },
   ],
 })
 const result = await gateway.rpc('/weixin', 'provision.begin', {}, { signal })
 const answer = await gateway.rpc('/assistant', 'message.send', { ticket, agent: 'business-assistant', text }, { plugin: 'bridge-assistant' })
 // ticket = POST /bridge/v1/assistant/tickets of the business system for the employee's own web session (BFF only).
-// Errors of the assistant: ticket-invalid / api-unavailable（業務 API に届かない）/ rate-limited / agent-busy / text-too-long / ...（plugin-assistant README）
-// agents.list の各 agent の displayName = AI 社員の呼び名（パネルの見出し）。harness-unavailable は DSH の Harness（typertGateway）に届かないとき
-// → { ok: true, value } | { ok: false, error: { code, message } }（DSH-IM の result をそのまま返す）
+// Errors of the assistant: ticket-invalid / api-unavailable (the business API is unreachable) / rate-limited / agent-busy / text-too-long / ... (plugin-assistant README)
+// displayName of each agent in agents.list = the AI employee's name (the panel's heading). harness-unavailable = DSH's Harness (typertGateway) is unreachable
+// → { ok: true, value } | { ok: false, error: { code, message } } (DSH-IM's result is returned as-is)
 ```
 
-- `POST {target}/api/dsh-im{channel}`（`plugin` 指定時は `/api/<plugin><channel>`）に `{ type: 'client-request', rpcId, method, payload: { method, payload } }` を送り、`server-response` の `result` だけを返す。owner cookie はゲートウェイが注入し、戻り値・例外に cookie は含まれない。DSH が 401（再起動・期限切れ）なら launch token を再交換して 1 回だけ再送する。
-- **許可リスト外は DSH に送らずに拒否**（`error.code === 'rpc_not_allowed'`）。既定は空 = すべて拒否。それ以外の失敗は `dsh_rpc_failed`（`status` 付き）/ `dsh_rpc_timeout`。
-- WeChat の method 名（`vendor/dsh-im/plugin-src/host/channels/weixin/rpc.mjs` の `WEIXIN_ENDPOINTS`）：QR 作成 `provision.begin` `{}`（または `{ locale: 'zh-CN' }`）、状態確認 `provision.poll` `{ attemptId }`、確認コード入力 `provision.verify` `{ attemptId, verifyCode }`（4〜8 桁。求められた場合のみ）、中止 `provision.cancel` `{ attemptId }`、ボット削除 `bot.delete` `{ botId, confirm: true }`。
-- **所有者の確認は BFF の責任**：ゲートウェイは「どの利用者のボットか」を知らない。`bot.delete` の `botId` がその利用者自身の接続であることを BFF（業務 API の連携記録）で確かめてから呼ぶこと。
+- Sends `{ type: 'client-request', rpcId, method, payload: { method, payload } }` to `POST {target}/api/dsh-im{channel}` (`/api/<plugin><channel>` when `plugin` is given) and returns only the `result` of the `server-response`. The gateway injects the owner cookie; neither return values nor exceptions contain cookies. If DSH answers 401 (restart, expiry), the launch token is re-exchanged and the request is resent once.
+- **Anything outside the allowlist is refused without being sent to DSH** (`error.code === 'rpc_not_allowed'`). The default is empty = everything refused. Other failures are `dsh_rpc_failed` (with `status`) / `dsh_rpc_timeout`.
+- WeChat method names (`WEIXIN_ENDPOINTS` in `vendor/dsh-im/plugin-src/host/channels/weixin/rpc.mjs`): create QR `provision.begin` `{}` (or `{ locale: 'zh-CN' }`), check status `provision.poll` `{ attemptId }`, enter verification code `provision.verify` `{ attemptId, verifyCode }` (4–8 digits; only when asked), cancel `provision.cancel` `{ attemptId }`, delete bot `bot.delete` `{ botId, confirm: true }`.
+- **Checking ownership is the BFF's job**: the gateway does not know whose bot it is. Before calling `bot.delete`, confirm in the BFF (the business API's link records) that `botId` is that user's own connection.
 
-## AI アシスタントの添付（`prepareAssistantAttachments`、`@dsh-bridge/gateway/assistant-attachments`）
+## AI assistant attachments (`prepareAssistantAttachments`, `@dsh-bridge/gateway/assistant-attachments`)
 
-業務 Web のパネルから `POST /api/assistant/messages` に `attachments: [{ name, mediaType, data（base64） }]` が来たときの BFF の部品（docs/ASSISTANT_ATTACHMENTS.md）。
-依存なしの純粋な関数で、ネットワークには触らない（業務システムへの呼び出しは `callPrepare` として BFF が渡す）。
+The BFF building block for when the business web app's panel sends `attachments: [{ name, mediaType, data (base64) }]` to `POST /api/assistant/messages` (docs/ASSISTANT_ATTACHMENTS.md).
+A pure function with no dependencies; it never touches the network (the BFF passes the call to the business system as `callPrepare`).
 
 ```js
 import { prepareAssistantAttachments, DEFAULT_ATTACHMENT_PROMPT } from '@dsh-bridge/gateway'
 const r = await prepareAssistantAttachments({
-  files: body.attachments,                    // ブラウザの [{ name, mediaType, data }]
-  settings,                                   // 任意：GET /bridge/v1/assistant/attachment-settings の { enabled, types }
-  imagesSupported: agent.capabilities?.images, // 任意：false なら画像を断る（null = 分からない → 通す）
-  limits,                                     // 任意：{ maxFiles, maxFileBytes, maxTotalBytes }（小さくするだけ）
-  // 本人の cookie と x-bff-secret を付けて POST /bridge/v1/assistant/attachments/prepare（画像は data なし、文書は data 付き）
+  files: body.attachments,                    // the browser's [{ name, mediaType, data }]
+  settings,                                   // optional: { enabled, types } from GET /bridge/v1/assistant/attachment-settings
+  imagesSupported: agent.capabilities?.images, // optional: false refuses images (null = unknown → let through)
+  limits,                                     // optional: { maxFiles, maxFileBytes, maxTotalBytes } (can only be lowered)
+  // POST /bridge/v1/assistant/attachments/prepare with the employee's cookie and x-bff-secret (images without data, documents with data)
   callPrepare: (body) => callBusiness('POST', '/bridge/v1/assistant/attachments/prepare', body, { cookie, bffSecret }),
 })
 if (!r.ok) return send(r.status, { ok: false, error: r.error, details: r.details })   // 403 / 422 / 502
 await gateway.rpc('/assistant', 'message.send', { ticket, agent, text, attachments: r.attachments }, { plugin: 'bridge-assistant' })
 ```
 
-- 先に確かめること：件数（5）・1 ファイル 10 MB・合計 20 MB（デコード後）・名前・base64・拡張子と先頭バイトの一致・設定の種類・モデルの画像対応。
-  業務システムも同じことをもう一度確かめる（文書の中身・マクロ付きの Office など、深い検査はそちら）。
-- 戻り値：`{ ok: true, attachments, summary: { count, types, totalBytes }, labels: [{ name, kind }] }`。`attachments` は message.send の形
-  （画像 `{ kind:'image', mediaType, data, name }`、文書 `{ kind:'document', name, kind2, text, truncated, pageImages? }`）。失敗は `{ ok: false, error, status, details? }`
-  （`attachmentErrorStatus`：`attachments_not_allowed` 403、業務システムに届かない `attachment_prepare_failed` 502、ほかは 422）。
-- ファイル名・中身はログに出さない（`summary` は件数・種類・大きさだけ）。文が空なら `DEFAULT_ATTACHMENT_PROMPT`（bridge-assistant も同じ文を使う）。
-- スキャンの PDF（OCR）：業務システムが返した文書の `pageImages`（JPEG のページ、`MAX_SCANNED_PAGES` = 10 まで、形の正しいものだけ）を文書の添付に付けて渡す。
-  `labels` には `scannedPages`（枚数）。`imagesSupported === false` のときは `images_not_supported`（`details.reason: 'scanned_pdf'`）。
+- Checked first: count (5), 10 MB per file, 20 MB in total (after decoding), names, base64, extension matching the leading bytes, the types allowed in the settings, and whether the model supports images.
+  The business system checks the same things again (deep inspection, such as document contents or Office files with macros, happens there).
+- Returns `{ ok: true, attachments, summary: { count, types, totalBytes }, labels: [{ name, kind }] }`. `attachments` is in message.send's shape
+  (image `{ kind:'image', mediaType, data, name }`, document `{ kind:'document', name, kind2, text, truncated, pageImages? }`). Failures are `{ ok: false, error, status, details? }`
+  (`attachmentErrorStatus`: `attachments_not_allowed` 403, `attachment_prepare_failed` (business system unreachable) 502, everything else 422).
+- File names and contents are never logged (`summary` has only counts, types and sizes). If the text is empty, `DEFAULT_ATTACHMENT_PROMPT` is used (bridge-assistant uses the same text).
+  For English or Chinese business systems use `attachmentPromptFor(manifest.system.locale)` (ja / en / zh in `ATTACHMENT_PROMPTS`; any other language gets en,
+  and no locale gets ja). Even if message.send receives an empty text, bridge-assistant inserts the same text in that application's language.
+- Scanned PDFs (OCR): the document's `pageImages` returned by the business system (JPEG pages, up to `MAX_SCANNED_PAGES` = 10, only well-formed ones) are attached to the document attachment.
+  `labels` gets `scannedPages` (the page count). When `imagesSupported === false`, the result is `images_not_supported` (`details.reason: 'scanned_pdf'`).
 
-## supervise（DSH を BFF の子プロセスとして動かす）
+## supervise (running DSH as a child process of the BFF)
 
-`supervise({ command, args, env, cwd })` は DSH を起動して stdout から launch token を読み、予期しない終了では再起動する（間隔は倍々で最大 30 秒）。
-ログに流す行は token を伏せる（`redactToken`）。`resolveDshBin()` は `DSH_BIN` → `pnpm root -g` → `npm root -g` の順に `@deepseek-ai/dsh/lib/bin.js` を探す
-（Windows の `.cmd` を shell 経由で起動しない：shell を殺すと本体が残るため）。
+`supervise({ command, args, env, cwd })` starts DSH, reads the launch token from stdout and restarts DSH on an unexpected exit (the interval doubles each time, up to 30 seconds).
+Lines passed to the log have the token masked (`redactToken`). `resolveDshBin()` looks for `@deepseek-ai/dsh/lib/bin.js` in the order `DSH_BIN` → `pnpm root -g` → `npm root -g`
+(Windows `.cmd` files are not started through a shell: killing the shell would leave DSH itself running).

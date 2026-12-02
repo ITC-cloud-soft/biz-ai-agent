@@ -1,12 +1,12 @@
 # @dsh-bridge/web-kit
 
-React + TypeScript parts for the **business web app** of a system on the Biz Assistant Framework (packages `@dsh-bridge/*`), generalized from
-care-ai-native `apps/care-web` (IM bot connection page, self-service SNS linking, notification preferences, platform labels;
+React + TypeScript parts for the **business web app** of a system on Biz AI (packages `@dsh-bridge/*`), generalized from
+the first production user's business web app (IM bot connection page, self-service SNS linking, notification preferences, platform labels;
 since 2026-10-29 also the administrators' AI employee profile page and the manual renderer).
 A library: no app shell, no router, no icon library, no business branding. Text is Japanese with an override map; colours
 are CSS variables.
 
-| part | what | generalized from (care-ai-native) |
+| part | what | generalized from (the first production user) |
 |---|---|---|
 | `ImBotsShell` | settings › IM bot connection: channel list with live `connection.status` pills, main / other groups, one channel's dsh-im SettingsTab, one notice when the gateway itself is down. `mode="admin"` (organisation bots, `excludeBotIds` hides the employees' personal bots) or `mode="personal"` (the employee's own bots through the BFF's personal RPC) | `src/pages/ImBots.tsx` |
 | `ImEmbed`, `ChannelPanel` | the area where dsh-im's vendor settings components render (styles, translator, 「詳細設定」, error boundary) | `src/im/ImEmbed.tsx` |
@@ -15,7 +15,7 @@ are CSS variables.
 | `WeixinConnect`, `useLinkCode` / `LinkCodeBox` | personal WeChat QR flow (BFF endpoints + the fork's panels) and the 6-digit link code with countdown | `src/components/WeixinConnect.tsx`, `LinkCode.tsx` |
 | `NotifyPrefsCard` | the employee's own notification types + quiet hours (types from the server / manifest, descriptions from the host) | `src/components/NotifyPrefsCard.tsx` |
 | `PlatformBadge`, `platformLabel` | Japanese platform labels | `src/lib/im-platforms.ts` |
-| `AiProfilePage` | administrators › the AI employee's profile (docs/AI_EMPLOYEE_PROFILE.md): nickname, first person, tone, company introduction, personality, background, speaking examples, per-AI-employee overrides (`agents`), the preview of the signature and of the system prompt section (fixed rules first; `personaPreview` = dsh-core `renderPersona`), the server's field errors (`rule_override` / `personal_data` in Japanese), the versions with 「この版に戻す」. Props `appName`, `endpoint` (default `/bridge/v1/admin/ai-profile`; restore `<endpoint>/versions/<n>/restore`) or `client`, `agents: [{ id: <preset id>, name }]`, `showRules`, `formatUser`, `title`, `description`, `links`. Strings `aiProfile.*` | — |
+| `AiProfilePage` | administrators › the AI employee's profile (docs/AI_EMPLOYEE_PROFILE.md): nickname, first person, tone, company introduction, personality, background, speaking examples, per-AI-employee overrides (`agents`), the preview of the signature and of the system prompt section (fixed rules first; `personaPreview` = dsh-core `renderPersona`), the server's field errors (`rule_override` / `personal_data` in Japanese), the versions with 「この版に戻す」. Props `appName`, `locale` (the manifest's `system.locale`: the preview in the language DSH writes it, ja / en / zh; default ja), `endpoint` (default `/bridge/v1/admin/ai-profile`; restore `<endpoint>/versions/<n>/restore`) or `client`, `agents: [{ id: <preset id>, name }]`, `showRules`, `formatUser`, `title`, `description`, `links`. Strings `aiProfile.*` | — |
 | `ExternalConnectorsPage` | administrators › the AI employee's external connectors (docs/AI_EMPLOYEE_PROFILE.md §3): the emergency stop, the connectors (name, kind, https base URL, allowed hosts, auth, timeout, calls per minute, on / off, the operations as JSON), 「ひな形から追加」 (default `BILLING_SOFTWARE_TEMPLATE`: a billing software's read of a month's import status), the secret (a password field, sent once; the list shows the hint only), the connection test (a read: status, timing, field names), the rules (event / cron, conditions and input as JSON, mode, approvers, allowPii, on / off) and the run log. Props `base` (default `/bridge/v1/admin`) or `client`, `templates`, `roleLabels`, `formatUser`, `title`, `description`, `links`. Strings `conn.*` (field errors `conn.err.<code>`) | — |
 | `AssistantMarkdown` | an AI assistant's answer as safe Markdown (bold, italic, headings, lists, tables, code, links; never HTML). Props `text`, `origin` (default `location.origin`), `allowedHosts` (external links, new tab, `rel="noopener noreferrer"`), `allowedPrefixes` (own paths, default `['/']`), `onNavigate` (the host's router), `headingOffset` (default 2: `#` → h3) | — |
 | `AssistantAttachmentPicker`, `useAssistantAttachments` | files attached in the AI assistant panel (docs/ASSISTANT_ATTACHMENTS.md): choose, drag and drop, paste an image, thumbnails / names / sizes / ×, the limits and types, images refused with the reason when the model cannot read them, 「送信中…」, the privacy line. `const h = useAssistantAttachments({ settings, images })` (`settings` = `normAttachmentSettings(<GET attachment-settings>)`, `images` = the agent's `capabilities.images`), `<AssistantAttachmentPicker handle={h} busy={sending} />`, `onPaste={h.onPaste}` / `{...h.dropProps}` on the host's text box or panel, `h.message()` → `attachments: [{ name, mediaType, data }]`, `h.clear()` after sending, `h.showError(code)` for the BFF's refusal. Strings `attach.*` | — |
@@ -82,7 +82,7 @@ const channels = channelDefs(DEFAULT_CHANNELS, {
   `@dsh-bridge/server-kit` serves — and, for the personal WeChat QR, to the BFF (`<weixinBase>/begin | poll | verify | cancel`,
   `DELETE <weixinBase>/identities/{id}`; the BFF checks the bot is the employee's own). `weixinBase: null` hides ①.
   Older snake_case rows (`team_id`, `external_id`, …) are accepted. 404 / 405 / 501 / 503 are shown as 「準備中」.
-- **Personal bots (care-ai-native IM_PERSONAL_BOTS, S1).** `<SnsLinkPage personalChannels={channelDefs(PERSONAL_CHANNELS, loaders)}
+- **Personal bots (S1).** `<SnsLinkPage personalChannels={channelDefs(PERSONAL_CHANNELS, loaders)}
   personalRpc={createPersonalRpc()} />` embeds `ImBotsShell mode="personal"`: the same vendor tabs, but the RPC goes to the
   BFF's `POST /api/me/im/rpc/<channel>` (same envelope), which must enforce the rules (per-channel allowlist, own bots only,
   answers cut to the employee's bots, create-only with registration and rollback, …) — the kit only hides the parts an
@@ -108,8 +108,8 @@ const channels = channelDefs(DEFAULT_CHANNELS, {
   (any subset of `WebKitUi`; icons are semantic `IconName`s such as `'shield'`, `'bell'`, `'trash'` that the host maps to its
   icon set), `classNames={{ steps: 'my-steps', prefRow: styles.prefRow, … }}` (the layout elements, `DEFAULT_CLASS_NAMES`),
   `formatDateTime={(v) => …}`. Without them, styles.css is not needed (import only `im-theme.css` and map `--dbw-*` inside
-  `.dbw-im-embed` to your tokens). ケアビリング's adapter is the reference: care-ai-native `apps/care-web/src/im/webkit.tsx`.
-- **Security rules kept from care-web.** Own connections only (the server enforces it; nothing here names another employee);
+  `.dbw-im-embed` to your tokens). The first production user wires it through one adapter module the same way.
+- **Security rules kept from the first production user.** Own connections only (the server enforces it; nothing here names another employee);
   the employees' personal bots never appear on the administrator's page (`excludeBotIds`); the BFF secret never reaches the browser; vendor styles go
   through constructable stylesheets so the CSP can stay `style-src 'self'`.
 

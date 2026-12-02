@@ -1,8 +1,8 @@
 {
   "name": "@dsh-bridge/plugin-approvals",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
-  "description": "DSH Business Bridge plugin bridge-approvals: approval cards from the application bot, buttons and reply codes, card updates",
+  "description": "Biz AI plugin bridge-approvals: approval cards from the application bot, buttons and reply codes, card updates",
   "keywords": [
     "biz-assistant",
     "ai-employee",
@@ -43,11 +43,11 @@
     "node": ">=22.19"
   },
   "peerDependencies": {
-    "@dsh-bridge/dsh-core": "^0.1.0"
+    "@dsh-bridge/dsh-core": "^0.2.0"
   },
   "devDependencies": {
-    "@dsh-bridge/dsh-core": "0.1.1",
-    "@dsh-bridge/plugin-events": "0.1.0"
+    "@dsh-bridge/dsh-core": "0.2.0",
+    "@dsh-bridge/plugin-events": "0.2.0"
   },
   "scripts": {
     "test": "node --test --test-isolation=none test/*.test.mjs"

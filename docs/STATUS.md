@@ -66,7 +66,7 @@
 
 ## framework 整体拷入（2026-11-16）
 
-用户的要求：biz-ai-agent 要自己成为完整的 agent framework，Biz Assistant Framework 有的都拷进来。
+用户的要求：biz-ai-agent 要自己成为完整的 agent framework，Biz AI 有的都拷进来。
 - `scripts/sync-framework.mjs`（`npm run sync-framework`）：把 framework 已提交的文件拷进来 —— `packages/`（dsh-core、gateway、help、protocol、server-kit、telemetry、testing、web-kit）、`plugins/`（approvals、assistant、events、identity、memory、notify、persona、reader、tools）、`profile/`、`vendor/`（dsh-im、dsh-auto-tasks、dsh-proactive）、`examples/`（care-billing、equipment-inspection、leave-requests）、LICENSE、NOTICE。共 1515 个文件，来源 commit 记在 `framework.sync.json`（当前 `9a86b0f`）。
 - pnpm 的 `workspace:` 写法换成普通版本号，所有 `@dsh-bridge/*` 都链接到仓库内（不再从 npm 取）。vendor 各自用自己的 lock：`npm run vendor:install`。
 - e2e、设置画面的构建默认都用仓库内的 framework（`BIZ_AI_FRAMEWORK` 只在想用别的 checkout 时设）。DSH CLI 放 `.dsh-cli/`（git 忽略）。

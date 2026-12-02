@@ -20,6 +20,12 @@ export interface AiProfileAgent { id: string; name: string }
 export interface AiProfilePageProps {
   /** The application's display name (the preview: 「— さくら（<appName> AI 秘書）」 and 「<appName>の AI 社員」). */
   appName: string
+  /**
+   * The business system's language: its manifest's `system.locale` (ja-* / en-* / zh-*; any other language → en). The preview
+   * then shows the section and the signature in that language, as DSH writes them (default: Japanese). The page's own labels
+   * stay those of `strings`.
+   */
+  locale?: string
   /** The administrator's endpoint (default /bridge/v1/admin/ai-profile). Restore: `<endpoint>/versions/<n>/restore`. */
   endpoint?: string
   /** Instead of `endpoint`: a client (tests, a host with its own fetch). */
@@ -41,7 +47,7 @@ export interface AiProfilePageProps {
 
 const fieldOf = (agentId: string, key: 'nickname' | 'personality' | 'background') => `agents.${agentId}.${key}`
 
-export function AiProfilePage({ appName, endpoint, client: given, agents = [], showRules = true, formatUser, title, description, links }: AiProfilePageProps) {
+export function AiProfilePage({ appName, locale, endpoint, client: given, agents = [], showRules = true, formatUser, title, description, links }: AiProfilePageProps) {
   const { t, toast, confirm, ui, cls, formatDateTime, errorMessage } = useWebKit()
   const uid = useId()
   const client = useMemo(() => given ?? createAiProfileClient(endpoint ? { endpoint } : {}), [given, endpoint])
@@ -115,8 +121,8 @@ export function AiProfilePage({ appName, endpoint, client: given, agents = [], s
   const state: AiProfileState | null = q.data ?? null
   const preview = cleanProfile(editing)
   const agentId = previewAgent || undefined
-  const promptText = personaPreview({ profile: preview, agentId, appName, rules: showRules })
-  const signature = signaturePreview(appName, nicknamePreview(preview, agentId))
+  const promptText = personaPreview({ profile: preview, agentId, appName, rules: showRules, locale })
+  const signature = signaturePreview(appName, nicknamePreview(preview, agentId), locale)
   const versionColumns: Column<AiProfileVersion>[] = [
     { key: 'version', header: t('aiProfile.colVersion'), render: (v) => <>{v.version}{state?.version === v.version ? <> <ui.Pill tone="success" dot={false}>{t('aiProfile.current')}</ui.Pill></> : null}</> },
     { key: 'at', header: t('aiProfile.colUpdatedAt'), render: (v) => formatDateTime(v.updatedAt) },

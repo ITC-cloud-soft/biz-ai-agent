@@ -1,8 +1,8 @@
 {
   "name": "@dsh-bridge/web-kit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
-  "description": "React + TypeScript parts for the business web of a DSH Business Bridge system: IM bot connection page shell (dsh-im settings tabs), self-service SNS linking (personal WeChat QR, link codes, own links), notification preferences, platform labels",
+  "description": "React + TypeScript parts for the business web of a Biz AI system: IM bot connection page shell (dsh-im settings tabs), self-service SNS linking (personal WeChat QR, link codes, own links), notification preferences, platform labels",
   "keywords": [
     "biz-assistant",
     "ai-employee",
@@ -50,7 +50,7 @@
     "react": "^18.3.1"
   },
   "devDependencies": {
-    "@dsh-bridge/dsh-core": "0.1.1",
+    "@dsh-bridge/dsh-core": "0.2.0",
     "@dsh-bridge/server-kit": "0.1.1",
     "@types/react": "^18.3.31",
     "react": "^18.3.1",

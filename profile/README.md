@@ -65,7 +65,7 @@ node profile/scripts/install.mjs [--source <profile dir>] [--home <dir>] [--prof
 - **Refuses `--auto-task-session` / `--auto-task-bot` / `--auto-task-target`** (exit 2, nothing installed): the legacy binding to an
   existing conversation and a **fixed delivery target** that no business recipient rule checks. Automatic-task reports go only to the
   recipients the business system resolves (bridge-notify audience); the templates open their own conversation (`sessionPreset`). Same as
-  ケアビリング's installer.
+  the first production user's installer.
 - **The template is closed by default**: `cordis.patch.yml` ships the product values of every outbound switch (`docs/ARCHITECTURE.md` §7.2,
   `docs/GUIDELINE.md` d.8; checked by `scripts/check.mjs`, on the template by `scripts/template.test.mjs`): dsh-im `forwardPluginSources: []`; dsh-proactive `modelTools: reclaim`,
   `deliveryGuard: required`; dsh-auto-tasks `restrictDelivery: true`, `mail: false`; bridge-identity `groupChat: deny` + `messages.groupChat`

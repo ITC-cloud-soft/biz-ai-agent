@@ -1,5 +1,7 @@
 # AI が読むスキャンの文書（document reads）
 
+**日本語** · [English](DOCUMENT_READS.en.md)
+
 > 2026-10-30。状態：**実装済み**（framework：protocol・dsh-core の経路・`@dsh-bridge/plugin-reader`。最初の導入例はケアビリングのケアマネ連携ボックスの受信文書）。
 > 要望：「PDF・画像を取り込むとき、ページを画像にして、画像を読めるモデルに読ませる（ローカルの OCR エンジンは頼りにならない）」。
 

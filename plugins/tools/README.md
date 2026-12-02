@@ -1,67 +1,70 @@
-# @dsh-bridge/plugin-tools（DSH プラグイン `bridge-tools`）
+# @dsh-bridge/plugin-tools (DSH plugin `bridge-tools`)
 
-DSH の AI 社員が使う業務ツールを、委託 gate 付きで載せる汎用プラグイン。**業務の状態は変えない**：業務 API の GET と、
-人が業務 Web で採択するまで何も変わらない「提案」の POST だけ。権限・承認・金額・監査は業務システムが持つ。
+**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-## 何を載せるか（アプリケーションごと）
-1. **manifest から生成する読み取りツール**：manifest の `tools` のうち `access: read` の `GET <path>`（と `open: true`）。
-   引数は manifest の `input`（JSON Schema）だけ、パス引数は URL エンコード、出力は `{ok, data}`（render は 4000 字で切る）。
-   名前空間（`<namespace>_*`）の外・`propose`・GET 以外は作らない。bridge-apps の `generateTools: true` のアプリケーションは bridge-apps が作るので除く。
-   manifest の `help.tool` に挙げた読み取りツールは、マニュアルの検索として作る（dsh-core の help-tool：【ご案内】の描き方・URL を渡す引数の拒否・
-   開けない画面の URL を省く。`@dsh-bridge/help`、`docs/GUIDELINE.md` b.8）。
-2. **手書きのツール**（主に提案ツール）：`toolModules`（パッケージ名・パス）か、別のプラグインから `ctx.bridgeTools.register(appId, factory)`。
-3. 見本：`@dsh-bridge/plugin-tools/examples/equipment-inspection` — 設備点検の `facility_propose_reschedule`（次回点検日の変更の提案。
-   `POST /bridge/v1/proposals {kind: inspection_reschedule, payload: {equipmentId, dueOn, reason?}}`）。
-   設備点検の読み取り（`facility_list_equipment` / `facility_list_overdue`）は manifest から生成される。
+A generic plugin that loads the business tools used by DSH AI employees, each behind a delegation gate. **It never changes business state**: it only
+calls GET on the business API and POSTs "proposals", which change nothing until a person adopts them in the business web app. Permissions, approvals,
+amounts and audit stay with the business system.
 
-業務固有のツール（ケアビリングの請求・記録・計画書・文言チェックなど）はこのプラグインに入れない。各アプリケーションのリポジトリで
-ツールモジュールとして書き、`toolModules` で読み込む。
+## What it loads (per application)
+1. **Read tools generated from the manifest**: the manifest's `tools` entries with `access: read` on `GET <path>` (and `open: true`).
+   Arguments are only the manifest's `input` (JSON Schema), path arguments are URL-encoded, and the output is `{ok, data}` (render is cut at 4000 characters).
+   Nothing is generated outside the namespace (`<namespace>_*`), for `propose`, or for anything other than GET. Applications with `generateTools: true` in bridge-apps are skipped, because bridge-apps generates them.
+   Read tools listed in the manifest's `help.tool` are generated as manual search (dsh-core's help-tool: how 【ご案内】 is rendered, refusing arguments that pass URLs,
+   leaving out URLs of screens the asker cannot open. See `@dsh-bridge/help` and `docs/GUIDELINE.md` b.8).
+2. **Hand-written tools** (mainly propose tools): `toolModules` (package name or path), or `ctx.bridgeTools.register(appId, factory)` from another plugin.
+3. Example: `@dsh-bridge/plugin-tools/examples/equipment-inspection` — equipment inspection's `facility_propose_reschedule` (proposes a new next-inspection date:
+   `POST /bridge/v1/proposals {kind: inspection_reschedule, payload: {equipmentId, dueOn, reason?}}`).
+   The equipment-inspection read tools (`facility_list_equipment` / `facility_list_overdue`) are generated from the manifest.
 
-## 委託 gate（呼び出しごとの認可。@dsh-bridge/dsh-core の tools-sdk）
-- IM 発信者：bridge-identity の `forSession(sessionId)` → 連携済み職員 → そのアプリケーションの `paths.delegations` で委託トークン
-  （(アプリケーション, 発信元) ごとにキャッシュ、期限前に取り直し）。業務 API には `x-service-token` と `x-delegation-token`。
-  401 は 1 回だけ取り直して再試行、404（連携解除）はキャッシュを捨てて拒否。
-- グループ会話（発信元の `conversationKind` が `direct` 以外）のターン：既定は拒否（`groupChat: deny`。委託トークンも取らない・`ai-readonly` にも落とさない）。
-  拒否の文はモデルに「業務の内容は個別チャットでお尋ねください。」だけを返すよう指示する。`groupChat: allow`（プラグイン / `applications.<id>` /
-  レジストリの `applications[].groupChat`。この順で先に書いたものが優先）で、従来どおりターンごとの発信者の委託にできる。
-- 会話（ボット）のアプリケーションとツールのアプリケーションが違えば拒否（委託トークンも取らない）。トークンは発行したアプリケーションにしか送らない。
-- 業務 Web の AI アシスタント（bridge-assistant）の会話：本人がパネルから送ったターンの間だけ、本人の委託。
-- 定時報告（bridge-notify の `aiReportOwner` と dsh-proactive の business モードの起動）：その会話で本人が有効にしたときだけ、本人の委託で読み取りのみ。
-- 自動タスク（IM 発信者のいない event / schedule のターン）：`unattendedPolicy: delegate` と `unattendedOnBehalfOf`（またはレジストリの
-  `delegation`）のときだけ、auto-tasks に登録された会話に限り、その職員の委託で読み取りと、**その会話のタスクの `source.tools`
-  （playbook の tools）に挙がった提案だけ**。`source.tools` を持つタスクが無ければ `unattendedDefaultTools`（既定なし）。
-- 自動タスクの委託の分類（playbook の `delegation` → タスクの `source.delegation`。いま動いている回は `ctx.autoTasks.activeRun(sessionId)`、
-  回の外はその会話のタスクの分類が 1 種類のときだけ）：`<class>` は `unattendedDelegates.<class>` の職員（無ければ `unattendedOnBehalfOf`）。
-  `<class>=each` は**回ごとに、その回の起動事件の本人の委託**（業務システムが `POST delegations {event: {id}}` に対して発行する。呼び出し側は
-  職員を選べない。(アプリケーション, 事件) ごとにキャッシュ）。導入先が `unattendedDelegates.<class>: each` と書いたときだけ（install.mjs
-  `--auto-task-delegate <class>=each`）。回の外・事件の無い回・別のアプリケーションの回・業務システムが発行しない事件は拒否（既定の職員で代えない）。
-  `unattendedWarnRoles` の役割の職員の委託で動いたら一度だけ警告を残す（動作は止めない）。
-- 未連携・発信元なし：既定は拒否。`unlinkedPolicy: ai-readonly` なら読み取りだけを AI 自身（mode: ai）の権限で許す。提案は常に拒否。
-- 読み取りツールは GET しか呼べない（書き込みは提案ツールだけ）。`bridge-identity` の `onUnlinked` で解除された職員のトークンを捨てる。
+Business-specific tools (for example billing, records, plan documents or wording checks) do not belong in this plugin. Write them as tool modules in each
+application's own repository and load them with `toolModules`.
 
-## サービス
-- 提供：`ctx.bridgeTools` — `ready`、`refresh()`、`register(applicationId, factory | tools)`、`list()` → `[{application, name, access, generated}]`、`gate(applicationId)`。
-- inject：`tools`（DSH の tools.register）。任意：`bridgeApps`、`bridgeIdentity`、`bridgeAssistant`、`bridgeNotify`、`dshProactive`、`autoTasks`。
+## Delegation gate (authorization per call; tools-sdk of @dsh-bridge/dsh-core)
+- IM sender: bridge-identity's `forSession(sessionId)` → linked employee → a delegation token from that application's `paths.delegations`
+  (cached per (application, sender), refreshed before it expires). Business API calls carry `x-service-token` and `x-delegation-token`.
+  On 401 it fetches a new token and retries once; on 404 (link removed) it drops the cache entry and refuses.
+- Turns in a group conversation (the sender's `conversationKind` is anything but `direct`): refused by default (`groupChat: deny`; no delegation token is fetched and it does not fall back to `ai-readonly`).
+  The refusal tells the model to reply only "業務の内容は個別チャットでお尋ねください。" (ask about business matters in a one-to-one chat). With `groupChat: allow` (in `applications.<id>`, the registry's
+  `applications[].groupChat` or the plugin config; the first one set in this order wins), turns run on the delegation of each turn's sender, as before.
+- If the conversation's (bot's) application differs from the tool's application, the call is refused (no delegation token is fetched). A token is only ever sent to the application that issued it.
+- Conversations with the business web app's AI assistant (bridge-assistant): the employee's own delegation, only during turns the employee sent from the panel.
+- Scheduled reports (bridge-notify's `aiReportOwner` and dsh-proactive wakes in business mode): only when the employee enabled them in that conversation; read-only, on the employee's own delegation.
+- Automatic tasks (event / schedule turns without an IM sender): only with `unattendedPolicy: delegate` and `unattendedOnBehalfOf` (or the registry's
+  `delegation`), and only in conversations registered with auto-tasks. The employee's delegation then allows reads and **only the proposals listed in the
+  `source.tools` (the playbook's tools) of that conversation's task**. If no task has `source.tools`, `unattendedDefaultTools` applies (none by default).
+- Delegation classes of automatic tasks (the playbook's `delegation` → the task's `source.delegation`; for the run in progress, `ctx.autoTasks.activeRun(sessionId)`;
+  outside a run, only when the conversation's tasks have exactly one class): `<class>` runs as the employee in `unattendedDelegates.<class>` (falling back to `unattendedOnBehalfOf`).
+  `<class>=each` means **per run, the delegation of the person behind the event that started that run** (the business system issues it in response to `POST delegations {event: {id}}`; the caller cannot
+  pick the employee; cached per (application, event)). Only when the installation writes `unattendedDelegates.<class>: each` (install.mjs
+  `--auto-task-delegate <class>=each`). Outside a run, in a run without an event, in another application's run, or for an event the business system does not issue a delegation for, the call is refused (it never substitutes the default employee).
+  When a task runs on the delegation of an employee whose role is in `unattendedWarnRoles`, a warning is logged once (the task is not stopped).
+- Not linked / no sender: refused by default. With `unlinkedPolicy: ai-readonly`, reads only are allowed under the AI's own permissions (mode: ai). Proposals are always refused.
+- Read tools can only call GET (writing is for propose tools only). Tokens of employees unlinked via `bridge-identity`'s `onUnlinked` are discarded.
 
-## 設定（Config）
-| 項目 | 既定 | 説明 |
+## Services
+- Provides: `ctx.bridgeTools` — `ready`, `refresh()`, `register(applicationId, factory | tools)`, `list()` → `[{application, name, access, generated}]`, `gate(applicationId)`.
+- inject: `tools` (DSH's tools.register). Optional: `bridgeApps`, `bridgeIdentity`, `bridgeAssistant`, `bridgeNotify`, `dshProactive`, `autoTasks`.
+
+## Config
+| Key | Default | Description |
 |---|---|---|
-| `apiUrl` / `serviceToken` / `applicationName` / `namespace` | — | レジストリが無いときの 1 件 |
-| `only` | 全部 | ツールを載せるアプリケーション ID |
-| `generate` | true | manifest の読み取りツールを生成する |
+| `apiUrl` / `serviceToken` / `applicationName` / `namespace` | — | The single application used when there is no registry |
+| `only` | all | IDs of the applications to load tools for |
+| `generate` | true | Generate the manifest's read tools |
 | `unlinkedPolicy` | deny | `deny` / `ai-readonly` |
-| `groupChat` | deny | グループ会話のターンで業務ツールを使わせるか（`deny` / `allow`） |
-| `unattendedPolicy` / `unattendedOnBehalfOf` | deny | 既定のアプリケーションの自動タスクの委託（他は `applications.<id>` かレジストリの `delegation`） |
-| `unattendedDelegates` | — | 委託の分類ごとの職員 `{ <class>: {platform, userId, teamId?} \| each }`（`each` は `<class>=each` の playbook に起動事件ごとの委託を許す） |
-| `unattendedWarnRoles` | [] | 自動タスクがこの役割の職員の委託で動いたら一度だけ警告する |
-| `unattendedDefaultTools` | [] | `source.tools` の無い自動タスクで許す提案 |
-| `unattendedTools` | 全提案ツール | 自動タスクで使ってよい提案ツールの上限（この順で拒否の文言に並ぶ。空の一覧は未設定と同じ）。playbook の `source.tools` に書いても、ここに無い提案は拒否 |
-| `toolKind` | `<アプリ名> tools` | 拒否の文言でのツールの呼び名（`… <toolKind> run only on behalf of a linked employee; <hint>`） |
-| `denyHints` | `DEFAULT_DENY_HINTS` | 拒否の文言の案内 `{ linked, noSender }`（業務 Web の連携画面の名前など） |
-| `applications.<id>` | {} | `unlinkedPolicy` / `groupChat` / `unattendedPolicy` / `unattendedOnBehalfOf` / `unattendedDelegates` / `unattendedWarnRoles` / `unattendedDefaultTools` / `unattendedTools` / `toolKind` / `denyHints` の上書き |
-| `toolModules` | [] | `[{ module, application? }]`。module の default export が `(kit) => tools`（`application` を export すれば省略可） |
+| `groupChat` | deny | Whether business tools may be used in group-conversation turns (`deny` / `allow`) |
+| `unattendedPolicy` / `unattendedOnBehalfOf` | deny | Delegation for automatic tasks of the default application (others: `applications.<id>` or the registry's `delegation`) |
+| `unattendedDelegates` | — | Employee per delegation class `{ <class>: {platform, userId, teamId?} \| each }` (`each` allows per-event delegation for playbooks with `<class>=each`) |
+| `unattendedWarnRoles` | [] | Warn once when an automatic task runs on the delegation of an employee with one of these roles |
+| `unattendedDefaultTools` | [] | Proposals allowed in automatic tasks without `source.tools` |
+| `unattendedTools` | all propose tools | Upper bound of propose tools automatic tasks may use (listed in this order in the refusal message; an empty list means not set). A proposal not listed here is refused even if the playbook's `source.tools` names it |
+| `toolKind` | `<app name> tools` | What the tools are called in the refusal message (`… <toolKind> run only on behalf of a linked employee; <hint>`) |
+| `denyHints` | `DEFAULT_DENY_HINTS` | Hints in the refusal message `{ linked, noSender }` (e.g. the name of the linking screen in the business web app) |
+| `applications.<id>` | {} | Overrides of `unlinkedPolicy` / `groupChat` / `unattendedPolicy` / `unattendedOnBehalfOf` / `unattendedDelegates` / `unattendedWarnRoles` / `unattendedDefaultTools` / `unattendedTools` / `toolKind` / `denyHints` |
+| `toolModules` | [] | `[{ module, application? }]`. The module's default export is `(kit) => tools` (`application` may be omitted if the module exports it) |
 
-## 拡張点：ツールモジュール
+## Extension point: tool modules
 ```js
 // my-app-tools.js
 export const application = 'my-app'
@@ -73,23 +76,23 @@ export default (kit) => [
     forbidden: ['amount'], forbiddenReason: 'amounts are computed by the business system' }),
 ]
 ```
-`kit`：`applicationId`・`application()`・`namespace`・`requestJson(tool, path, query?, {method, body})`（そのアプリケーションの API と、
-呼び出しの委託トークン）・`text(lines)`・`args`（string / date / integer の検証）・`principal()`・`defineTool`・`proposeTool`。
-`defineProposeTool(spec, { requestJson })` は単体でも使える（未知の引数・forbidden はエラー、payload は `validate` で作る、結果は提案の ID・種類・状態だけ）。
+`kit`: `applicationId`, `application()`, `namespace`, `requestJson(tool, path, query?, {method, body})` (that application's API with
+the call's delegation token), `text(lines)`, `args` (string / date / integer validation), `principal()`, `defineTool`, `proposeTool`.
+`defineProposeTool(spec, { requestJson })` can also be used on its own (unknown arguments and forbidden ones are errors, the payload is built by `validate`, and the result is only the proposal's ID, kind and status).
 
-## テスト
-`node --test --test-isolation=none test/*.test.mjs` — `delegation`（委託・キャッシュ・401・解除・設定の 1 件）、`auto-proposals`（source.tools の制限）、
-`multi-app`（2 アプリ・名前空間・only / generate）、`assistant`（アシスタントの会話）、`tools`（生成・GET のみ・見本の提案ツール・定時報告の呼び出し元）、
-`group-chat`（グループ会話のターンの拒否と allow の上書き）、`delegation-classes`（委託の分類と `<class>=each` の事件ごとの委託）。
-fixture は `test/fixtures/equipment-inspection.manifest.yaml`（架空）。
+## Tests
+`node --test --test-isolation=none test/*.test.mjs` — `delegation` (delegation, cache, 401, unlinking, single-application config), `auto-proposals` (the source.tools limit),
+`multi-app` (two apps, namespaces, only / generate), `assistant` (assistant conversations), `tools` (generation, GET only, the example propose tool, the caller of scheduled reports),
+`group-chat` (refusing group-conversation turns and the allow override), `delegation-classes` (delegation classes and per-event delegation with `<class>=each`).
+The fixture is `test/fixtures/equipment-inspection.manifest.yaml` (fictional).
 
-## 外部連携のツール（docs/AI_EMPLOYEE_PROFILE.md §3）
+## External connector tools (docs/AI_EMPLOYEE_PROFILE.md §3)
 
-業務システムが `paths.connectorCatalog`（`GET /bridge/v1/connectors/catalog`）で出す操作の一覧から、`<namespace>_ext_<接続先>_<操作>` を作る
-（設定 `connectorTools: true`、`connectorRefreshSeconds: 60` ごとに取り直して増えた操作を足す）。
+From the list of operations the business system publishes at `paths.connectorCatalog` (`GET /bridge/v1/connectors/catalog`), it creates `<namespace>_ext_<connector>_<operation>`
+(config `connectorTools: true`; the list is fetched again every `connectorRefreshSeconds: 60` and newly added operations are loaded).
 
-- 読む操作（access: read）：`POST <paths.connectorRun>` を本人の委託で呼ぶ。業務システムが外部の API を呼び、許可リストの項目だけ返す。
-  read のツールが POST してよいのはこの経路だけ（`requestJson(..., { connectorRun: true })`、他の経路は tools-sdk が断る）。
-- 書く操作（access: propose）：提案だけ（v1 は `POST /bridge/v1/proposals` の kind `connector_write`、ケアビリングは承認の依頼）。人が承認してから業務システムが実行する。
-- 引数は操作の入力の形（平らな object）だけ。実行のたびに一覧にまだあるか確かめる（消えた・止めた操作は動かさない）。役割は業務システムが確かめる。
-- AI は接続先の URL・API キー・応答の本文を知らない。
+- Read operations (access: read): call `POST <paths.connectorRun>` on the employee's delegation. The business system calls the external API and returns only the allow-listed fields.
+  This is the only route on which a read tool may POST (`requestJson(..., { connectorRun: true })`; tools-sdk refuses any other route).
+- Write operations (access: propose): proposals only (in v1, kind `connector_write` on `POST /bridge/v1/proposals`; the first production user turns it into an approval request). The business system runs the operation only after a person approves it.
+- Arguments take only the operation's input shape (a flat object). Every call checks that the operation is still in the list (removed or stopped operations do not run). Roles are checked by the business system.
+- The AI never sees the connector's URL, API keys or response bodies.

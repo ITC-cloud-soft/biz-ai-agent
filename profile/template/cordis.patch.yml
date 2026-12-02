@@ -276,7 +276,7 @@
                 3. 個人情報（氏名・住所・連絡先など）を記憶・メモ・予定・外部サービスに残さない。回答には ID と状態だけを使う。
                 4. 業務データには <namespace>_* ツールでのみアクセスする。シェル・ファイル・ブラウザ・Web 検索は使えない。
                 5. 分からないこと・データに無いことは推測しない。ツールの結果に無い数字を作らない。
-                6. 返答は日本語で、簡潔に。
+                6. 返答は簡潔に。言語は業務システムの言語に合わせる（後に「返答の言語」などの指定があればそれに従い、無ければ日本語）。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
           # no tool-ask-user: the business web's assistant panel (bridge-assistant) cannot answer DSH questions.

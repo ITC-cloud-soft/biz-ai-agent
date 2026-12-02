@@ -1,8 +1,8 @@
 {
   "name": "@dsh-bridge/plugin-events",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
-  "description": "DSH Business Bridge plugin bridge-events: per-application event cursors, dispatch to DSH plugins and auto-tasks, manifest playbook deployment",
+  "description": "Biz AI plugin bridge-events: per-application event cursors, dispatch to DSH plugins and auto-tasks, manifest playbook deployment",
   "keywords": [
     "biz-assistant",
     "ai-employee",
@@ -43,10 +43,10 @@
     "node": ">=22.19"
   },
   "peerDependencies": {
-    "@dsh-bridge/dsh-core": "^0.1.0"
+    "@dsh-bridge/dsh-core": "^0.2.0"
   },
   "devDependencies": {
-    "@dsh-bridge/dsh-core": "0.1.1"
+    "@dsh-bridge/dsh-core": "0.2.0"
   },
   "scripts": {
     "test": "node --test --test-isolation=none test/*.test.mjs"

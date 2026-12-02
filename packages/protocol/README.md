@@ -19,7 +19,7 @@ SNS (Slack / LINE / WeChat / WeCom / Teams ...) can work with it, plus the tools
 | `test/` | Unit tests and mutation tests of the suite (an in-memory mock Bridge). |
 
 Private, ESM, **no dependencies** (the YAML and JSON Schema support is a deliberate subset, see "Limits").
-The manifest of the first user (ケアビリング) lives in `examples/care-billing/manifest/` together with its v1 → care-api route table.
+The manifest of the first production user lives in `examples/care-billing/manifest/` together with its v1 → care-api route table.
 
 ## Integrating a new business system
 
@@ -100,7 +100,7 @@ export async function createTarget(env) {
 --label my-app` prints the table. The same data can instead be kept as a JSON table in the shape `aliasTable()` returns
 (`[{ method, v1, operationId, aliases }]`): `applyAliasTable(loadOpenApi(), table, { extension })` gives the annotated copy (it
 refuses a row whose operation, method or v1 path no longer matches the document), and `bridge-validate aliases --table
-aliases.json --label my-app` lints it (every operation mapped) and prints the table. The bundled document carries no aliases. ケアビリング's care-api adapter is an example of this
+aliases.json --label my-app` lints it (every operation mapped) and prints the table. The bundled document carries no aliases. The first production user's care-api adapter is an example of this
 mechanism and stays in its own repository (`examples/care-billing/manifest/README.md` describes how it plugs in).
 
 ## What the conformance suite checks

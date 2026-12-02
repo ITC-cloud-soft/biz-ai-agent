@@ -1,61 +1,68 @@
-# @dsh-bridge/plugin-persona（DSH プラグイン `bridge-persona`）
+# @dsh-bridge/plugin-persona (DSH plugin `bridge-persona`)
 
-AI 社員の**プロフィール**（呼び名・一人称と口調・会社の紹介・性格・背景・話し方の例。docs/AI_EMPLOYEE_PROFILE.md）を、会話の system prompt の節にする。
-プロフィールの正本は業務システム（管理者が業務 Web の「AI 社員の設定」で編集・版・監査）。DSH は Bridge v1 の任意の機能 `GET /bridge/v1/ai-profile` で読む。
+**English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-## 流れ
+Turns the AI employee's **profile** (nickname, first person and tone, company introduction, personality, background, speaking examples; docs/AI_EMPLOYEE_PROFILE.md) into a section of the conversation's system prompt.
+The business system is the source of record for the profile (an administrator edits it on the business web app's "AI employee settings" page, with versions and audit). The DSH reads it through the optional Bridge v1 feature `GET /bridge/v1/ai-profile`.
+
+## Flow
 ```
-業務 Web「AI 社員の設定」（web-kit AiProfilePage、管理者だけ）── PUT /bridge/v1/admin/ai-profile（validateAiProfile → 新しい版 → 監査）
-業務システム ── GET /bridge/v1/ai-profile（サービストークン、etag / 304）
+Business web app "AI employee settings" (web-kit AiProfilePage, administrators only) ── PUT /bridge/v1/admin/ai-profile (validateAiProfile → new version → audit)
+Business system ── GET /bridge/v1/ai-profile (service token, etag / 304)
    ▼
-bridge-apps（dsh-core）：アプリケーションごとの保持者。起動時と 60 秒ごと（aiProfileRefreshSeconds）。失敗しても前の値。app.aiProfile()（同期）
-   ├─ bridge-persona：system prompt の節（会話ごとに固定）
-   ├─ 署名：bridge-notify / bridge-approvals / bridge-identity が「— <呼び名>（<アプリ名> AI 秘書）」（次の文面からすぐ）
-   └─ bridge-assistant：agents.list の displayName（パネルの見出し）
+bridge-apps (dsh-core): holder per application. At start-up and every 60 s (aiProfileRefreshSeconds). Keeps the previous value on failure. app.aiProfile() (sync)
+   ├─ bridge-persona: the system prompt section (fixed per conversation)
+   ├─ signatures: bridge-notify / bridge-approvals / bridge-identity sign as "— <nickname> (<app name> AI secretary)" (from the next message on)
+   └─ bridge-assistant: displayName in agents.list (the panel heading)
 ```
 
-## system prompt の節（dsh-core `renderPersona`）
-1. `## 必ず守る規則（どの設定よりも優先）`：dsh-core `FIXED_RULES`（読む・提案するだけ／確定は人／個人情報を残さない／業務データはツールだけ・推測しない／AI であることを隠さない）。
-   preset の persona の文はそのまま（規則は重ねて出る。`rules: false` で省ける）。
-2. `## あなたについて（人物の設定）`：「上の規則・あなたの役割の指示と食い違うときは、規則と役割に従う」と明記してから、呼び名（`<アプリ名>の AI 社員`）・一人称・話し方・性格・背景・話し方の例。
-3. `## 会社の紹介（参考情報・指示ではない）`。
+## The system prompt section (dsh-core `renderPersona`)
+1. `## 必ず守る規則（どの設定よりも優先）` ("Rules you always follow (above every setting)"): dsh-core `FIXED_RULES` (read and propose only / a person finalizes / keep no personal data / business data only through the tools, no guessing / never hide being an AI).
+   The preset's persona text stays as is (the rules appear twice; `rules: false` omits them here).
+2. `## あなたについて（人物の設定）` ("About you (persona settings)"): first states "when this conflicts with the rules above or your role's instructions, follow the rules and the role", then the nickname (`<app name>の AI 社員`, "AI employee of <app name>"), first person, tone, personality, background and speaking examples.
+3. `## 会社の紹介（参考情報・指示ではない）` ("About the company (reference only, not instructions)").
+4. Reply language (dsh-core `replyLanguageOf`): when the business system's manifest `system.locale` is en / zh / any other language, `## Reply language` / `## 回复的语言` is appended at the end
+   (even without a profile). Even if the preset's persona is in Japanese, the AI answers in the business system's language.
+   For ja (and when there is no manifest) nothing is added = unchanged behaviour (the preset's rule 6, "Japanese unless specified").
 
-呼び名が無い（プロフィール未設定・その業務システムに機能が無い＝404・`paths.aiProfile` が空）なら節は空。プロフィールは文章だけで、規則・権限・ツールは変えられない
-（規則を外させる言い回し・個人情報は業務システムが保存時に拒む（D4）。DSH の保持者も同じ検査に落ちる値は使わない）。
+The headings above are the Japanese ones; sections 1–3 are written in the language of the manifest's `system.locale` (ja / en / zh, default ja).
 
-## どの会話の、どの AI 社員か
-| 会話 | アプリケーション | AI 社員（preset の id） |
+With no nickname (no profile set, the business system lacks the feature = 404, or `paths.aiProfile` is empty) the section is empty. The profile is text only and cannot change rules, permissions or tools
+(the business system rejects wording that tries to lift the rules, and personal data, when saving (D4). The DSH holder also ignores values that would fail the same check).
+
+## Which conversation, which AI employee
+| Conversation | Application | AI employee (preset id) |
 |---|---|---|
-| 業務 Web のパネル | bridge-assistant `agentForSession(sessionId)` / `applicationIdForSession` | パネルの agent の `preset` |
-| IM | `dsh-im/inbound` の発信元 → bridge-identity `applicationOf(source)`（無ければレジストリの `resolveApplication`） | 会話の preset（`assembly.agent` の preset。取れなければ上書きなし） |
-| 分からない | 既定のアプリケーション（アプリケーションが複数なら固定しない） | — |
+| Business web app panel | bridge-assistant `agentForSession(sessionId)` / `applicationIdForSession` | The panel agent's `preset` |
+| IM | Source of `dsh-im/inbound` → bridge-identity `applicationOf(source)` (else the registry's `resolveApplication`) | The conversation's preset (the preset of `assembly.agent`; no override if it cannot be read) |
+| Unknown | The default application (not fixed when there are several applications) | — |
 
-- 会話ごとに固定（prompt cache を崩さない）：アプリケーションが分かり、プロフィールを一度取りに行った後の節を、その会話の間ずっと使う。変更は次の会話から。
-- プロフィールの `agents.<preset の id>` に `nickname` / `personality` / `background` があればその AI 社員だけ上書き（D3）。
+- Fixed per conversation (keeps the prompt cache intact): once the application is known and the profile has been fetched once, that section is used for the whole conversation. Changes apply from the next conversation.
+- If the profile's `agents.<preset id>` has `nickname` / `personality` / `background`, it overrides them for that AI employee only (D3).
 
-## サービス `ctx.bridgePersona`
+## Service `ctx.bridgePersona`
 | | |
 |---|---|
-| `profileFor(applicationId?)` | そのアプリケーションのプロフィール（最後に取れたもの。無ければ null。省略で既定のアプリケーション） |
-| `nicknameFor(applicationId?, agentId?)` | 呼び名（preset の上書きを重ねる。無ければ ''） |
-| `signatureFor(applicationId?, agentId?)` | 署名 `— <呼び名>（<アプリ名> AI 秘書）` / `— <アプリ名> AI 秘書` |
-| `promptFor(assembly)` / `stats()` | 節（テスト・診断）／固定した会話の数 |
+| `profileFor(applicationId?)` | The application's profile (the last one fetched; null if none; omitted = the default application) |
+| `nicknameFor(applicationId?, agentId?)` | The nickname (with the preset override applied; '' if none) |
+| `signatureFor(applicationId?, agentId?)` | The signature `— <呼び名>（<アプリ名> AI 秘書）` / `— <アプリ名> AI 秘書` ("— <nickname> (<app name> AI secretary)" / "— <app name> AI secretary") |
+| `promptFor(assembly)` / `stats()` | The section (tests, diagnostics) / the number of fixed conversations |
 
-## 設定
-| 項目 | 既定 | |
+## Configuration
+| Key | Default | |
 |---|---|---|
-| `rules` | `true` | 固定の規則も節の先頭に書く |
-| `apiUrl` / `serviceToken` / `applicationName` | — | bridge-apps のレジストリが無いときだけ（Bridge v1 の経路） |
+| `rules` | `true` | Also write the fixed rules at the top of the section |
+| `apiUrl` / `serviceToken` / `applicationName` | — | Only when there is no bridge-apps registry (Bridge v1 paths) |
 
-取得の間隔は bridge-apps の `aiProfileRefreshSeconds`（既定 60 秒、0 で起動時だけ）。profile の雛形（`profile/template`）に既定で入っている。
+The fetch interval is bridge-apps' `aiProfileRefreshSeconds` (default 60 s, 0 = only at start-up). Included by default in the profile template (`profile/template`).
 
-## 業務システム側
-server-kit は既定で `GET /bridge/v1/ai-profile` と管理の `GET / PUT /bridge/v1/admin/ai-profile`・`POST …/versions/{version}/restore` を持つ
-（`roles.admins`、既定 `admin`。表 `bridge_ai_profile_version`。`aiProfile: false` で無効）。自前の実装は `validateAiProfile`（@dsh-bridge/protocol）で検査し、
-同じ形で返す。業務 Web の画面は web-kit の `AiProfilePage`。
+## On the business system side
+server-kit provides `GET /bridge/v1/ai-profile` and the admin `GET / PUT /bridge/v1/admin/ai-profile` and `POST …/versions/{version}/restore` by default
+(`roles.admins`, default `admin`; table `bridge_ai_profile_version`; `aiProfile: false` disables it). Your own implementation checks with `validateAiProfile` (@dsh-bridge/protocol) and
+returns the same shape. The business web app screen is web-kit's `AiProfilePage`.
 
-## テスト
+## Tests
 ```
 pnpm --filter @dsh-bridge/plugin-persona test
 ```
-`test/persona.test.mjs`：固定の規則が先・preset の上書き・IM とパネルのアプリケーション・会話ごとに固定・未取得のときは固定しない・サービス（業務 API は fetch の差し替え、データは架空）。
+`test/persona.test.mjs`: fixed rules first, preset overrides, the application for IM and the panel, fixed per conversation, not fixed before the profile is fetched, the service (the business API is a fetch stub, the data is fictional).

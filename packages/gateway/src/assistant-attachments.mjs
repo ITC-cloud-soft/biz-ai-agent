@@ -12,6 +12,22 @@ const MB = 1024 * 1024
 export const ASSISTANT_ATTACHMENT_LIMITS = Object.freeze({ maxFiles: 5, maxFileBytes: 10 * MB, maxTotalBytes: 20 * MB, maxNameLength: 200 })
 /** The text sent when only files are attached. */
 export const DEFAULT_ATTACHMENT_PROMPT = '添付した資料について説明してください。'
+/** The same sentence in the three languages of the framework (bridge-assistant's attachmentText; ja / en / zh). */
+export const ATTACHMENT_PROMPTS = Object.freeze({
+  ja: DEFAULT_ATTACHMENT_PROMPT,
+  en: 'Please explain the attached files.',
+  zh: '请说明附件中的资料。',
+})
+/**
+ * The sentence sent with files when the employee typed nothing, in the business system's language (its manifest
+ * system.locale: ja-* / en-* / zh-*; any other language → en; none → ja, as before). A BFF can also send the empty text:
+ * bridge-assistant then uses the same sentence in the application's language.
+ */
+export function attachmentPromptFor(locale) {
+  const tag = String(locale ?? '').trim().toLowerCase()
+  if (!tag) return ATTACHMENT_PROMPTS.ja
+  return ATTACHMENT_PROMPTS[tag.split(/[-_]/)[0]] ?? ATTACHMENT_PROMPTS.en
+}
 
 const GENERIC = ['', 'application/octet-stream', 'binary/octet-stream']
 const FORMATS = {

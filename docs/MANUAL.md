@@ -1,6 +1,6 @@
 # biz-ai-agent 使用手册
 
-> 版本：2026-11-17 · 对应 biz-ai-agent `main`（拷入的 Biz Assistant Framework 来自 commit `9a86b0f`，见 [`framework.sync.json`](../framework.sync.json)）
+> 版本：2026-11-17 · 对应 biz-ai-agent `main`（拷入的 Biz AI 框架来自 commit `0dc5bfa`，见 [`framework.sync.json`](../framework.sync.json)）
 >
 > 读者：要用这个框架**造 AI agent 的开发者**（第 1–9 章）、**部署和运维的人**（第 10–14 章）、**使用 agent 的管理员和员工**（第 5 章）。
 >
@@ -38,7 +38,7 @@
 
 | 部分 | 内容 |
 |---|---|
-| **Biz Assistant Framework**（由 `scripts/sync-framework.mjs` 拷入：`packages/`、`plugins/`、`profile/`、`vendor/` 的大部分、三个参考示例和部分文档；包名 `@dsh-bridge/*`，vendor 里的 fork 是 `@care/*`） | 业务系统一侧的 Bridge v1 协议和 server-kit；AI 面（DSH）的核心和插件：SNS 身份连携、业务工具、业务事件、通知、审批、长期记忆、AI 员工资料、文档读取、Web 助手；13 种 SNS 的 IM 网关 dsh-im；自动任务和主动投递的守卫；业务网页组件 web-kit；DSH 网关；产品 profile 模板；测试工具 |
+| **Biz AI**（由 `scripts/sync-framework.mjs` 拷入：`packages/`、`plugins/`、`profile/`、`vendor/` 的大部分、三个参考示例和部分文档；包名 `@dsh-bridge/*`，vendor 里的 fork 是 `@care/*`） | 业务系统一侧的 Bridge v1 协议和 server-kit；AI 面（DSH）的核心和插件：SNS 身份连携、业务工具、业务事件、通知、审批、长期记忆、AI 员工资料、文档读取、Web 助手；13 种 SNS 的 IM 网关 dsh-im；自动任务和主动投递的守卫；业务网页组件 web-kit；DSH 网关；产品 profile 模板；测试工具 |
 | **agent 层**（biz-ai-agent 自己的，包名也用 `@dsh-bridge/*`） | 知识层 `packages/knowledge` + `plugins/knowledge`（按权限检索文档、带出处）、语义图 `packages/graph` + `plugins/graph`（"这件事为什么发给我？"）、设置插件 `packages/agent-settings`（模型、知识文档、检索方式 BM25F / RAG / 知识图谱、SNS 审批和报告、员工本人的 SNS 连携页、登录页）、两个示例、`agent-builder` skill |
 
 ### 1.1 核心思想（先读这一段）
@@ -148,7 +148,7 @@ biz-ai-agent/
 └─ scripts/sync-framework.mjs     从 framework 同步 ★ 部分
 ```
 
-★ = 从 Biz Assistant Framework 拷入的部分（不要在这里直接改，见第 13 章）。
+★ = 从 Biz AI 拷入的部分（不要在这里直接改，见第 13 章）。
 
 ---
 
@@ -650,7 +650,7 @@ keywords: [loan, borrow, return]
 
 ## 13. 维护：同步 framework、升级
 
-- 拷入的 framework 部分（第 3 章 ★，以及 `docs/` 里的 GUIDELINE、ARCHITECTURE 等）是 **Biz Assistant Framework 已提交文件的副本**，来源 commit 记在 `framework.sync.json`。framework 的公开版本：[ITC-cloud-soft/biz-ai](https://github.com/ITC-cloud-soft/biz-ai)。
+- 拷入的 framework 部分（第 3 章 ★，以及 `docs/` 里的 GUIDELINE、ARCHITECTURE 等）是 **Biz AI 已提交文件的副本**，来源 commit 记在 `framework.sync.json`。framework 的公开版本：[ITC-cloud-soft/biz-ai](https://github.com/ITC-cloud-soft/biz-ai)。
 - **改 framework 的代码：在 framework 仓库里改、提交，再同步**（需要 framework 的克隆；外部贡献者请向 framework 提 PR）：
 
   ```sh

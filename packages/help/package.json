@@ -2,7 +2,7 @@
   "name": "@dsh-bridge/help",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "DSH Business Bridge — answering how-to questions on SNS from the business system's own manual: manual parsing, the help index, CI checks against the screens, role-aware search with link building (no I/O except reading files you name)",
+  "description": "Biz AI — answering how-to questions on SNS from the business system's own manual: manual parsing, the help index, CI checks against the screens, role-aware search with link building (no I/O except reading files you name)",
   "keywords": [
     "biz-assistant",
     "ai-employee",
