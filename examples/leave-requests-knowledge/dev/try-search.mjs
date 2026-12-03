@@ -47,7 +47,7 @@ try {
     const res = await fetch(`${base}/bridge/v1/knowledge/search?q=${encodeURIComponent(question)}`, { headers: { cookie } })
     const body = await res.json()
     console.log(`${who} (${role}) gets:`)
-    for (const r of (body.results ?? []).slice(0, 3)) console.log(`  · ${r.title} › ${r.heading}\n      ${r.text.slice(0, 110)}${r.text.length > 110 ? '…' : ''}`)
+    for (const r of (body.results ?? []).slice(0, 3)) console.log(`  · ${r.title}${r.heading ? ` › ${r.heading}` : ''}\n      ${r.text.slice(0, 110)}${r.text.length > 110 ? '…' : ''}`)
     if (!body.results?.length) console.log('  (nothing they may read)')
     console.log('')
   }

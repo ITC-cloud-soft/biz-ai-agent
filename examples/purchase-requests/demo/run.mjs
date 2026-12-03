@@ -29,6 +29,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listen, todayIn } from '@dsh-bridge/server-kit'
 import { createDshGateway, fromValue } from '../../../packages/gateway/src/index.mjs'
+import { TOOL_ERROR_MESSAGES } from '../../../packages/dsh-core/src/tool-errors.js'
 import { pickDshBin } from '../../../packages/testing/src/dsh-cli.mjs'
 import { assertIsolatedHome, assertPortsUsable, redactor, startDsh } from '../../../packages/testing/src/dsh-home.mjs'
 import { flexSummary, lineWebhookSender, randomLineUserId, startMockLine } from '../../../packages/testing/src/mock-line.mjs'
@@ -228,6 +229,10 @@ function printStory(transcript) {
   }
   console.log('')
 }
+// the scripted model reads a refused lookup the way a real model would: the tool's plain not-found sentence (dsh-core
+// tool-errors, in any language) or an older raw 404 text
+const NOT_FOUND = Object.values(TOOL_ERROR_MESSAGES).map((m) => m.not_found)
+const notFound = (content) => NOT_FOUND.some((s) => content.includes(s)) || /not.?found|404/i.test(content)
 const plain = (entry) => (entry?.messages ?? []).map((msg) => (msg.type === 'text' ? msg.text : msg.type === 'flex' ? [msg.altText, ...flexSummary(msg).texts].join('\n') : '')).join('\n')
 
 async function runLanguage(lang) {
@@ -298,7 +303,7 @@ async function runLanguage(lang) {
       let data = null
       try { data = JSON.parse(content) } catch { /* an error text */ }
       const today = todayIn(m.systemTimezone)
-      if (asked) return data?.ok && data.purchaseRequest ? { text: S.answer(data.purchaseRequest, m, today) } : (/not.?found|404/i.test(content) ? { text: S.refuse(asked) } : { text: S.failed(content.slice(0, 120)) })
+      if (asked) return data?.ok && data.purchaseRequest ? { text: S.answer(data.purchaseRequest, m, today) } : (notFound(content) ? { text: S.refuse(asked) } : { text: S.failed(content.slice(0, 120)) })
       if (!data?.ok) return { text: S.failed(content.slice(0, 120)) }
       const latest = [...(data.purchaseRequests ?? [])].sort((a, b) => b.no.localeCompare(a.no))[0]
       return { text: latest ? S.answer(latest, m, today) : S.none }

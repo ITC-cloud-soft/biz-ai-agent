@@ -36,7 +36,7 @@ What you produce, and when each part is done:
 | agent layer (this repository's own) | `packages/{knowledge,graph,agent-settings}`, `plugins/{knowledge,graph}` |
 | framework rules | `docs/GUIDELINE.en.md` (ja: `GUIDELINE.md`, zh: `GUIDELINE.zh-CN.md`), `docs/ARCHITECTURE.md`, `skills/biz-assistant-integration/` (cited below as *integration skill*) |
 | agent-layer interfaces | `docs/KNOWLEDGE_API.md`, `docs/GRAPH_API.md`, `packages/*/README.md`, `plugins/*/README.md` (the settings plugin's current interface is `packages/agent-settings/README.md`; `docs/AGENT_SETTINGS.md` is its first, v0.1 design) |
-| human manual | `docs/MANUAL.md` (Chinese) |
+| human manual | `docs/MANUAL.en.md` (English), `docs/MANUAL.md` (Chinese) |
 
 Facts that differ from the integration skill and the GUIDELINE (they were written for the framework's own repository):
 

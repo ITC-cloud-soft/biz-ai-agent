@@ -22,6 +22,7 @@ answers each employee **with that employee's own rights**.
 | **DeepSeek Harness (DSH)** | DeepSeek's agent runtime: the agent, models, chat connections, plugins. Installed separately; `npm run e2e` downloads a local copy. |
 | [**Biz AI**](https://github.com/ITC-cloud-soft/biz-ai) | the DSH plugins and the Bridge v1 protocol that let an agent work inside a business system (notifications, approvals, tools with the asker's rights). Copied into this repository, so you need nothing else. |
 | **biz-ai-agent** (this repository) | Biz AI + answers from company documents with each person's rights + "why did this reach me?" + the settings screen + the **agent-builder skill** your AI coding tool follows |
+Agent builders such as LangChain or Dify give you a new agent and its tools. Here the agent is an ordinary IT system in your git: the business system keeps the data, the rules and the decisions, and every answer is filtered by the asker's rights before the AI sees it.
 
 **See the core idea in 2 minutes, without DSH:** two employees ask the same question; the manager gets the section on approval
 limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh).
@@ -86,7 +87,7 @@ staff1 (staff member) gets:
 
 Same question, same index: each answer holds only what its asker may read, and the AI employee searches the same way, with the
 asker's own delegation. The documents are fictional ([`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)).
-To click through the screens instead, see [Quick start](#quick-start).
+Ask your own question: `node examples/leave-requests-knowledge/dev/try-search.mjs "carry over leave"`. To click through the screens instead, see [Quick start](#quick-start).
 
 ## Core ideas
 
@@ -214,7 +215,7 @@ node examples/leave-requests-knowledge/src/server.mjs        # the pilot on http
 ```
 
 Sign in as `admin` → `/agent-settings`: on Knowledge, "Ask as yourself" searches the documents with your own rights; switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
-`admin2`. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally).
+`admin2`. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally). RAG and the knowledge graph need an embedding model first: in "Embedding model" (Use embedding model, OpenAI-compatible) enter URL `http://127.0.0.1:19760/v1`, model `mock`, key variable `MOCK_MODEL_KEY` (the fake model of the first terminal), Save, then switch the method.
 
 ## How it works
 

@@ -21,6 +21,7 @@ AI 就会用这个框架把 agent 造出来并测试好。造出来的 agent 以
 | **DeepSeek Harness（DSH）** | DeepSeek 的 agent 运行环境：agent、模型、聊天工具连接、插件。需要另外安装；`npm run e2e` 会自动下载一份本地副本。 |
 | [**Biz AI**](https://github.com/ITC-cloud-soft/biz-ai) | 让 agent 能在业务系统里干活的 DSH 插件和 Bridge v1 协议（通知、审批、按提问者权限调用的工具）。已经拷进本仓库，不用另外装。 |
 | **biz-ai-agent**（本仓库） | Biz AI + 按个人权限回答公司文档问题 + 「这件事为什么发给我？」 + 设置画面 + 给 AI 编程工具照着做的 **agent-builder skill** |
+LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里的 agent 是你 git 里一个普通的 IT 系统：数据、规则和决定都留在业务系统里，每个回答在交给 AI 之前，先按提问者的权限过滤。
 
 **不装 DSH，2 分钟看懂核心：** 两位员工问同一个问题，经理能看到「审批上限」那一节，普通员工看不到 —— [自己试试](#不装-dsh2-分钟看懂核心)。
 
@@ -82,7 +83,7 @@ staff1 (staff member) gets:
 ```
 
 同一个问题、同一个索引：每个人得到的只有自己能看的内容；AI 员工检索时也一样，用的是提问者本人的委托。
-文档都是虚构的（[`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)）。想点开画面看看，见[快速开始](#快速开始)。
+文档都是虚构的（[`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)）。想问自己的问题：`node examples/leave-requests-knowledge/dev/try-search.mjs "carry over leave"`。想点开画面看看，见[快速开始](#快速开始)。
 
 ## 核心思想
 
@@ -200,7 +201,7 @@ node examples/leave-requests-knowledge/src/server.mjs        # 试点 http://127
 ```
 
 用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。这里 SNS 页会显示
-「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。
+「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。 要用 RAG 或知识图谱，先在「Embedding 模型」里勾选使用、提供方选 OpenAI 兼容，填 URL `http://127.0.0.1:19760/v1`、模型 `mock`、key 的环境变量 `MOCK_MODEL_KEY`（第一个终端里的假模型），保存后再切换检索方式。
 
 ## 工作原理
 

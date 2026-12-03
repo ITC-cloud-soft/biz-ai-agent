@@ -1,8 +1,8 @@
 {
   "note": "Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.",
-  "commit": "7c0ab00a08595c1db0bc9cc7e9cf8058e858a168",
-  "subject": "profile: install.mjs suggests the example ports of the quickstart (3280); README links go to the minimum plugin sets",
-  "syncedAt": "2026-12-03T04:56:10.960Z",
+  "commit": "8799b650c6efc808dc3fca0f0f40eed4085ed359",
+  "subject": "fix(demo): purchase-requests step 3b reads the plain not-found sentence; README samples and plugin wording match the real run",
+  "syncedAt": "2026-12-03T05:17:18.281Z",
   "dirs": [
     "packages",
     "plugins",

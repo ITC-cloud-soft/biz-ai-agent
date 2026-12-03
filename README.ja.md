@@ -22,6 +22,7 @@
 | **DeepSeek Harness（DSH）** | DeepSeek のエージェント実行環境（エージェント・モデル・チャットとの接続・プラグイン）。別途インストールします。`npm run e2e` は手元にコピーを自動で入れます。 |
 | [**Biz AI**](https://github.com/ITC-cloud-soft/biz-ai) | エージェントを業務システムの中で働かせる DSH プラグインと Bridge v1 プロトコル（通知・承認・聞いた人の権限で呼ぶツール）。このリポジトリに取り込み済みなので、別に入れるものはありません。 |
 | **biz-ai-agent**（このリポジトリ） | Biz AI ＋ 社内文書に本人の権限で答える機能 ＋「なぜ自分に届いたのか」＋ 設定画面 ＋ AI コーディングツールが従う **agent-builder スキル** |
+LangChain や Dify は、新しいエージェントとその道具を作るためのものです。ここでのエージェントは自社の git にある普通の IT システムで、データ・ルール・決定は業務システムに残り、どの答えも AI に渡る前に、聞いた人の権限で絞り込まれます。
 
 **DSH なしで、2 分で核心を見る：** 2 人の社員が同じ質問をすると、管理職には「承認の上限」の節が出て、一般社員には出ません —— [試してみる](#dsh-なしで2-分で核心を見る)。
 
@@ -83,7 +84,7 @@ staff1 (staff member) gets:
 ```
 
 同じ質問、同じ索引でも、答えに入るのはその人が読んでよいものだけです。AI 社員が検索するときも同じで、聞いた本人の委任を使います。
-文書はすべて架空です（[`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)）。画面を触ってみるなら[クイックスタート](#クイックスタート)へ。
+文書はすべて架空です（[`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)）。自分の質問で試すなら `node examples/leave-requests-knowledge/dev/try-search.mjs "carry over leave"`。画面を触ってみるなら[クイックスタート](#クイックスタート)へ。
 
 ## 基本の考え方
 
@@ -208,7 +209,7 @@ node examples/leave-requests-knowledge/src/server.mjs        # パイロット h
 
 `admin` でサインイン → `/agent-settings`：ナレッジの「自分の権限で聞いてみる」で、自分の権限のまま文書を検索。検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
 で承認します。ここでは SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
-[マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。
+[マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。 RAG とナレッジグラフを使うときは、先に「Embedding モデル」で「Embedding モデルを使う」をオンにし、OpenAI 互換で URL `http://127.0.0.1:19760/v1`、モデル `mock`、キーの環境変数 `MOCK_MODEL_KEY`（1 つ目のターミナルの偽モデル）を入れて保存してから、検索方式を切り替えます。
 
 ## しくみ
 
