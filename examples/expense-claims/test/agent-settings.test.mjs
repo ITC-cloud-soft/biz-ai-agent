@@ -25,7 +25,10 @@ after(async () => {
 test('administrators only; the AI acting as one gets nothing; /me/sns for every employee', async () => {
   assert.equal((await env.call('GET', '/agent-settings', { headers: admin() })).status, 200)
   for (const who of ['manager', 'staff1']) {
-    assert.equal((await env.call('GET', '/agent-settings', { headers: env.people[who].web })).status, 403, who)
+    // the screen sends a non-administrator on to their own /me/sns page; the settings API stays 403
+    const r = await fetch(`${env.srv.base}/agent-settings`, { headers: env.people[who].web, redirect: 'manual' })
+    assert.equal(r.status, 302, who)
+    assert.equal(r.headers.get('location'), '/me/sns', who)
     assert.equal((await env.call('GET', '/api/agent/settings', { headers: env.people[who].web })).status, 403, who)
   }
   const ai = await env.delegated(env.people.admin)
