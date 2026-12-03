@@ -1,6 +1,6 @@
 {
   "lang": "en",
-  "generatedAt": "2026-11-28",
+  "generatedAt": "2026-12-03",
   "product": "purchase-requests (examples/purchase-requests)",
   "how": "real DSH + framework plugins, scripted model, mock LINE (examples/purchase-requests/demo/run.mjs)",
   "systemName": "Purchase Requests",
@@ -37,7 +37,7 @@
       }
     },
     {
-      "t": 29,
+      "t": 802,
       "chat": "approver",
       "from": "system",
       "messages": [
@@ -45,7 +45,7 @@
           "kind": "card",
           "title": "[Action needed] Purchase request waiting",
           "fields": [],
-          "text": "Good morning. Purchase request PR-1041 has waited 3 day(s) for your decision.\n▶ What I'd like you to do: Approve or reject it with the card in this chat (or in Purchase Requests).",
+          "text": "Good morning. Purchase request PR-1041 has waited 3 days for your decision.\n▶ What I'd like you to do: Approve or reject it with the card in this chat (or in Purchase Requests).",
           "buttons": [
             {
               "label": "Open and take action",
@@ -57,7 +57,7 @@
       ]
     },
     {
-      "t": 95,
+      "t": 867,
       "chat": "approver",
       "from": "system",
       "messages": [
@@ -82,7 +82,7 @@
               "value": "3 days"
             }
           ],
-          "text": "Good morning. PR-1041 has waited 3 days for your decision.\n▶ What I'd like you to do (due 12/12 09:13): Approve or reject it here. The decision is recorded in Purchase Requests.\n• Approve: approved, and the requester is told\n• Reject: sent back to the requester",
+          "text": "Good morning. PR-1041 has waited 3 days for your decision.\n▶ What I'd like you to do (due 12/17 08:29): Approve or reject it here. The decision is recorded in Purchase Requests.\n• Approve: approved, and the requester is told\n• Reject: sent back to the requester",
           "buttons": [
             {
               "label": "Approve",
@@ -102,14 +102,14 @@
       ]
     },
     {
-      "t": 3104,
+      "t": 3870,
       "chat": "approver",
       "from": "person",
       "kind": "tap",
       "label": "Approve"
     },
     {
-      "t": 3116,
+      "t": 3890,
       "chat": "approver",
       "from": "system",
       "messages": [
@@ -120,7 +120,7 @@
       ]
     },
     {
-      "t": 3116,
+      "t": 3890,
       "chat": "approver",
       "from": "business",
       "kind": "note",
@@ -132,7 +132,7 @@
       }
     },
     {
-      "t": 3120,
+      "t": 3895,
       "chat": "approver",
       "from": "system",
       "update": true,
@@ -170,7 +170,7 @@
       ]
     },
     {
-      "t": 3233,
+      "t": 3977,
       "chat": "requester",
       "from": "system",
       "messages": [
@@ -190,14 +190,14 @@
       ]
     },
     {
-      "t": 3233,
+      "t": 3978,
       "chat": "requester",
       "from": "person",
       "kind": "text",
       "text": "Where is my request?"
     },
     {
-      "t": 4622,
+      "t": 6701,
       "chat": "requester",
       "from": "ai",
       "messages": [
@@ -208,7 +208,7 @@
       ]
     },
     {
-      "t": 4623,
+      "t": 6701,
       "chat": "requester",
       "from": "business",
       "kind": "note",
@@ -220,14 +220,14 @@
       }
     },
     {
-      "t": 4623,
+      "t": 6701,
       "chat": "other",
       "from": "person",
       "kind": "text",
       "text": "Where is PR-1041?"
     },
     {
-      "t": 5955,
+      "t": 9001,
       "chat": "other",
       "from": "ai",
       "messages": [
@@ -238,7 +238,7 @@
       ]
     },
     {
-      "t": 5956,
+      "t": 9002,
       "chat": "other",
       "from": "business",
       "kind": "note",

@@ -177,7 +177,7 @@ const viewOf = (messages) => (messages ?? []).map((msg) => (msg.type === 'text' 
 // the conversation as a newcomer reads it: who received what, who did what, what the business system recorded
 const STORY = {
   en: {
-    title: 'the conversation', business: 'business system', system: 'system', updated: 'card updated', tap: (l) => `taps [${l}]`,
+    title: 'the conversation', tz: (z) => `greetings and dates in the system's time zone, ${z}`, business: 'business system', system: 'system', updated: 'card updated', tap: (l) => `taps [${l}]`,
     who: { approver: 'Approver', requester: 'Requester', other: 'Another employee' },
     note: {
       waited: (f) => `${f.requestNo} has waited ${f.days} days`,
@@ -187,7 +187,7 @@ const STORY = {
     },
   },
   zh: {
-    title: '对话', business: '业务系统', system: '系统', updated: '卡片已更新', tap: (l) => `点了 [${l}]`,
+    title: '对话', tz: (z) => `问候和日期按系统的时区 ${z}`, business: '业务系统', system: '系统', updated: '卡片已更新', tap: (l) => `点了 [${l}]`,
     who: { approver: '审批人', requester: '申请人', other: '另一位员工' },
     note: {
       waited: (f) => `${f.requestNo} 已经等了 ${f.days} 天`,
@@ -197,7 +197,7 @@ const STORY = {
     },
   },
   ja: {
-    title: '会話', business: '業務システム', system: 'システム', updated: 'カードを更新', tap: (l) => `［${l}］をタップ`,
+    title: '会話', tz: (z) => `あいさつと日付はシステムのタイムゾーン ${z}`, business: '業務システム', system: 'システム', updated: 'カードを更新', tap: (l) => `［${l}］をタップ`,
     who: { approver: '承認者', requester: '申請者', other: '別の社員' },
     note: {
       waited: (f) => `${f.requestNo} が ${f.days} 日止まっている`,
@@ -210,7 +210,7 @@ const STORY = {
 function printStory(transcript) {
   const L = STORY[transcript.lang] ?? STORY.en
   const indent = (text) => String(text ?? '').split('\n').join('\n      ')
-  console.log(`\n── ${L.title} (${transcript.lang}) ──`)
+  console.log(`\n── ${L.title} (${transcript.lang}; ${L.tz(messagesFor(transcript.lang).systemTimezone)}) ──`)
   for (const e of transcript.timeline) {
     const name = L.who[e.chat] ?? e.chat
     if (e.from === 'business') console.log(`  · [${L.business}] ${L.note[e.note]?.(e.facts) ?? e.note}`)

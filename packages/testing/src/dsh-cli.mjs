@@ -8,6 +8,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const VERSION_RE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
 const BIN = ['node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js']
@@ -101,8 +102,10 @@ export function removeStaleInstalls(root, { pid = process.pid, startedAt = Date.
 /** npm install of the pinned CLI into `cwd` (the default installer of ensureLocalDsh). */
 function npmInstall({ cwd, version }) {
   // Fixed command (the version is validated by the caller); a shell is needed for the Windows npm.cmd shim.
-  const r = spawnSync(`npm install --no-audit --no-fund --loglevel=error @deepseek-ai/dsh@${version}`, {
-    cwd, shell: true, stdio: ['ignore', 2, 2], windowsHide: true, // npm's output to stderr (stdout may carry JSON)
+  // npm-install-progress.mjs runs `npm install --no-audit --no-fund --loglevel=error @deepseek-ai/dsh@<version>` and prints a
+  // progress line every 15 s (npm itself is silent for the ~900 MB download). Its output goes to stderr (stdout may carry JSON).
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('./npm-install-progress.mjs', import.meta.url)), version], {
+    cwd, stdio: ['ignore', 2, 2], windowsHide: true,
   })
   return r.status
 }

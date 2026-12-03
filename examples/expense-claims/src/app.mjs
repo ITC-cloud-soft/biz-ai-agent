@@ -534,7 +534,7 @@ export async function createExpenseApp({
   // the knowledge options are the same object evals/run.mjs uses
   await agent.register(bridge, {
     baseDocuments, buildIndex, webBase, knowledgeOptions: { ...KNOWLEDGE_OPTIONS, ...knowledgeOptions }, screen,
-    gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null,
+    gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout',
   })
   const knowledge = agent.knowledge
   registerKnowledge(bridge, knowledge)

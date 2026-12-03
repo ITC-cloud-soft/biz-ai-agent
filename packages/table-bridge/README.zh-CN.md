@@ -32,8 +32,9 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
    #4 request.approved  {"recordId":"2","status":"approved","previousStatus":"pending_approval",…}
 ```
 
-事件里只有 ID 和状态值——绝不带标题或这一行的其他文字。加 `--keep`（`node demo/run.mjs --keep`）会让它在 8787 端口继续运行，
-你可以用任何 SQLite 客户端改行，再看 `GET /bridge/v1/events`。
+事件里只有 ID 和状态值——绝不带标题或这一行的其他文字。加 `--keep`（在本目录执行 `node demo/run.mjs --keep`，或在仓库根目录执行
+`node packages/table-bridge/demo/run.mjs --keep`）会让它在 8787 端口继续运行，你可以用任何 SQLite 客户端改行，再看
+`GET /bridge/v1/events`；`demo/try.mjs`（绑定码、加行、提案）就是对着这个运行中的演示用的。
 
 ## 用在你自己的表上
 
@@ -93,6 +94,7 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
 | Bridge v1 | `/bridge/v1` 的全部接口（`@dsh-bridge/server-kit`）：manifest、身份与绑定码、委托、事件、通知、审批卡片、提案、报表、PII 检查 |
 | `GET /api/records?status&limit`、`GET /api/records/{recordId}` | AI 的读工具（manifest 的 `tools`），按提问者的行级规则过滤，只返回 `read.columns`；别人的行一律“不存在” |
 | `POST /bridge/v1/proposals`，kind `<entity>_status` | AI 提议 `{ recordId, status }`；审核人（admin / manager）接受后才写进那一行 |
+| `GET /bridge/v1/proposals?status=pending_review`、`POST /bridge/v1/proposals/{id}/accept` · `/reject` | 审核人（已登录）查看并处理提案——放在你自己的画面里，或在演示中用 `demo/try.mjs proposals` / `accept <id>` / `reject <id>` |
 | `GET /api/approvals`、`POST /api/approvals/{id}/decision` | 审批人在 Web 上决定（与聊天卡片同一条规则） |
 | `POST /api/auth/login`、`/logout`、`GET /api/me` | 人员自己的登录（cookie 或 bearer） |
 | `GET / POST /api/admin/users`、`PATCH /api/admin/users/{id}` | 人员名册（管理员）；停用某人会立刻终止他的会话和委托 |
@@ -129,7 +131,9 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
 
 读工具（`request_list`、`request_get`）会自动生成，提议工具（`request_propose_status` → 提案种类 `request_status`）也会：现成的 profile
 在 `bridge-tools` 里打开了 `generateProposals: true`（[plugins/tools](../../plugins/tools/README.zh-CN.md)）。
-在聊天里说「提议把 3 号申请改成完成」，就会生成一条提案，由审核人在网页上采纳；AI 自己从不改数据。
+在聊天里说「提议把 3 号申请改成完成」，就会生成一条提案，由审核人（admin / manager）用上面两个接口采纳或驳回
+（table-bridge 没有网页：在你自己的应用里放个按钮调用它们；演示中执行 `node packages/table-bridge/demo/try.mjs proposals`，再
+`accept <id>`）。采纳后才会改那一行；AI 自己从不改数据。
 
 要接 dsh-superagent，就把同一个系统加到 [`plugins/superagent-source`](../../plugins/superagent-source/README.zh-CN.md)（`applications`
 或上面的注册表）：Source 读取 `GET /bridge/v1/events`（内部的审批事件会被过滤），agent 的回复以 `agent_note` 提案写回，由 manager

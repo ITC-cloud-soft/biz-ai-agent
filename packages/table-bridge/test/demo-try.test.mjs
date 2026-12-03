@@ -36,6 +36,22 @@ test('try.mjs: env / link / add / pending against a running demo; clear errors o
     assert.match((await run(['pending', '1'], { state }))[0], /^Request #1 now waits for approval/)
     assert.equal(db.prepare('select status from requests where id = 1').get().status, 'pending_approval')
     await assert.rejects(run(['pending', '99'], { state }), /no request #99/)
+    // the AI's proposals (made here with the service token, as the AI would) are decided by a reviewer without a web screen
+    assert.match((await run(['proposals'], { state }))[0], /^No proposal is waiting/)
+    const propose = async (recordId, status) => (await (await fetch(`${server.base}/bridge/v1/proposals`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-service-token': serviceToken }, body: JSON.stringify({ kind: 'request_status', payload: { recordId, status } }),
+    })).json()).proposal.id
+    const p1 = await propose(2, 'done')
+    const p2 = await propose(2, 'open')
+    const listed = await run(['proposals'], { state })
+    assert.match(listed[0], /^2 proposal\(s\) waiting for a reviewer \(morgan\):/)
+    assert.ok(listed.some((l) => l.includes(p1) && l.includes('request_status')))
+    assert.match((await run(['accept', p1], { state }))[0], /^Accepted by morgan: table-bridge wrote the proposed change/)
+    assert.equal(db.prepare('select status from requests where id = 2').get().status, 'done')
+    assert.match((await run(['reject', p2], { state }))[0], /^Rejected by morgan: nothing changed/)
+    assert.equal(db.prepare('select status from requests where id = 2').get().status, 'done')
+    await assert.rejects(run(['accept', p1], { state }), /could not accept it \(HTTP 4/)
+    await assert.rejects(run(['accept', 'x'], { state }), /which proposal\?/)
     await assert.rejects(run(['link', 'bob'], { state }), /one of alex, morgan, amy, sam/)
     await assert.rejects(run(['link', 'amy'], { state: { ...state, password: 'wrong' } }), /could not sign in as amy/)
     await assert.rejects(run([], { state }), /^Error: usage:/)

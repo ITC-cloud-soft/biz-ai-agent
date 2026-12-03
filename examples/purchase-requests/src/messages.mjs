@@ -33,7 +33,7 @@ export const MESSAGES = Object.freeze({
     events: { 'purchase.unanswered': 'Purchase request waiting', 'purchase.decided': 'Purchase request decided' },
     templates: {
       'purchase.unanswered': {
-        description: 'Purchase request PR-{requestNumber} has waited {daysWaiting} day(s) for your decision.',
+        description: 'Purchase request PR-{requestNumber} has waited {daysWaiting} days for your decision.',
         action: 'Approve or reject it with the card in this chat (or in Purchase Requests).',
       },
       'purchase.approved': { description: 'Your purchase request PR-{requestNumber} was approved.' },
@@ -90,7 +90,7 @@ export const MESSAGES = Object.freeze({
     card: {
       title: '采购申请',
       fields: { request: '申请编号', item: '物品', amount: '金额', waiting: '已等待' },
-      lead: (no, days) => `${no} 已经等待你的决定 ${days} 天了。`,
+      lead: (no, days) => `${no} 已经等待您的决定 ${days} 天了。`,
       ask: '请在这里批准或驳回，结果会记录到采购申请系统。',
       buttons: { approve: '批准，并通知申请人', reject: '退回给申请人' },
       replies: { approved: '已批准。已记录到采购申请系统，正在通知申请人。', rejected: '已驳回。已记录到采购申请系统，正在通知申请人。' },
@@ -105,12 +105,12 @@ export const MESSAGES = Object.freeze({
     events: { 'purchase.unanswered': '采购申请待审批', 'purchase.decided': '采购申请已处理' },
     templates: {
       'purchase.unanswered': {
-        description: '采购申请 PR-{requestNumber} 已经等待你的决定 {daysWaiting} 天了。',
+        description: '采购申请 PR-{requestNumber} 已经等待您的决定 {daysWaiting} 天了。',
         action: '请用这个对话里的卡片（或在采购申请系统中）批准或驳回。',
       },
-      'purchase.approved': { description: '你的采购申请 PR-{requestNumber} 已批准。' },
+      'purchase.approved': { description: '您的采购申请 PR-{requestNumber} 已批准。' },
       'purchase.rejected': {
-        description: '你的采购申请 PR-{requestNumber} 被退回了。',
+        description: '您的采购申请 PR-{requestNumber} 被退回了。',
         action: '请在采购申请系统中查看意见，需要时重新提交。',
       },
     },

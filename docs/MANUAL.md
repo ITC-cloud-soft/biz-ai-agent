@@ -203,7 +203,7 @@ npm run test:quick          # 只跑其中一小部分，约 1 分钟
    假模型不是 AI，接受任何 key，只让 RAG 和知识图谱的流程能在本机跑。它的端口和 equipment-loans 的默认端口相同，不要同时开。
 
 3. 打开 `http://127.0.0.1:19750/login`。虚构的员工：`admin`、`admin2`（管理员）、`manager`（经理）、`staff1`、`staff2`（员工），开发用密码 `leave-dev`（`LEAVE_SEED_PASSWORD` 可改）。
-   - 用 `admin` 登录 → 自动进入 `/agent-settings`。登录页默认都跳到 `/agent-settings`，员工和经理会得到 403：他们请打开 `/me/sns`（或 `/login?next=/me/sns`）。
+   - 用 `admin` 登录 → 自动进入 `/agent-settings`。登录页默认都跳到 `/agent-settings`；员工和经理会从那里被转到自己的 `/me/sns`（设置 API `/api/agent/*` 对他们仍是 403）。
 4. 「模型」页的「基础模型」：Base URL 填 `http://127.0.0.1:19760/v1`，模型名随便填（如 `mock`），API key 选「环境变量名」并填 `MOCK_MODEL_KEY` → 先按「保存」，再按「连接测试」（测试的是保存后的设置，没保存会显示 `no_key`）。想试 RAG，同样设置「Embedding 模型」并打开「使用 Embedding 模型」。
 5. 「知识」页：切换检索方式（BM25F / RAG（向量数据库）/ 语义知识图谱）→「应用并重建」；上传文档（选文件或「直接输入正文」，选可读角色），再用 `admin2` 登录，在同一页按「批准」。
 6. 「SNS」页显示「未连接 DSH」是正常的：本地试用没有挂 DSH 网关，审批卡片也不会发到 SNS（审批只在网页上）。要看 SNS 部分请用 4.4 的 `--serve`。
@@ -592,7 +592,7 @@ keywords: [loan, borrow, return]
 | `AGENT_VECTOR_DB_URL` | pgvector 连接（或由业务系统传入自己的连接池 `vectorDb`） |
 | 模型 key 的变量（名字自定，如 `AZURE_OPENAI_KEY`） | 画面上只填变量名 |
 
-挂 DSH 网关时（`gatewayOptionsFromEnv`）：`DSH_URL`，`DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1`（三选一），`DSH_MOUNT_PATH`，`DSH_PUBLIC_URL`，`DSH_PUBLIC_HOOK_PATHS`（IM webhook 的公开路径，如 `/dsh-hooks/line`）等，详见 [`packages/gateway/README.md`](../packages/gateway/README.md)。
+试点的 `src/server.mjs` 用 `DSH_URL` 加 `DSH_LAUNCH_LOG`（或 `DSH_LAUNCH_TOKEN`）挂上网关；README 的「把真实的 DSH 接到试点上」里有那三条命令。挂 DSH 网关时（`gatewayOptionsFromEnv`）：`DSH_URL`，`DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1`（三选一），`DSH_MOUNT_PATH`，`DSH_PUBLIC_URL`，`DSH_PUBLIC_HOOK_PATHS`（IM webhook 的公开路径，如 `/dsh-hooks/line`）等，详见 [`packages/gateway/README.md`](../packages/gateway/README.md)。
 
 ### 10.2 AI 面（DSH）
 
@@ -688,7 +688,7 @@ keywords: [loan, borrow, return]
 | 画面直接保存 API key 被拒（`key_storage_disabled`） | 没设 `AGENT_SETTINGS_KEY`：改填环境变量名，或设主密钥后重启 |
 | SNS 页显示「未连接 DSH」 | 业务系统没挂 DSH 网关（`createDshGateway`，`register(..., { gateway: { rpcBase } })`）。4.3 的本地试用本来就没有 |
 | SNS 页显示「无法连接连携基盘（DSH）」 | 网关挂了，但 DSH 没启动或连不上 |
-| 打开 `/agent-settings` 返回 403 | 不是管理员角色（只给 `adminRoles`）。员工请用 `/me/sns` |
+| 打开 `/agent-settings` 被转到 `/me/sns`，或 `/api/agent/*` 返回 403 | 不是管理员角色（只给 `adminRoles`）。员工请用 `/me/sns` |
 | `bridge-validate` 报警告 | `--strict` 下警告也算失败：按提示改 manifest |
 | conformance 有 skip | 被测系统缺了检查需要的东西：manifest、fixture 的 hook 或数据，或审批、报告、个人机器人等功能。补齐 `test/fixtures.mjs` 或功能：52 / 52 不允许 skip（GUIDELINE b.4） |
 

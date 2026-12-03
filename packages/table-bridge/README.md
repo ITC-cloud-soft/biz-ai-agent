@@ -34,8 +34,9 @@ The demo makes a SQLite file with a `requests` table, starts table-bridge on it,
    #4 request.approved  {"recordId":"2","status":"approved","previousStatus":"pending_approval",…}
 ```
 
-Events carry ids and status values only — never the title or any other text of the row. `--keep` (`node demo/run.mjs --keep`)
-leaves it running on port 8787 so you can change rows with any SQLite client and watch `GET /bridge/v1/events`.
+Events carry ids and status values only — never the title or any other text of the row. `--keep` (`node demo/run.mjs --keep` in this folder,
+or `node packages/table-bridge/demo/run.mjs --keep` from the repository root) leaves it running on port 8787 so you can change rows
+with any SQLite client and watch `GET /bridge/v1/events`; `demo/try.mjs` (link codes, rows, proposals) works with that running demo.
 
 ## Your own table
 
@@ -98,6 +99,7 @@ is reported at once at start.
 | Bridge v1 | everything in `/bridge/v1` (`@dsh-bridge/server-kit`): manifest, identity and link codes, delegations, events, notifications, approval cards, proposals, reports, PII scan |
 | `GET /api/records?status&limit`, `GET /api/records/{recordId}` | the AI's read tools (manifest `tools`), with the asker's row rule and the `read.columns` only; another person's row is "not found" |
 | `POST /bridge/v1/proposals` kind `<entity>_status` | the AI proposes `{ recordId, status }`; a reviewer (admin / manager) accepts → written to the row |
+| `GET /bridge/v1/proposals?status=pending_review`, `POST /bridge/v1/proposals/{id}/accept` · `/reject` | a reviewer (signed in) sees and decides the proposals — from your own screen, or in the demo with `demo/try.mjs proposals` / `accept <id>` / `reject <id>` |
 | `GET /api/approvals`, `POST /api/approvals/{id}/decision` | the approvers' web decision (the same rule as the chat card) |
 | `POST /api/auth/login`, `/logout`, `GET /api/me` | the people's own login (cookie or bearer) |
 | `GET / POST /api/admin/users`, `PATCH /api/admin/users/{id}` | the roster (administrators); deactivating someone ends their sessions and delegations at once |
@@ -135,7 +137,9 @@ message in your chat: [docs/QUICKSTART_DSH.md](../../docs/QUICKSTART_DSH.md).
 
 The read tools (`request_list`, `request_get`) are generated, and so is the propose tool (`request_propose_status` → proposal kind
 `request_status`): the ready profile turns on `generateProposals: true` in `bridge-tools` ([plugins/tools](../../plugins/tools/README.md)).
-In chat, "propose marking request 3 as done" becomes a proposal a reviewer accepts on the web; the AI never changes the row itself.
+In chat, "propose marking request 3 as done" becomes a proposal; a reviewer (admin / manager) accepts or rejects it with the two
+endpoints above (table-bridge has no web screens: put them behind a button in your own app, or in the demo run
+`node packages/table-bridge/demo/try.mjs proposals`, then `accept <id>`). Only then is the row changed; the AI never changes it itself.
 
 For dsh-superagent, add the same system to [`plugins/superagent-source`](../../plugins/superagent-source) (`applications`, or the
 registry above): the Source reads `GET /bridge/v1/events` (internal approval events are filtered), and the agent's replies come back

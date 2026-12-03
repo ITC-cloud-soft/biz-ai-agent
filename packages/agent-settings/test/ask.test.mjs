@@ -68,3 +68,13 @@ test('error sentences: every code the settings API returns has a sentence in ja 
   assert.equal(errorMessage('embedding_required', 'fr'), errorMessage('embedding_required', 'ja'), 'unknown language: Japanese')
   assert.equal(errorMessage('no_such_code', 'en'), null)
 })
+
+test('rebuild problems as sentences: stage + reason, HTTP status and chunk counts kept, unknown reasons still readable', async () => {
+  const { problemMessage } = await import('../src/index.mjs')
+  assert.equal(problemMessage('graph:no_key', 'en'), 'Knowledge graph (base model): there is no API key. Set the key (or its environment variable) under Models. Search uses BM25F meanwhile.')
+  assert.match(problemMessage('embedding:http_401', 'zh'), /^RAG（Embedding 模型）：模型连接失败（HTTP 401）/)
+  assert.match(problemMessage('graph:3_chunk(s)_failed', 'ja'), /^ナレッジグラフ（基本モデル）：3 個の区画/)
+  assert.doesNotMatch(problemMessage('graph:3_chunk(s)_failed', 'en'), /BM25F/, 'the graph still works for the other sections')
+  assert.match(problemMessage('vector_db:no_vector_db', 'en'), /AGENT_VECTOR_DB_URL/)
+  assert.match(problemMessage('graph:weird', 'en'), /it failed \(weird\)/)
+})

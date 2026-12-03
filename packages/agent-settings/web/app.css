@@ -262,3 +262,5 @@ body { font-family: var(--dbw-font); font-size: 14px; line-height: 1.55; color: 
 .as-me .dbw-card__head { padding: 18px 20px 0; }
 .as-me .dbw-card__body { padding: 14px 20px 20px; }
 .as-me .dbw-button--primary { border-radius: 9px; font-weight: 600; }
+.as-problems { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.as-user__out { margin-left: auto; font-size: 12.5px; }

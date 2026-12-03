@@ -95,6 +95,9 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
     }
   }
   if (next.knowledge.mode === 'rag' && patch.knowledge?.mode === 'rag' && !next.llm.embedding.enabled) throw new SettingsError('embedding_required', 'knowledge.mode rag needs an embedding model (llm.embedding.enabled)')
+  // the knowledge graph is built by the base model: refuse it, like RAG, until that model is set (URL, model and a key or its variable)
+  const base = next.llm.base
+  if (next.knowledge.mode === 'graph' && patch.knowledge?.mode === 'graph' && !(base.baseUrl && base.model && (base.apiKeyEnv || base.apiKey))) throw new SettingsError('base_model_required', 'knowledge.mode graph needs the base model (llm.base: baseUrl, model, a key)')
   return next
 }
 

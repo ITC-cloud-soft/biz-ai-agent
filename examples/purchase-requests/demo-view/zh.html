@@ -66,14 +66,14 @@
   </div>
   <div class="phone"><section class="scene" data-chat="approver" data-start="0" style="--av: #2f6fde">
       <header><div class="av">审</div><div><div class="who">审批人</div><div class="sub">与 采购申请 AI 的对话</div></div></header>
-      <div class="msgs"><div class="track"><div class="item bot" data-at="900"><div class="card notice"><div class="ct">【请处理】采购申请待审批</div><div class="cl">您好。采购申请 PR-1041 已经等待你的决定 3 天了。</div><div class="cl">▶ 需要您做的：请用这个对话里的卡片（或在采购申请系统中）批准或驳回。</div><div class="clink">打开业务系统处理</div><div class="sig">— 采购申请 AI 助理</div></div></div>
-<div class="item bot" data-at="2300" id="card"><div class="card approval"><div class="ct swap"><span class="a">【请审批】采购申请</span><span class="b">【通知】采购申请（已批准）</span></div><div class="fields"><div class="f"><span>申请编号</span><b>PR-1041</b></div><div class="f"><span>物品</span><b>笔记本支架 × 2</b></div><div class="f"><span>金额</span><b>¥12,800</b></div><div class="f"><span>已等待</span><b>3 天</b></div></div><div class="cl swap"><span class="a">您好。PR-1041 已经等待你的决定 3 天了。</span><span class="b">已在采购申请系统中批准，无需其他操作。</span></div><div class="btns swap"><span class="a"><i class="btn ok">批准</i><i class="btn no">驳回</i></span><span class="b"><i class="done">✓ 已批准</i></span></div><div class="sig">— 采购申请 AI 助理</div></div></div>
+      <div class="msgs"><div class="track"><div class="item bot" data-at="900"><div class="card notice"><div class="ct">【请处理】采购申请待审批</div><div class="cl">您好。采购申请 PR-1041 已经等待您的决定 3 天了。</div><div class="cl">▶ 需要您做的：请用这个对话里的卡片（或在采购申请系统中）批准或驳回。</div><div class="clink">打开业务系统处理</div><div class="sig">— 采购申请 AI 助理</div></div></div>
+<div class="item bot" data-at="2300" id="card"><div class="card approval"><div class="ct swap"><span class="a">【请审批】采购申请</span><span class="b">【通知】采购申请（已批准）</span></div><div class="fields"><div class="f"><span>申请编号</span><b>PR-1041</b></div><div class="f"><span>物品</span><b>笔记本支架 × 2</b></div><div class="f"><span>金额</span><b>¥12,800</b></div><div class="f"><span>已等待</span><b>3 天</b></div></div><div class="cl swap"><span class="a">您好。PR-1041 已经等待您的决定 3 天了。</span><span class="b">已在采购申请系统中批准，无需其他操作。</span></div><div class="btns swap"><span class="a"><i class="btn ok">批准</i><i class="btn no">驳回</i></span><span class="b"><i class="done">✓ 已批准</i></span></div><div class="sig">— 采购申请 AI 助理</div></div></div>
 <div class="item me" data-at="4600"><div class="bubble me">批准</div></div>
 <div class="item bot" data-at="5300"><div class="bubble bot">已批准。已记录到采购申请系统，正在通知申请人。</div></div></div><div class="typing"><i></i><i></i><i></i></div></div>
     </section>
 <section class="scene" data-chat="requester" data-start="6900" style="--av: #1f8f4e">
       <header><div class="av">申</div><div><div class="who">申请人</div><div class="sub">与 采购申请 AI 的对话</div></div></header>
-      <div class="msgs"><div class="track"><div class="item bot" data-at="7400"><div class="card notice"><div class="ct">【通知】采购申请已处理</div><div class="cl">您好。你的采购申请 PR-1041 已批准。</div><div class="cl">无需处理，请知悉。</div><div class="clink">在业务系统中查看</div><div class="sig">— 采购申请 AI 助理</div></div></div>
+      <div class="msgs"><div class="track"><div class="item bot" data-at="7400"><div class="card notice"><div class="ct">【通知】采购申请已处理</div><div class="cl">您好。您的采购申请 PR-1041 已批准。</div><div class="cl">无需处理，请知悉。</div><div class="clink">在业务系统中查看</div><div class="sig">— 采购申请 AI 助理</div></div></div>
 <div class="item me" data-at="8600"><div class="bubble me">我的申请到哪一步了？</div></div>
 <div class="item bot" data-at="9900" data-typing="800"><div class="bubble bot">已用你的权限查询采购申请：PR-1041（笔记本支架 × 2，¥12,800）今天已批准。你无需其他操作。</div></div></div><div class="typing"><i></i><i></i><i></i></div></div>
     </section>
@@ -83,7 +83,7 @@
 <div class="item bot" data-at="13100" data-typing="800"><div class="bubble bot">以你的权限看不到 PR-1041（你只能查看自己的申请）。请向申请人或其审批人确认。</div></div></div><div class="typing"><i></i><i></i><i></i></div></div>
     </section><div class="tap" id="tap"></div></div>
 </div>
-<p class="note">real DSH + framework plugins, scripted model, mock LINE (examples/purchase-requests/demo/run.mjs) · 2026-11-29 · 4 / 4 checks passed. Every message, button and answer is as sent.</p>
+<p class="note">real DSH + framework plugins, scripted model, mock LINE (examples/purchase-requests/demo/run.mjs) · 2026-12-03 · 4 / 4 checks passed. Every message, button and answer is as sent.</p>
 <script>
 (() => {
   const S = {"sceneStart":{"approver":0,"requester":6900,"other":11300},"tapAt":4200,"updateAt":5600,"end":15500,"steps":[0,4200,8200]}

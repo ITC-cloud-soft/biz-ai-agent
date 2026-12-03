@@ -244,10 +244,11 @@ export function createAgentSettings({
 
   // ── register: the knowledge service (first build), the routes, the screen ───────────────────────────────────────────────
   /**
+   * signOut: the system's sign-out path (POST, e.g. '/api/auth/logout'): the screens show a Sign out button that calls it and opens /login.
    * gateway: { rpcBase } when the system mounts a DSH gateway (@dsh-bridge/gateway, admins only) — the SNS page then shows the
    * organisation's IM bots with dsh-im's own settings screens (web-kit ImBotsShell); rpcBase default '/dsh/api/dsh-im'.
    */
-  async function register(bridge, { baseDocuments = [], buildIndex, webBase = '', knowledgeOptions = {}, screen = null, gateway = null } = {}) {
+  async function register(bridge, { baseDocuments = [], buildIndex, webBase = '', knowledgeOptions = {}, screen = null, gateway = null, signOut = null } = {}) {
     if (!bridge?.kit || !bridge?.router) throw new TypeError('agent-settings: pass the result of createBridgeApp')
     if (typeof buildIndex !== 'function') throw new TypeError('agent-settings: buildIndex(documents, options) is required (the system\'s own roles, routes and screen)')
     kit = bridge.kit
@@ -274,7 +275,7 @@ export function createAgentSettings({
         return null
       }
       res.writeHead(200, screenHeaders(query.get('lang')))
-      res.end(settingsShell({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user, gateway: gw }))
+      res.end(settingsShell({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user, gateway: gw, signOut }))
       return null
     })
     const serveAsset = async ({ res, params }) => {
@@ -292,7 +293,7 @@ export function createAgentSettings({
       res.writeHead(200, screenHeaders(query.get('lang')))
       // the notification types: the manifest's notified events, with their own label / description / audience roles
       const notifyTypes = Object.entries(kit.manifest.events ?? {}).filter(([, e]) => e?.notify).map(([id, e]) => ({ id, label: String(e.label ?? id), help: e.description ? String(e.description) : undefined, roles: e.audience?.roles }))
-      res.end(settingsShell({ mode: 'me', notifyTypes, isAdmin: adminRoles.includes(principal.user.role), lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user }))
+      res.end(settingsShell({ mode: 'me', notifyTypes, isAdmin: adminRoles.includes(principal.user.role), lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user, signOut }))
       return null
     })
     router.add('GET', '/api/agent/settings', ADMIN, async () => ({ status: 200, body: { ok: true, settings: pub(), roles: kit.declaredRoles, knowledge: status } }))
@@ -388,5 +389,5 @@ export { createFileVectorStore, createDocumentStore } from './stores.mjs'
 export { signInPage, safeNext, redirectToSignIn } from './sign-in.mjs'
 export { LANG_COOKIE, langCookie, langFromCookie, pickLang } from './screen.mjs'
 export { ASK_LIMIT, ASK_MAX, KNOWLEDGE_SEARCH_PATH, PREVIEW_PATH, askUrl, hitRows, previewUrl } from './ask.mjs'
-export { ERROR_CODES, errorMessage } from './errors.mjs'
+export { ERROR_CODES, errorMessage, problemMessage } from './errors.mjs'
 export { createPgVectorStore, digestOf } from './pgvector.mjs'

@@ -202,8 +202,32 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # 端口 19760 的�
 node examples/leave-requests-knowledge/src/server.mjs        # 试点 http://127.0.0.1:19750/login
 ```
 
-用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档，点「按角色对比」可以看到同一个问题 admin / manager / staff 各自得到的结果并排显示；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。用 `staff1` 登录会直接进入自己的 SNS 连携页（`/me/sns`），那里也有同样的搜索框。这里 SNS 页会显示
-「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。 要用 RAG 或知识图谱，先在「Embedding 模型」里勾选使用、提供方选 OpenAI 兼容，填 URL `http://127.0.0.1:19760/v1`、模型 `mock`、key 的环境变量 `MOCK_MODEL_KEY`（第一个终端里的假模型），保存后再切换检索方式。
+用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档，点「按角色对比」可以看到同一个问题 admin / manager / staff 各自得到的结果并排显示；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。用 `staff1` 登录会直接进入自己的 SNS 连携页（`/me/sns`），那里也有同样的搜索框。这里管理员的 SNS 页会显示
+「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。 RAG 需要 Embedding 模型，知识图谱需要基础模型，都要先在「模型」里设好：提供方选 OpenAI 兼容，填 URL `http://127.0.0.1:19760/v1`、模型 `mock`、key 的环境变量 `MOCK_MODEL_KEY`（第一个终端里的假模型；Embedding 模型还要勾选「使用 Embedding 模型」），保存后再切换检索方式。
+
+**把真实的 DSH 接到试点上**（在仓库根目录开三个终端；步骤和 Biz AI 的
+[QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.zh-CN.md) 相同，只是换成这个试点和它的现成 profile）：
+
+```sh
+# 1. 固定版本的 DSH CLI，装成本地副本（跑过 `npm run e2e`、已有 .dsh-cli/ 就跳过 npm 这一行）；不要全局安装
+npm install --prefix .dsh-cli/0.2.2-rc.1 --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.1
+export DSH_BIN="$PWD/.dsh-cli/0.2.2-rc.1/node_modules/@deepseek-ai/dsh/lib/bin.js"      # 每个终端都要设（PowerShell：$env:DSH_BIN = "..."）
+node profile/scripts/install.mjs --source examples/leave-requests-knowledge/dsh-profile --home .dsh-home-pilot --profile leave
+
+# 2. 终端 A —— 试点：告诉它 DSH 在哪里、DSH 把启动行写到哪个文件（不用复制：每次调用时都会重新读）
+DSH_URL=http://127.0.0.1:3280 DSH_LAUNCH_LOG="$PWD/.dsh-home-pilot/dsh.log" node examples/leave-requests-knowledge/src/server.mjs
+
+# 3. 终端 B —— DSH（试点的开发用 service token 是 leave-dev-service-token-000000000000；生产环境绝不能用）
+cd .dsh-home-pilot
+DSH_HOME="$PWD" DSH_AGENTS_HOME="$PWD/agents" BRIDGE_DSH_WORKSPACE="$PWD/workspace" \
+LEAVE_SERVICE_TOKEN=leave-dev-service-token-000000000000 BRIDGE_WEB_PUBLIC_URL=http://127.0.0.1:19750 \
+node "$DSH_BIN" --profile leave --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:19750/dsh/ 2>&1 | tee dsh.log
+```
+
+之后用 `admin` 登录，设置画面的 SNS 页就能通过 DSH 管理组织的 IM 机器人（经过试点的 `/dsh`，只有管理员能用）。模型密钥、创建机器人、
+绑定账号分别是 QUICKSTART_DSH 的第 5、7、8 步（在这个试点里，每个员工在 `/me/sns` 发行自己的绑定码）；然后在聊天里问
+"how many days can I carry over?"，就能看到带出处的回答。PowerShell 里用 `$env:NAME = "value"` 设变量，DSH 那一行末尾换成
+`2>&1 | Tee-Object dsh.log`。`.dsh-home*` 已被 git 忽略。
 
 ## 工作原理
 

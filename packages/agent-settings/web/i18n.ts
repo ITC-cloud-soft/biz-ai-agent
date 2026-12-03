@@ -4,13 +4,13 @@ export type Lang = 'ja' | 'en' | 'zh'
 export const LANGS: { id: Lang; label: string }[] = [{ id: 'ja', label: '日本語' }, { id: 'en', label: 'English' }, { id: 'zh', label: '中文' }]
 
 const ja = {
-  appTitle: 'AI エージェント', appSub: '設定',
+  appTitle: 'AI エージェント', appSub: '設定', signOut: 'ログアウト',
   navOverview: '概要', navModels: 'モデル', navKnowledge: '知識', navSns: 'SNS',
   roleAdmin: '管理者',
   // overview
   ovTitle: '概要', ovDesc: 'AI エージェントの状態と、設定の進み具合です。',
   ovMethod: '検索方式', ovDocs: '文書', ovIndex: '索引', ovSns: 'SNS',
-  ovDocsSub: '{published} 件公開・{pending} 件承認待ち', ovIndexSub: '{chunks} 区画・{at}', ovSnsSub: '{connected} 件接続中', ovSnsNone: 'DSH 未接続',
+  ovDocsSub: '業務システムから {base} 件・アップロードして公開 {published} 件・承認待ち {pending} 件', ovIndexSub: '{chunks} 区画・{at}', ovSnsSub: '{connected} 件接続中', ovSnsNone: 'DSH 未接続',
   ovSteps: '設定の進み具合', stepBase: '基本モデル', stepBaseHint: '知識グラフを使うときに必要です',
   stepEmb: 'Embedding モデル', stepEmbHint: 'RAG（ベクトル検索）を使うときに必要です',
   stepDocs: '文書', stepDocsHint: '業務システムの文書 {base} 件、アップロード {uploaded} 件',
@@ -68,12 +68,12 @@ const ja = {
 export type Key = keyof typeof ja
 
 const en: Record<Key, string> = {
-  appTitle: 'AI agent', appSub: 'Settings',
+  appTitle: 'AI agent', appSub: 'Settings', signOut: 'Sign out',
   navOverview: 'Overview', navModels: 'Models', navKnowledge: 'Knowledge', navSns: 'SNS',
   roleAdmin: 'Administrator',
   ovTitle: 'Overview', ovDesc: 'Where the AI agent stands and what is left to set up.',
   ovMethod: 'Search method', ovDocs: 'Documents', ovIndex: 'Index', ovSns: 'SNS',
-  ovDocsSub: '{published} published · {pending} waiting', ovIndexSub: '{chunks} sections · {at}', ovSnsSub: '{connected} connected', ovSnsNone: 'DSH not connected',
+  ovDocsSub: '{base} from the business system · {published} uploaded and published · {pending} waiting', ovIndexSub: '{chunks} sections · {at}', ovSnsSub: '{connected} connected', ovSnsNone: 'DSH not connected',
   ovSteps: 'Setup', stepBase: 'Base model', stepBaseHint: 'Needed for the knowledge graph',
   stepEmb: 'Embedding model', stepEmbHint: 'Needed for RAG (vector search)',
   stepDocs: 'Documents', stepDocsHint: '{base} from the business system, {uploaded} uploaded',
@@ -119,7 +119,7 @@ const en: Record<Key, string> = {
   approvals: 'Approvals and reports', approvalsDesc: 'Approving a document reaches SNS as a framework approval card. Whoever uploaded it cannot approve it.',
   requireApproval: 'Publishing a document needs an approval', requireApprovalHint: 'When off, an uploaded document is published at once.',
   approverRoles: 'Roles that approve', reportRoles: 'Roles that get reports', reportOn: 'Report when', reportRebuilt: 'the index is rebuilt', reportFailures: 'something fails',
-  myLink: 'My SNS link', myLinkDesc: 'Issue a link code and send "連携 123456" to the organisation\'s bot to link your account. Only you can link your own account.',
+  myLink: 'My SNS link', myLinkDesc: 'Issue a link code and send "link 123456" to the organisation\'s bot to link your account. Only you can link your own account.',
   failed: 'Failed', loading: 'Loading…', retry: 'Reload',
   svcVectors: 'vectors', svcGraph: 'knowledge graph',
   meTitle: 'SNS link', meDesc: 'Link your own IM accounts to your business account. Once linked, the AI employee on IM works within your rights, and approval requests reach you there.',
@@ -127,12 +127,12 @@ const en: Record<Key, string> = {
 }
 
 const zh: Record<Key, string> = {
-  appTitle: 'AI 代理', appSub: '设置',
+  appTitle: 'AI 代理', appSub: '设置', signOut: '退出登录',
   navOverview: '概览', navModels: '模型', navKnowledge: '知识', navSns: 'SNS',
   roleAdmin: '管理员',
   ovTitle: '概览', ovDesc: 'AI 代理的状态，以及还需要设置的项目。',
   ovMethod: '检索方式', ovDocs: '文档', ovIndex: '索引', ovSns: 'SNS',
-  ovDocsSub: '已发布 {published} · 待审批 {pending}', ovIndexSub: '{chunks} 个区块 · {at}', ovSnsSub: '已连接 {connected} 个', ovSnsNone: '未连接 DSH',
+  ovDocsSub: '来自业务系统 {base} · 上传并发布 {published} · 待审批 {pending}', ovIndexSub: '{chunks} 个区块 · {at}', ovSnsSub: '已连接 {connected} 个', ovSnsNone: '未连接 DSH',
   ovSteps: '设置进度', stepBase: '基础模型', stepBaseHint: '使用知识图谱时需要',
   stepEmb: 'Embedding 模型', stepEmbHint: '使用 RAG（向量检索）时需要',
   stepDocs: '文档', stepDocsHint: '业务系统的文档 {base} 份，上传 {uploaded} 份',
@@ -178,7 +178,7 @@ const zh: Record<Key, string> = {
   approvals: '审批与报告', approvalsDesc: '文档发布的审批以 framework 的审批卡片发到 SNS。上传者本人不能审批。',
   requireApproval: '发布文档需要审批', requireApprovalHint: '关闭后，上传的文档会立即发布。',
   approverRoles: '审批的角色', reportRoles: '接收报告的角色', reportOn: '报告时机', reportRebuilt: '重建索引后', reportFailures: '失败时',
-  myLink: '我的 SNS 连携', myLinkDesc: '发行连携码后，向组织的机器人发送「連携 123456」，即可绑定你的账号。只有本人可以连携。',
+  myLink: '我的 SNS 连携', myLinkDesc: '发行连携码后，向组织的机器人发送「绑定 123456」，即可绑定你的账号。只有本人可以连携。',
   failed: '失败', loading: '加载中…', retry: '重新加载',
   svcVectors: '向量', svcGraph: '知识图谱',
   meTitle: 'SNS 连携', meDesc: '把你自己的 IM 账号绑定到业务账号。绑定后，IM 上的 AI 员工在你的权限范围内工作，审批请求也会发到那里。',
@@ -206,7 +206,7 @@ export const WEBKIT_STRINGS: Record<Lang, Record<string, string>> = {
     'im.advancedFallbackTitle': 'Also available in the DSH settings', 'im.advancedFallbackBody': 'The same settings are on the settings screen of the integration platform (DSH).',
     'imBots.personalTitle': "Employees' personal bots are not shown here", 'imBots.personalBody': "Employees connect their own bots (Slack, LINE, WeChat …) from their own SNS link page. Not even an administrator can see or change another person's bot.",
     'link.issue': 'Issue a link code', 'link.reissue': 'Issue a new link code', 'link.expired': 'The code expired. Issue a new one.', 'link.validity': 'A code is valid for 10 minutes, once.',
-    'link.yourCode': 'Your link code', 'link.spoken': 'Your link code {code}', 'link.left': '{mm}:{ss} left', 'link.issueFailed': 'Could not issue a link code', 'link.command': '連携 {code}',
+    'link.yourCode': 'Your link code', 'link.spoken': 'Your link code {code}', 'link.left': '{mm}:{ss} left', 'link.issueFailed': 'Could not issue a link code', 'link.command': 'link {code}',
   },
   zh: {
     'common.retry': '重试', 'imBots.title': 'IM 机器人', 'imBots.groupMain': '常用渠道', 'imBots.groupOther': '其他渠道（{count}）', 'imBots.channels': '渠道',
@@ -218,7 +218,7 @@ export const WEBKIT_STRINGS: Record<Lang, Record<string, string>> = {
     'im.advancedFallbackTitle': '也可以在 DSH 的设置中修改', 'im.advancedFallbackBody': '同样的设置也在连携基盘（DSH）的设置画面里。',
     'imBots.personalTitle': '员工的个人机器人不在这里显示', 'imBots.personalBody': '员工在自己的「SNS 连携」里接入自己的机器人（Slack、LINE、微信等）。即使是管理员，也看不到、改不了别人的机器人。',
     'link.issue': '发行连携码', 'link.reissue': '重新发行连携码', 'link.expired': '连携码已过期，请重新发行。', 'link.validity': '连携码 10 分钟内有效，只能用一次。',
-    'link.yourCode': '你的连携码', 'link.spoken': '你的连携码 {code}', 'link.left': '剩余 {mm}:{ss}', 'link.issueFailed': '无法发行连携码', 'link.command': '連携 {code}',
+    'link.yourCode': '你的连携码', 'link.spoken': '你的连携码 {code}', 'link.left': '剩余 {mm}:{ss}', 'link.issueFailed': '无法发行连携码', 'link.command': '绑定 {code}',
   },
 }
 

@@ -5,7 +5,7 @@ import {
   createAdminRpc, createMeImClient, ImBotsShell, LinkCodeBox, probeChannel, SnsLinkPage, useLinkCode, useWebKit, WebKitProvider, type ChannelStatus, type Column,
 } from '@dsh-bridge/web-kit'
 import { ASK_MAX, askUrl, hitRows, previewUrl } from '../src/ask.mjs'
-import { errorMessage } from '../src/errors.mjs'
+import { errorMessage, problemMessage } from '../src/errors.mjs'
 import { SNS_PAGE_STRINGS } from './i18n-sns.ts'
 import { Icon } from './icons.tsx'
 import { LANGS, translator, WEBKIT_STRINGS, CHANNEL_LABELS, type Key, type Lang } from './i18n.ts'
@@ -21,6 +21,8 @@ export interface AppConfig {
   mode?: 'admin' | 'me'
   isAdmin?: boolean
   notifyTypes?: { id: string; label: string; help?: string; roles?: string[] }[]
+  /** the system's sign-out path (POST); null: no Sign out button */
+  signOut?: string | null
 }
 type T = ReturnType<typeof translator>
 type Page = 'overview' | 'models' | 'knowledge' | 'sns'
@@ -70,7 +72,7 @@ function Section({ icon, title, desc, actions, children, flush }: { icon?: strin
   )
 }
 function Btn({ kind = 'secondary', busy, icon, children, ...rest }: { kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; busy?: boolean; icon?: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={`as-btn as-btn--${kind}`} disabled={busy || rest.disabled} {...rest}>{busy ? <span className="as-spin" aria-hidden="true" /> : icon ? <Icon name={icon} size={16} /> : null}<span>{children}</span></button>
+  return <button type="button" className={`as-btn as-btn--${kind}`} aria-label={typeof children === 'string' ? children : undefined} disabled={busy || rest.disabled} {...rest}>{busy ? <span className="as-spin" aria-hidden="true" /> : icon ? <Icon name={icon} size={16} /> : null}<span>{children}</span></button>
 }
 function Pill({ tone = 'neutral', children }: { tone?: 'neutral' | 'ok' | 'warn' | 'bad' | 'info'; children: ReactNode }) {
   return <span className={`as-pill as-pill--${tone}`}>{children}</span>
@@ -114,7 +116,7 @@ function Overview({ t, lang, settings, status, docs, sns, baseDocs, myLinks, go 
   const methodLabel = { bm25f: t('mBm25f'), rag: t('mRag'), graph: t('mGraph') }[settings.knowledge.mode]
   const tiles = [
     { icon: 'search', label: t('ovMethod'), value: methodLabel, sub: settings.knowledge.mode === 'rag' ? (settings.knowledge.vectorStore === 'pgvector' ? t('vstorePg') : t('vstoreFile')) : settings.knowledge.mode === 'graph' ? serviceLabel(t, status.service) : t('mBm25fTag'), page: 'knowledge' as Page },
-    { icon: 'file', label: t('ovDocs'), value: String(status.documents ?? 0), sub: t('ovDocsSub', { published, pending }), page: 'knowledge' as Page },
+    { icon: 'file', label: t('ovDocs'), value: String(status.documents ?? 0), sub: t('ovDocsSub', { base: Math.max(0, (status.documents ?? 0) - published), published, pending }), page: 'knowledge' as Page },
     { icon: 'database', label: t('ovIndex'), value: String(status.chunks ?? 0), sub: t('ovIndexSub', { chunks: status.chunks ?? 0, at: fmtTime(status.at, lang) }), page: 'knowledge' as Page },
     { icon: 'chat', label: t('ovSns'), value: sns?.reachable ? String(sns.connected) : '—', sub: sns?.reachable ? t('ovSnsSub', { connected: sns.connected }) : t('ovSnsNone'), page: 'sns' as Page },
   ]
@@ -137,7 +139,7 @@ function Overview({ t, lang, settings, status, docs, sns, baseDocs, myLinks, go 
           </button>
         ))}
       </div>
-      {status.failed?.length ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('problems')}</strong><div className="as-mono">{status.failed.join(' · ')}</div></div></div> : null}
+      {status.failed?.length ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('problems')}</strong><ul className="as-problems">{status.failed.map((p) => <li key={p} title={p}>{problemMessage(p, errLang)}</li>)}</ul></div></div> : null}
       <Section icon="check" title={t('ovSteps')} flush>
         <ol className="as-steps">
           {steps.map((s, i) => (
@@ -238,6 +240,10 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
   const [store, setStore] = useState(settings.knowledge.vectorStore)
   const [busy, setBusy] = useState<'' | 'apply' | 'rebuild' | 'upload'>('')
   const changed = mode !== settings.knowledge.mode || store !== settings.knowledge.vectorStore
+  // the method needs a model that is not set yet: say so before Apply (the API refuses it the same way)
+  const base = settings.llm.base
+  const needs = mode === 'rag' && !settings.llm.embedding.enabled ? 'embedding_required'
+    : mode === 'graph' && !(base.baseUrl && base.model && base.key.set) ? 'base_model_required' : null
   const methods = [
     { id: 'bm25f' as const, icon: 'search', title: t('mBm25f'), desc: t('mBm25fDesc'), tag: t('mBm25fTag') },
     { id: 'rag' as const, icon: 'vector', title: t('mRag'), desc: t('mRagDesc'), tag: t('mRagTag') },
@@ -285,7 +291,7 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
       <Section icon="search" title={t('method')}>
         <div className="as-methods" role="radiogroup" aria-label={t('method')}>
           {methods.map((m) => (
-            <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className="as-method" onClick={() => setMode(m.id)}>
+            <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} aria-label={`${m.title} — ${m.tag}`} className="as-method" onClick={() => setMode(m.id)}>
               <span className="as-method__top"><span className="as-method__icon"><Icon name={m.icon} /></span><span className="as-method__radio" aria-hidden="true" /></span>
               <span className="as-method__title">{m.title}</span>
               <span className="as-method__desc">{m.desc}</span>
@@ -293,6 +299,7 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
             </button>
           ))}
         </div>
+        {needs ? <div className="as-alert as-alert--warn" role="note"><Icon name="alert" /><div>{errorMessage(needs, errLang)}</div></div> : null}
         {mode === 'rag' ? (
           <div className="as-inline">
             <span className="as-inline__label"><Icon name="database" size={16} />{t('vstore')}</span>
@@ -312,10 +319,10 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
           </dl>
           <div className="as-actions__buttons">
             <Btn icon="refresh" busy={busy === 'rebuild'} onClick={rebuild}>{busy === 'rebuild' ? t('rebuilding') : t('rebuild')}</Btn>
-            <Btn kind="primary" busy={busy === 'apply'} disabled={!changed} onClick={apply}>{t('apply')}</Btn>
+            <Btn kind="primary" busy={busy === 'apply'} disabled={!changed || Boolean(needs)} title={needs ? errorMessage(needs, errLang) ?? undefined : undefined} onClick={apply}>{t('apply')}</Btn>
           </div>
         </div>
-        {status.failed?.length ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('problems')}</strong><div className="as-mono">{status.failed.join(' · ')}</div></div></div> : null}
+        {status.failed?.length ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('problems')}</strong><ul className="as-problems">{status.failed.map((p) => <li key={p} title={p}>{problemMessage(p, errLang)}</li>)}</ul></div></div> : null}
       </Section>
 
       <AskAsMe t={t} cfg={cfg} />
@@ -449,6 +456,15 @@ function AskAsMe({ t, cfg }: { t: T; cfg: AppConfig }) {
   )
 }
 
+/** Sign out with the system's own path (cfg.signOut, POST), then the sign-in page in the same language. */
+function SignOut({ t, cfg }: { t: T; cfg: AppConfig }) {
+  if (!cfg.signOut) return null
+  const out = async () => {
+    try { await fetch(cfg.signOut!, { method: 'POST', credentials: 'same-origin' }) } finally { location.href = `/login?lang=${cfg.lang}` }
+  }
+  return <button type="button" className="as-link as-user__out" onClick={() => void out()}>{t('signOut')}</button>
+}
+
 function MyLink() {
   const link = useLinkCode()
   return <LinkCodeBox link={link} />
@@ -573,7 +589,7 @@ export function App({ cfg }: { cfg: AppConfig }) {
             <div className="as-lang" role="group" aria-label="Language"><Icon name="globe" size={16} />
               {LANGS.map((l) => <button key={l.id} type="button" aria-pressed={l.id === lang} onClick={() => setLang(l.id)}>{l.label}</button>)}
             </div>
-            <div className="as-user"><span className="as-user__avatar">{cfg.user.role.slice(0, 1).toUpperCase()}</span><span>{cfg.user.role}</span></div>
+            <div className="as-user"><span className="as-user__avatar">{cfg.user.role.slice(0, 1).toUpperCase()}</span><span>{cfg.user.role}</span><SignOut t={t} cfg={cfg} /></div>
           </div>
         </aside>
         <main className="as-main">
@@ -636,7 +652,7 @@ export function MeApp({ cfg }: { cfg: AppConfig }) {
             <div className="as-lang" role="group" aria-label="Language"><Icon name="globe" size={16} />
               {LANGS.map((l) => <button key={l.id} type="button" aria-pressed={l.id === lang} onClick={() => setLang(l.id)}>{l.label}</button>)}
             </div>
-            {cfg.user ? <div className="as-user"><span className="as-user__avatar">{cfg.user.role.slice(0, 1).toUpperCase()}</span><span>{cfg.user.role}</span></div> : null}
+            {cfg.user ? <div className="as-user"><span className="as-user__avatar">{cfg.user.role.slice(0, 1).toUpperCase()}</span><span>{cfg.user.role}</span><SignOut t={t} cfg={cfg} /></div> : null}
           </div>
         </aside>
         <main className="as-main">

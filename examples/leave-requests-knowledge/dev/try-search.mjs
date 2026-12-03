@@ -33,7 +33,8 @@ const stop = () => { child.kill(); rmSync(dataDir, { recursive: true, force: tru
 
 try {
   for (let i = 0; ; i++) {
-    try { if ((await fetch(`${base}/login`)).ok) break } catch {}
+    // its "leave-requests on …" line comes after the employees exist (the server answers /login a moment before that)
+    if (log.includes('leave-requests on ')) break
     if (i > 60 || child.exitCode !== null) throw new Error(`the pilot did not start:\n${log}`)
     await new Promise((r) => setTimeout(r, 500))
   }

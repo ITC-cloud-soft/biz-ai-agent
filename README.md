@@ -217,7 +217,31 @@ node examples/leave-requests-knowledge/src/server.mjs        # the pilot on http
 ```
 
 Sign in as `admin` → `/agent-settings`: on Knowledge, "Ask as yourself" searches the documents with your own rights, and "Compare by role" puts what admin / manager / staff get for the same question side by side; switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
-`admin2`. `staff1` signing in lands on their own SNS link page (`/me/sns`), with the same ask box. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally). RAG and the knowledge graph need an embedding model first: in "Embedding model" (Use embedding model, OpenAI-compatible) enter URL `http://127.0.0.1:19760/v1`, model `mock`, key variable `MOCK_MODEL_KEY` (the fake model of the first terminal), Save, then switch the method.
+`admin2`. `staff1` signing in lands on their own SNS link page (`/me/sns`), with the same ask box. The administrator's SNS tab says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally). RAG needs an embedding model and the knowledge graph needs the base model, both set first under Models: OpenAI-compatible, URL `http://127.0.0.1:19760/v1`, model `mock`, key variable `MOCK_MODEL_KEY` (the fake model of the first terminal; for the embedding model also tick "Use an embedding model"), Save, then switch the method.
+
+**Connect a real DSH to the pilot** (three terminals at the repository root; the same steps as Biz AI's
+[QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.md), with this pilot and its ready profile):
+
+```sh
+# 1. the pinned DSH CLI, as a local copy (skip the npm line if `npm run e2e` already made .dsh-cli/); never a global install
+npm install --prefix .dsh-cli/0.2.2-rc.1 --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.1
+export DSH_BIN="$PWD/.dsh-cli/0.2.2-rc.1/node_modules/@deepseek-ai/dsh/lib/bin.js"      # in every terminal (PowerShell: $env:DSH_BIN = "...")
+node profile/scripts/install.mjs --source examples/leave-requests-knowledge/dsh-profile --home .dsh-home-pilot --profile leave
+
+# 2. terminal A — the pilot, told where DSH is and where DSH writes its launch line (nothing to copy: it is read on every call)
+DSH_URL=http://127.0.0.1:3280 DSH_LAUNCH_LOG="$PWD/.dsh-home-pilot/dsh.log" node examples/leave-requests-knowledge/src/server.mjs
+
+# 3. terminal B — DSH (the pilot's development service token is leave-dev-service-token-000000000000; never in production)
+cd .dsh-home-pilot
+DSH_HOME="$PWD" DSH_AGENTS_HOME="$PWD/agents" BRIDGE_DSH_WORKSPACE="$PWD/workspace" \
+LEAVE_SERVICE_TOKEN=leave-dev-service-token-000000000000 BRIDGE_WEB_PUBLIC_URL=http://127.0.0.1:19750 \
+node "$DSH_BIN" --profile leave --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:19750/dsh/ 2>&1 | tee dsh.log
+```
+
+Then, signed in as `admin`, the settings screen's SNS tab manages the organisation's IM bots through DSH (the pilot's `/dsh`, for
+administrators only). The model key, creating a bot and linking an account are QUICKSTART_DSH steps 5, 7 and 8 (in this pilot each
+employee issues their link code on `/me/sns`); then ask "how many days can I carry over?" in chat for the cited answer. In PowerShell,
+set the variables with `$env:NAME = "value"` and end the DSH line with `2>&1 | Tee-Object dsh.log`. `.dsh-home*` is git-ignored.
 
 ## How it works
 

@@ -114,7 +114,14 @@ if (keep) {
   console.log(`  curl -H "x-service-token: ${serviceToken}" ${base}/bridge/v1/events`)
   console.log(`Change rows in ${file} with any SQLite client and watch the events. Ctrl+C to stop.`)
   console.log(`Saved for demo/try.mjs (terminal C: env, link, add, pending): ${state}`)
-  process.on('SIGINT', async () => { await server.stop(); yours.close(); rmSync(dir, { recursive: true, force: true }); rmSync(state, { force: true }); process.exit(0) })
+  process.on('SIGINT', async () => {
+    await server.stop()
+    yours.close()
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(state, { force: true })
+    console.log(`\nStopped. Removed ${file} and ${state}.`)
+    process.exit(0)
+  })
 } else {
   await server.stop()
   yours.close()

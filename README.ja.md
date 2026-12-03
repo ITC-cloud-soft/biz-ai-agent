@@ -210,8 +210,32 @@ node examples/leave-requests-knowledge/src/server.mjs        # パイロット h
 ```
 
 `admin` でサインイン → `/agent-settings`：ナレッジの「自分の権限で聞いてみる」で、自分の権限のまま文書を検索。「役割ごとに比べる」で、同じ質問への admin / manager / staff の結果が横に並びます。検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
-で承認します。`staff1` でサインインすると自分の SNS 連携ページ（`/me/sns`）に移り、同じ検索欄が使えます。ここでは SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
-[マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。 RAG とナレッジグラフを使うときは、先に「Embedding モデル」で「Embedding モデルを使う」をオンにし、OpenAI 互換で URL `http://127.0.0.1:19760/v1`、モデル `mock`、キーの環境変数 `MOCK_MODEL_KEY`（1 つ目のターミナルの偽モデル）を入れて保存してから、検索方式を切り替えます。
+で承認します。`staff1` でサインインすると自分の SNS 連携ページ（`/me/sns`）に移り、同じ検索欄が使えます。ここでは管理者の SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
+[マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。 RAG には Embedding モデル、ナレッジグラフには基本モデルが要ります。先に「モデル」で、OpenAI 互換・URL `http://127.0.0.1:19760/v1`・モデル `mock`・キーの環境変数 `MOCK_MODEL_KEY`（1 つ目のターミナルの偽モデル。Embedding モデルは「Embedding モデルを使う」もオン）を入れて保存してから、検索方式を切り替えます。
+
+**本物の DSH をパイロットにつなぐ**（リポジトリの直下でターミナル 3 つ。手順は Biz AI の
+[QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.ja.md) と同じで、このパイロットと既製のプロファイルを使います）：
+
+```sh
+# 1. 固定版の DSH CLI をローカルのコピーとして入れる（`npm run e2e` で .dsh-cli/ がもうあれば npm の行は飛ばす）。グローバルには入れない
+npm install --prefix .dsh-cli/0.2.2-rc.1 --no-audit --no-fund @deepseek-ai/dsh@0.2.2-rc.1
+export DSH_BIN="$PWD/.dsh-cli/0.2.2-rc.1/node_modules/@deepseek-ai/dsh/lib/bin.js"      # どのターミナルでも設定（PowerShell：$env:DSH_BIN = "..."）
+node profile/scripts/install.mjs --source examples/leave-requests-knowledge/dsh-profile --home .dsh-home-pilot --profile leave
+
+# 2. ターミナル A — パイロット。DSH の場所と、DSH が起動の行を書くファイルを渡す（写すものはない。呼び出しのたびに読む）
+DSH_URL=http://127.0.0.1:3280 DSH_LAUNCH_LOG="$PWD/.dsh-home-pilot/dsh.log" node examples/leave-requests-knowledge/src/server.mjs
+
+# 3. ターミナル B — DSH（パイロットの開発用 service token は leave-dev-service-token-000000000000。本番では使わない）
+cd .dsh-home-pilot
+DSH_HOME="$PWD" DSH_AGENTS_HOME="$PWD/agents" BRIDGE_DSH_WORKSPACE="$PWD/workspace" \
+LEAVE_SERVICE_TOKEN=leave-dev-service-token-000000000000 BRIDGE_WEB_PUBLIC_URL=http://127.0.0.1:19750 \
+node "$DSH_BIN" --profile leave --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:19750/dsh/ 2>&1 | tee dsh.log
+```
+
+そのあと `admin` でサインインすると、設定画面の SNS タブから DSH を通して組織の IM ボットを管理できます（パイロットの `/dsh` 経由、
+管理者だけ）。モデルのキー、ボットの作成、アカウントの連携は QUICKSTART_DSH の手順 5・7・8 です（このパイロットでは、各社員が
+`/me/sns` で自分の連携コードを発行します）。チャットで「how many days can I carry over?」と聞くと、出典つきの答えが返ります。
+PowerShell では `$env:NAME = "value"` で変数を設定し、DSH の行の最後を `2>&1 | Tee-Object dsh.log` にします。`.dsh-home*` は git の対象外です。
 
 ## しくみ
 

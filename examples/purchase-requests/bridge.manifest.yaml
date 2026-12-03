@@ -87,7 +87,7 @@ templates:
   purchase.unanswered:
     intent: action
     action: Approve or reject it with the card in this chat (or in Purchase Requests).
-    description: Purchase request PR-{requestNumber} has waited {daysWaiting} day(s) for your decision.
+    description: Purchase request PR-{requestNumber} has waited {daysWaiting} days for your decision.
     params: { requestNumber: { type: integer }, daysWaiting: { type: integer } }
   purchase.approved:
     intent: info

@@ -203,7 +203,7 @@ npm run test:quick          # only a short subset, about 1 minute
    The mock model is not an AI. It accepts any key and only lets the RAG and knowledge-graph flows run on your machine. Its port is the same as equipment-loans' default port, so do not run both at once.
 
 3. Open `http://127.0.0.1:19750/login`. The fictional employees are `admin`, `admin2` (administrators), `manager` (manager), `staff1` and `staff2` (staff); the development password is `leave-dev` (change with `LEAVE_SEED_PASSWORD`).
-   - Sign in as `admin` → you land on `/agent-settings`. The sign-in page always goes to `/agent-settings` by default, and staff and managers get 403 there: they should open `/me/sns` (or `/login?next=/me/sns`).
+   - Sign in as `admin` → you land on `/agent-settings`. The sign-in page always goes to `/agent-settings` by default; staff and managers are sent on from there to their own `/me/sns` (the settings API `/api/agent/*` stays 403 for them).
 4. On the "Models" page, under "Base model": enter `http://127.0.0.1:19760/v1` as the Base URL and any model name (for example `mock`), choose "Environment variable" for the API key and enter `MOCK_MODEL_KEY` → press "Save" first, then "Test connection" (the test uses the saved settings; without saving it shows `no_key`). To try RAG, set up the "Embedding model" the same way and turn on "Use an embedding model".
 5. On the "Knowledge" page: switch the search method (BM25F / RAG (vector database) / Semantic knowledge graph) → "Apply and rebuild". Upload a document (choose a file or "Type the text", and choose who may read it), then sign in as `admin2` and press "Approve" on the same page.
 6. The "SNS" page saying "DSH is not connected" is normal: the local trial has no DSH gateway, and approval cards are not sent to SNS either (approval happens on the web only). To see the SNS part, use `--serve` from 4.4.
@@ -592,7 +592,7 @@ All three methods are **permission first**: vectors and the graph are compared o
 | `AGENT_VECTOR_DB_URL` | The pgvector connection (or the business system passes its own pool as `vectorDb`) |
 | Model key variables (any name, e.g. `AZURE_OPENAI_KEY`) | Only the variable name is entered on the screen |
 
-When the DSH gateway is mounted (`gatewayOptionsFromEnv`): `DSH_URL`, `DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1` (one of the three), `DSH_MOUNT_PATH`, `DSH_PUBLIC_URL`, `DSH_PUBLIC_HOOK_PATHS` (public paths for IM webhooks, such as `/dsh-hooks/line`) and others; see [`packages/gateway/README.md`](../packages/gateway/README.md).
+The pilot's `src/server.mjs` mounts it with `DSH_URL` plus `DSH_LAUNCH_LOG` (or `DSH_LAUNCH_TOKEN`); the README's "Connect a real DSH to the pilot" has the three commands. When the DSH gateway is mounted (`gatewayOptionsFromEnv`): `DSH_URL`, `DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1` (one of the three), `DSH_MOUNT_PATH`, `DSH_PUBLIC_URL`, `DSH_PUBLIC_HOOK_PATHS` (public paths for IM webhooks, such as `/dsh-hooks/line`) and others; see [`packages/gateway/README.md`](../packages/gateway/README.md).
 
 ### 10.2 The AI plane (DSH)
 
@@ -688,7 +688,7 @@ Confirming on a real IM and a real model is a separate step; write "not verified
 | Storing an API key on the screen is refused (`key_storage_disabled`) | `AGENT_SETTINGS_KEY` is not set: enter an environment variable name instead, or set the master key and restart |
 | The SNS page says "DSH is not connected" | The business system has not mounted the DSH gateway (`createDshGateway`, `register(..., { gateway: { rpcBase } })`). The local trial in 4.3 never has one |
 | The SNS page says "Cannot reach the integration platform (DSH)" | The gateway is mounted, but DSH is not running or cannot be reached |
-| Opening `/agent-settings` returns 403 | Not an administrator role (only for `adminRoles`). Employees use `/me/sns` |
+| Opening `/agent-settings` lands on `/me/sns`, or `/api/agent/*` returns 403 | Not an administrator role (only for `adminRoles`). Employees use `/me/sns` |
 | `bridge-validate` reports warnings | With `--strict` a warning also fails: fix the manifest as the message says |
 | conformance has skips | The system under test lacks something a check needs: the manifest, a fixture hook or data, or a feature such as approvals, reports or personal bots. Complete `test/fixtures.mjs` or the feature: 52 / 52 allows no skips (GUIDELINE b.4) |
 

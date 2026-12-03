@@ -45,11 +45,11 @@ export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'uns
 const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 
 /** mode 'admin' (the settings, /agent-settings) or 'me' (the employee's own SNS link page, /me/sns). */
-export function settingsShell({ lang, acceptLanguage, cookie, roles = [], system = {}, user = null, gateway = null, mode = 'admin', isAdmin = false, notifyTypes = [] } = {}) {
+export function settingsShell({ lang, acceptLanguage, cookie, roles = [], system = {}, user = null, gateway = null, mode = 'admin', isAdmin = false, notifyTypes = [], signOut = null } = {}) {
   const l = pickLang(lang, acceptLanguage, cookie)
   const built = existsSync(join(DIST, 'app.js'))
   const v = built ? Math.round(statSync(join(DIST, 'app.js')).mtimeMs).toString(36) : '' // a new build is never served from a cache
-  const cfg = { lang: l, mode: mode === 'me' ? 'me' : 'admin', isAdmin: Boolean(isAdmin), roles, system: { name: String(system.name ?? '') }, user: user ? { id: String(user.id), role: String(user.role) } : null, gateway, notifyTypes }
+  const cfg = { lang: l, mode: mode === 'me' ? 'me' : 'admin', isAdmin: Boolean(isAdmin), roles, system: { name: String(system.name ?? '') }, user: user ? { id: String(user.id), role: String(user.role) } : null, gateway, notifyTypes, signOut: typeof signOut === 'string' && /^\/(?![/\\])/.test(signOut) ? signOut : null }
   return `<!doctype html>
 <html lang="${l === 'zh' ? 'zh-CN' : l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${(mode === 'me' ? ME_TITLES : TITLES)[l]}</title><meta name="color-scheme" content="light dark">

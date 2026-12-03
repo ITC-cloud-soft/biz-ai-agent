@@ -125,6 +125,7 @@ test('only administrators reach the settings; no delegation does; the screen is 
   const me = await env.call('GET', '/me/sns?lang=en', { headers: env.people.staff1.web })
   assert.equal(me.status, 200)
   assert.match(me.body, /<title>SNS link<\/title>[\s\S]*"mode":"me","isAdmin":false/)
+  assert.match(me.body, /"signOut":"\/api\/auth\/logout"/, 'the system gave its sign-out path: the screens show Sign out')
   assert.match((await env.call('GET', '/me/sns', { headers: admin() })).body, /"isAdmin":true/)
   assert.equal((await env.call('GET', '/api/agent/settings', { headers: admin() })).body.settings.knowledge.mode, 'bm25f')
 })

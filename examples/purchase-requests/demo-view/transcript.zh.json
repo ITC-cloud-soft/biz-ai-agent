@@ -1,6 +1,6 @@
 {
   "lang": "zh",
-  "generatedAt": "2026-11-29",
+  "generatedAt": "2026-12-03",
   "product": "purchase-requests (examples/purchase-requests)",
   "how": "real DSH + framework plugins, scripted model, mock LINE (examples/purchase-requests/demo/run.mjs)",
   "systemName": "采购申请",
@@ -37,7 +37,7 @@
       }
     },
     {
-      "t": 593,
+      "t": 765,
       "chat": "approver",
       "from": "system",
       "messages": [
@@ -45,7 +45,7 @@
           "kind": "card",
           "title": "【请处理】采购申请待审批",
           "fields": [],
-          "text": "您好。采购申请 PR-1041 已经等待你的决定 3 天了。\n▶ 需要您做的：请用这个对话里的卡片（或在采购申请系统中）批准或驳回。",
+          "text": "您好。采购申请 PR-1041 已经等待您的决定 3 天了。\n▶ 需要您做的：请用这个对话里的卡片（或在采购申请系统中）批准或驳回。",
           "buttons": [
             {
               "label": "打开业务系统处理",
@@ -57,7 +57,7 @@
       ]
     },
     {
-      "t": 622,
+      "t": 850,
       "chat": "approver",
       "from": "system",
       "messages": [
@@ -82,7 +82,7 @@
               "value": "3 天"
             }
           ],
-          "text": "您好。PR-1041 已经等待你的决定 3 天了。\n▶ 需要您做的（截止 12/13 10:36）：请在这里批准或驳回，结果会记录到采购申请系统。\n• 批准：批准，并通知申请人\n• 驳回：退回给申请人",
+          "text": "您好。PR-1041 已经等待您的决定 3 天了。\n▶ 需要您做的（截止 12/17 16:30）：请在这里批准或驳回，结果会记录到采购申请系统。\n• 批准：批准，并通知申请人\n• 驳回：退回给申请人",
           "buttons": [
             {
               "label": "批准",
@@ -102,14 +102,14 @@
       ]
     },
     {
-      "t": 3626,
+      "t": 3857,
       "chat": "approver",
       "from": "person",
       "kind": "tap",
       "label": "批准"
     },
     {
-      "t": 3646,
+      "t": 3874,
       "chat": "approver",
       "from": "system",
       "messages": [
@@ -120,7 +120,7 @@
       ]
     },
     {
-      "t": 3646,
+      "t": 3874,
       "chat": "approver",
       "from": "business",
       "kind": "note",
@@ -132,7 +132,7 @@
       }
     },
     {
-      "t": 3649,
+      "t": 3879,
       "chat": "approver",
       "from": "system",
       "update": true,
@@ -170,7 +170,7 @@
       ]
     },
     {
-      "t": 3734,
+      "t": 3979,
       "chat": "requester",
       "from": "system",
       "messages": [
@@ -178,7 +178,7 @@
           "kind": "card",
           "title": "【通知】采购申请已处理",
           "fields": [],
-          "text": "您好。你的采购申请 PR-1041 已批准。\n无需处理，请知悉。",
+          "text": "您好。您的采购申请 PR-1041 已批准。\n无需处理，请知悉。",
           "buttons": [
             {
               "label": "在业务系统中查看",
@@ -190,14 +190,14 @@
       ]
     },
     {
-      "t": 3734,
+      "t": 3979,
       "chat": "requester",
       "from": "person",
       "kind": "text",
       "text": "我的申请到哪一步了？"
     },
     {
-      "t": 5059,
+      "t": 6816,
       "chat": "requester",
       "from": "ai",
       "messages": [
@@ -208,7 +208,7 @@
       ]
     },
     {
-      "t": 5059,
+      "t": 6817,
       "chat": "requester",
       "from": "business",
       "kind": "note",
@@ -220,14 +220,14 @@
       }
     },
     {
-      "t": 5059,
+      "t": 6817,
       "chat": "other",
       "from": "person",
       "kind": "text",
       "text": "PR-1041 现在到哪一步了？"
     },
     {
-      "t": 6381,
+      "t": 9105,
       "chat": "other",
       "from": "ai",
       "messages": [
@@ -238,7 +238,7 @@
       ]
     },
     {
-      "t": 6381,
+      "t": 9105,
       "chat": "other",
       "from": "business",
       "kind": "note",

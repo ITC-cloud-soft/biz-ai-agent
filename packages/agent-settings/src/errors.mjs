@@ -8,6 +8,11 @@ const M = {
     en: 'RAG needs an embedding model. Turn on the embedding model under Models and save it first.',
     zh: '要用 RAG，请先在「模型」里打开 Embedding 模型并保存。',
   },
+  base_model_required: {
+    ja: 'ナレッジグラフを使うには、先に「モデル」で基本モデル（URL・モデル・キー）を設定して保存してください。',
+    en: 'The knowledge graph needs the base model. Set it under Models (URL, model, key) and save it first.',
+    zh: '要用知识图谱，请先在「模型」里设好基础模型（URL、模型、key）并保存。',
+  },
   vector_db_unavailable: {
     ja: 'ベクトルデータベースがつながっていません（環境変数 AGENT_VECTOR_DB_URL）。「ファイル」を選んでください。',
     en: 'No vector database is connected (environment variable AGENT_VECTOR_DB_URL). Choose "File" instead.',
@@ -56,3 +61,38 @@ export function errorMessage(code, lang = 'ja') {
 }
 
 export const ERROR_CODES = Object.freeze(Object.keys(M))
+
+// The last rebuild's problems (status.failed: '<stage>:<reason>', e.g. graph:no_key, embedding:http_401, vector_db:no_vector_db,
+// graph:3_chunk(s)_failed) as sentences. The search keeps working with BM25F meanwhile.
+const STAGE = {
+  embedding: { ja: 'RAG（Embedding モデル）', en: 'RAG (embedding model)', zh: 'RAG（Embedding 模型）' },
+  graph: { ja: 'ナレッジグラフ（基本モデル）', en: 'Knowledge graph (base model)', zh: '知识图谱（基础模型）' },
+  vector_db: { ja: 'ベクトルデータベース', en: 'Vector database', zh: '向量数据库' },
+}
+const REASON = {
+  no_key: { ja: 'API キーがありません。「モデル」でキー（または環境変数の名前）を設定してください。', en: 'there is no API key. Set the key (or its environment variable) under Models.', zh: '没有 API key。请在「模型」里设置 key（或环境变量名）。' },
+  not_configured: { ja: 'モデルが設定されていません。「モデル」で URL とモデルを入れてください。', en: 'the model is not set. Enter its URL and model under Models.', zh: '模型还没设置。请在「模型」里填 URL 和模型。' },
+  bad_answer: { ja: 'モデルの答えを読めませんでした。モデル名を確かめてください。', en: "the model's answer could not be read. Check the model name.", zh: '无法读取模型的回答，请检查模型名。' },
+  http: { ja: 'モデルにつながりません（HTTP {status}）。URL とキーを「接続テスト」で確かめてください。', en: 'the model refused or failed (HTTP {status}). Check the URL and key with "Test connection".', zh: '模型连接失败（HTTP {status}）。请用「连接测试」检查 URL 和 key。' },
+  chunks: { ja: '{n} 個の区画を処理できませんでした（あとで「索引を作り直す」）。', en: '{n} section(s) could not be processed (try "Rebuild index" later).', zh: '有 {n} 个段落没能处理（稍后再「重建索引」）。' },
+  no_vector_db: { ja: 'つながっていません（環境変数 AGENT_VECTOR_DB_URL）。', en: 'none is connected (environment variable AGENT_VECTOR_DB_URL).', zh: '没有连接（环境变量 AGENT_VECTOR_DB_URL）。' },
+  pg_not_installed: { ja: 'pg パッケージが入っていません（npm install pg）。', en: 'the pg package is not installed (npm install pg).', zh: '没有安装 pg 包（npm install pg）。' },
+  other: { ja: 'うまくいきませんでした（{code}）。', en: 'it failed ({code}).', zh: '失败了（{code}）。' },
+}
+const FALLBACK = { ja: 'それまでは BM25F で検索します。', en: 'Search uses BM25F meanwhile.', zh: '在此之前用 BM25F 检索。' }
+
+/** One rebuild problem ('<stage>:<reason>') as a sentence in the language. */
+export function problemMessage(problem, lang = 'ja') {
+  const l = ['ja', 'en', 'zh'].includes(lang) ? lang : 'ja'
+  const text = String(problem ?? '')
+  const at = text.indexOf(':')
+  const stage = at > 0 ? text.slice(0, at) : ''
+  const reason = at > 0 ? text.slice(at + 1) : text
+  const http = /^http_(\d{3})$/.exec(reason)
+  const chunks = /^(\d+)_chunk\(s\)_failed$/.exec(reason)
+  const r = http ? REASON.http[l].replace('{status}', http[1]) : chunks ? REASON.chunks[l].replace('{n}', chunks[1]) : (REASON[reason]?.[l] ?? REASON.other[l].replace('{code}', reason))
+  const who = STAGE[stage]?.[l]
+  const colon = l === 'en' ? ': ' : '：'
+  const fallback = !chunks && STAGE[stage] ? `${l === 'en' ? ' ' : ''}${FALLBACK[l]}` : ''
+  return `${who ? `${who}${colon}` : ''}${r}${fallback}`
+}
