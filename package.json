@@ -16,8 +16,12 @@
   },
   "scripts": {
     "test": "npm test --workspaces --if-present",
+    "test:quick": "node scripts/test-quick.mjs",
     "e2e": "node e2e/run.mjs",
     "sync-framework": "node scripts/sync-framework.mjs",
     "vendor:install": "npm ci --prefix vendor/dsh-im --no-audit --no-fund --ignore-scripts && npm ci --prefix vendor/dsh-auto-tasks --no-audit --no-fund --ignore-scripts && npm ci --prefix vendor/dsh-proactive --no-audit --no-fund --ignore-scripts"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
   }
 }
