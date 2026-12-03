@@ -170,11 +170,11 @@ biz-ai-agent/
 git clone <biz-ai-agent 仓库> && cd biz-ai-agent
 npm install
 npm run vendor:install      # 第一次：vendor（dsh-im 等）各自的依赖
-npm test                    # 全部包、插件、示例：1264 个测试，Windows 上约 9 分钟
+npm test                    # 全部包、插件、示例：1270 个测试，约 5～9 分钟
 npm run test:quick          # 只跑其中一小部分，约 1 分钟
 ```
 
-- 期望结果：**0 失败**，有几个 skip（实测：1264 个测试，1254 通过，10 skip）。skip 的是：
+- 期望结果：**0 失败**，有几个 skip（实测：1270 个测试，1259 通过，11 skip）。skip 的是：
   - 没设 `FW_TEST_DATABASE_URL` 时的 PostgreSQL 测试（server-kit 的 store 测试、equipment-inspection 整个示例）；
   - 没设 `FW_TEST_MYSQL_URL` 时的 MySQL / TiDB 测试；
   - 没设 `BRIDGE_BASE_URL` 时对外部系统的 conformance；

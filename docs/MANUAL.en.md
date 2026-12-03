@@ -170,11 +170,11 @@ biz-ai-agent/
 git clone <biz-ai-agent repository> && cd biz-ai-agent
 npm install
 npm run vendor:install      # first time: the vendor packages' (dsh-im etc.) own dependencies
-npm test                    # all packages, plugins and examples: 1264 tests, about 9 minutes on Windows
+npm test                    # all packages, plugins and examples: 1270 tests, 5 to 9 minutes
 npm run test:quick          # only a short subset, about 1 minute
 ```
 
-- Expected result: **0 failures**, with a few skips (measured: 1264 tests, 1254 passed, 10 skipped). The skipped ones are:
+- Expected result: **0 failures**, with a few skips (measured: 1270 tests, 1259 passed, 11 skipped). The skipped ones are:
   - the PostgreSQL tests when `FW_TEST_DATABASE_URL` is not set (server-kit's store tests and the whole equipment-inspection example);
   - the MySQL / TiDB tests when `FW_TEST_MYSQL_URL` is not set;
   - conformance against an external system when `BRIDGE_BASE_URL` is not set;

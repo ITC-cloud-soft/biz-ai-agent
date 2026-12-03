@@ -71,13 +71,15 @@ manager (manager) gets:
   · Leave policy › Approval rules for managers
       A manager may approve up to 10 consecutive working days. Longer requests also need an administrator's approval…
   · Leave policy › How to request leave
-      …
+      Request leave in Leave Requests at least 5 working days before the first day. A manager approves or rejects th…
+  · Manager handbook › Overlapping requests
+      When requests overlap and coverage would fall below half, approve them in the order they were made. For the ye…
 
 staff1 (staff member) gets:
   · Leave policy › How to request leave
-      …
+      Request leave in Leave Requests at least 5 working days before the first day. A manager approves or rejects th…
   · Leave policy › Sick leave
-      …
+      Tell your manager on the morning of the first day. Sick leave of more than 3 working days in a row needs a doc…
 ```
 
 同じ質問、同じ索引でも、答えに入るのはその人が読んでよいものだけです。AI 社員が検索するときも同じで、聞いた本人の委任を使います。
@@ -186,7 +188,7 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 初回のみ：vendor のフォークの依存
 npm run test:quick          # 1 分ほどで終わる一部だけ
-npm test                    # すべてのパッケージ、プラグイン、サンプル：1264 テスト、失敗 0、Windows で約 9 分（PostgreSQL / MySQL がないと少し skip）
+npm test                    # すべてのパッケージ、プラグイン、サンプル：1270 テスト、失敗 0、5〜9 分ほど（PostgreSQL / MySQL がないと少し skip）
 npm run e2e                 # 本物の DSH + 模擬モデル + 模擬 LINE でパイロットを実行：15 / 15 PASS
 ```
 
@@ -204,7 +206,7 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # ポート 19760 �
 node examples/leave-requests-knowledge/src/server.mjs        # パイロット http://127.0.0.1:19750/login
 ```
 
-`admin` でサインイン → `/agent-settings`：検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
+`admin` でサインイン → `/agent-settings`：ナレッジの「自分の権限で聞いてみる」で、自分の権限のまま文書を検索。検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
 で承認します。ここでは SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
 [マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。
 

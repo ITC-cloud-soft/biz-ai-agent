@@ -70,13 +70,15 @@ manager (manager) gets:
   · Leave policy › Approval rules for managers
       A manager may approve up to 10 consecutive working days. Longer requests also need an administrator's approval…
   · Leave policy › How to request leave
-      …
+      Request leave in Leave Requests at least 5 working days before the first day. A manager approves or rejects th…
+  · Manager handbook › Overlapping requests
+      When requests overlap and coverage would fall below half, approve them in the order they were made. For the ye…
 
 staff1 (staff member) gets:
   · Leave policy › How to request leave
-      …
+      Request leave in Leave Requests at least 5 working days before the first day. A manager approves or rejects th…
   · Leave policy › Sick leave
-      …
+      Tell your manager on the morning of the first day. Sick leave of more than 3 working days in a row needs a doc…
 ```
 
 同一个问题、同一个索引：每个人得到的只有自己能看的内容；AI 员工检索时也一样，用的是提问者本人的委托。
@@ -180,7 +182,7 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 第一次：vendor 里 fork 的依赖
 npm run test:quick          # 约 1 分钟跑完的一小部分
-npm test                    # 全部包、插件、示例：1264 个测试，0 失败，Windows 上约 9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
+npm test                    # 全部包、插件、示例：1270 个测试，0 失败，约 5～9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
 npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点：15 / 15 PASS
 ```
 
@@ -197,7 +199,7 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # 端口 19760 的�
 node examples/leave-requests-knowledge/src/server.mjs        # 试点 http://127.0.0.1:19750/login
 ```
 
-用 `admin` 登录 → `/agent-settings`：切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。这里 SNS 页会显示
+用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。这里 SNS 页会显示
 「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。
 
 ## 工作原理

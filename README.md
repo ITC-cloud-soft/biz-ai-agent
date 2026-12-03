@@ -73,13 +73,15 @@ manager (manager) gets:
   · Leave policy › Approval rules for managers
       A manager may approve up to 10 consecutive working days. Longer requests also need an administrator's approval…
   · Leave policy › How to request leave
-      …
+      Request leave in Leave Requests at least 5 working days before the first day. A manager approves or rejects th…
+  · Manager handbook › Overlapping requests
+      When requests overlap and coverage would fall below half, approve them in the order they were made. For the ye…
 
 staff1 (staff member) gets:
   · Leave policy › How to request leave
-      …
+      Request leave in Leave Requests at least 5 working days before the first day. A manager approves or rejects th…
   · Leave policy › Sick leave
-      …
+      Tell your manager on the morning of the first day. Sick leave of more than 3 working days in a row needs a doc…
 ```
 
 Same question, same index: each answer holds only what its asker may read, and the AI employee searches the same way, with the
@@ -193,7 +195,7 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # once: the vendor forks' own dependencies
 npm run test:quick          # a short subset in about a minute
-npm test                    # every package, plugin and example: 1264 tests, 0 fail, about 9 minutes on Windows (a few skip without PostgreSQL / MySQL)
+npm test                    # every package, plugin and example: 1270 tests, 0 fail, 5 to 9 minutes (a few skip without PostgreSQL / MySQL)
 npm run e2e                 # the pilot on a REAL DSH with a mock model and a mock LINE: 15 / 15 PASS
 ```
 
@@ -211,7 +213,7 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # a fake model on p
 node examples/leave-requests-knowledge/src/server.mjs        # the pilot on http://127.0.0.1:19750/login
 ```
 
-Sign in as `admin` → `/agent-settings`: switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
+Sign in as `admin` → `/agent-settings`: on Knowledge, "Ask as yourself" searches the documents with your own rights; switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
 `admin2`. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally).
 
 ## How it works
