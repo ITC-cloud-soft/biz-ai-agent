@@ -11,14 +11,32 @@ const TITLES = { ja: 'AI エージェントの設定', en: 'AI agent settings', 
 const ME_TITLES = { ja: 'SNS 連携', en: 'SNS link', zh: 'SNS 连携' }
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
 
-export function pickLang(lang, acceptLanguage) {
+/**
+ * The screens' language: ?lang= (a choice made just now), then the choice remembered in the agent_lang cookie (the sign-in page's
+ * and the screens' language switches set it), then the browser's Accept-Language, then Japanese. cookie: the raw Cookie header.
+ */
+export function pickLang(lang, acceptLanguage, cookie) {
   if (LANGS.includes(lang)) return lang
+  const saved = langFromCookie(cookie)
+  if (saved) return saved
   for (const part of String(acceptLanguage ?? '').toLowerCase().split(',')) {
     const code = part.trim().slice(0, 2)
     if (LANGS.includes(code)) return code
   }
   return 'ja'
 }
+
+/** The remembered language (a preference, not a secret): one year, the whole site, sent on top-level navigation. */
+export const LANG_COOKIE = 'agent_lang'
+export function langFromCookie(cookie) {
+  for (const part of String(cookie ?? '').split(';')) {
+    const [k, v] = part.trim().split('=')
+    if (k === LANG_COOKIE && LANGS.includes(v)) return v
+  }
+  return null
+}
+/** The Set-Cookie value that remembers an explicit choice (?lang=), or null when nothing was chosen. */
+export const langCookie = (lang) => (LANGS.includes(lang) ? `${LANG_COOKIE}=${lang}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly` : null)
 
 /** No external resource: scripts and styles from this origin only (the vendor components set inline style attributes). */
 export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
@@ -27,8 +45,8 @@ export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'uns
 const safeJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 
 /** mode 'admin' (the settings, /agent-settings) or 'me' (the employee's own SNS link page, /me/sns). */
-export function settingsShell({ lang, acceptLanguage, roles = [], system = {}, user = null, gateway = null, mode = 'admin', isAdmin = false, notifyTypes = [] } = {}) {
-  const l = pickLang(lang, acceptLanguage)
+export function settingsShell({ lang, acceptLanguage, cookie, roles = [], system = {}, user = null, gateway = null, mode = 'admin', isAdmin = false, notifyTypes = [] } = {}) {
+  const l = pickLang(lang, acceptLanguage, cookie)
   const built = existsSync(join(DIST, 'app.js'))
   const v = built ? Math.round(statSync(join(DIST, 'app.js')).mtimeMs).toString(36) : '' // a new build is never served from a cache
   const cfg = { lang: l, mode: mode === 'me' ? 'me' : 'admin', isAdmin: Boolean(isAdmin), roles, system: { name: String(system.name ?? '') }, user: user ? { id: String(user.id), role: String(user.role) } : null, gateway, notifyTypes }

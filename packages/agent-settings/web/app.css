@@ -198,6 +198,17 @@ body { font-family: var(--dbw-font); font-size: 14px; line-height: 1.55; color: 
 .as-doc a { color: var(--dbw-text); font-weight: 600; text-decoration: none; }
 .as-doc a:hover { color: var(--dbw-primary); text-decoration: underline; }
 .as-doc span:first-child { font-weight: 600; }
+/* the ask box: the app's input and button; web-kit's DataTable / Empty for the hits, in the app's table look */
+.as-ask { display: flex; gap: 8px; align-items: center; }
+.as-ask .as-input { flex: 1; min-width: 0; }
+.as-ask__hits { margin: 0 -20px -20px; }
+.as-ask__hits .dbw-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.as-ask__hits .dbw-table th { text-align: left; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--dbw-text-3); padding: 8px 20px; border-top: 0; }
+.as-ask__hits .dbw-table td { padding: 12px 20px; border-top: 1px solid var(--dbw-border); vertical-align: top; color: var(--dbw-text-2); }
+.as-ask__hits .dbw-table td:first-child { width: 32%; min-width: 180px; color: var(--dbw-text); }
+.as-ask__hits .dbw-empty { padding: 22px 20px; color: var(--dbw-text-3); border-top: 1px solid var(--dbw-border); }
+.as-ask__hits .dbw-empty strong { display: block; color: var(--dbw-text-2); }
+@media (max-width: 860px) { .as-ask { flex-wrap: wrap; } .as-ask .as-btn { width: 100%; } .as-ask__hits .dbw-table td:first-child { min-width: 120px; } }
 .as-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .as-tag { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--dbw-surface-2); color: var(--dbw-text-2); border: 1px solid var(--dbw-border); }
 .as-row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }

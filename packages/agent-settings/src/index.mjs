@@ -21,7 +21,7 @@ import { masterKeyFrom, resolveKey } from './secrets.mjs'
 import { SettingsError, applySettingsPatch, defaultSettings, loadSettings, publicSettings, writeJson } from './settings.mjs'
 import { createDocumentStore, createFileVectorStore } from './stores.mjs'
 import { createPgVectorStore, digestOf } from './pgvector.mjs'
-import { CSP, asset, settingsShell } from './screen.mjs'
+import { CSP, asset, langCookie, settingsShell } from './screen.mjs'
 
 export const SUBJECT_TYPE = 'knowledge_document'
 export const REPORT_EVENT = 'knowledge.updated'
@@ -259,9 +259,14 @@ export function createAgentSettings({
     const pub = () => ({ ...publicSettings(settings, { env, masterKey }), vectorDb: { available: Boolean(vectorDbSource), source: vectorDbSource, table: vectorTable } })
 
     const gw = gateway ? { rpcBase: String(gateway.rpcBase ?? '/dsh/api/dsh-im') } : null
+    // the screens' headers; a language chosen with ?lang= is remembered (agent_lang), so the next screen keeps it
+    const screenHeaders = (lang) => {
+      const remember = langCookie(lang)
+      return { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': CSP, ...(remember ? { 'set-cookie': remember } : {}) }
+    }
     router.add('GET', '/agent-settings', ADMIN, async ({ req, res, query, principal }) => {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': CSP })
-      res.end(settingsShell({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user, gateway: gw }))
+      res.writeHead(200, screenHeaders(query.get('lang')))
+      res.end(settingsShell({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user, gateway: gw }))
       return null
     })
     const serveAsset = async ({ res, params }) => {
@@ -276,10 +281,10 @@ export function createAgentSettings({
     router.add('GET', '/agent-settings/assets/:dir/:file', PEOPLE, (c) => serveAsset({ ...c, params: { ...c.params, sub: true } }), { patterns: { dir: 'chunks|assets', file: '[A-Za-z0-9._-]{1,120}' } })
     // the employee's own SNS link page (web-kit SnsLinkPage over Bridge v1 /me/*: own links only, link code, unlink, notifications)
     router.add('GET', '/me/sns', PEOPLE, async ({ req, res, query, principal }) => {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': CSP })
+      res.writeHead(200, screenHeaders(query.get('lang')))
       // the notification types: the manifest's notified events, with their own label / description / audience roles
       const notifyTypes = Object.entries(kit.manifest.events ?? {}).filter(([, e]) => e?.notify).map(([id, e]) => ({ id, label: String(e.label ?? id), help: e.description ? String(e.description) : undefined, roles: e.audience?.roles }))
-      res.end(settingsShell({ mode: 'me', notifyTypes, isAdmin: adminRoles.includes(principal.user.role), lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user }))
+      res.end(settingsShell({ mode: 'me', notifyTypes, isAdmin: adminRoles.includes(principal.user.role), lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user }))
       return null
     })
     router.add('GET', '/api/agent/settings', ADMIN, async () => ({ status: 200, body: { ok: true, settings: pub(), roles: kit.declaredRoles, knowledge: status } }))
@@ -360,4 +365,6 @@ export { MASTER_KEY_ENV, masterKeyFrom, seal, unseal, resolveKey, keyStatus } fr
 export { MODES, KINDS, SettingsError, applySettingsPatch, defaultSettings, publicSettings } from './settings.mjs'
 export { createFileVectorStore, createDocumentStore } from './stores.mjs'
 export { signInPage, safeNext, redirectToSignIn } from './sign-in.mjs'
+export { LANG_COOKIE, langCookie, langFromCookie, pickLang } from './screen.mjs'
+export { ASK_LIMIT, ASK_MAX, KNOWLEDGE_SEARCH_PATH, askUrl, hitRows } from './ask.mjs'
 export { createPgVectorStore, digestOf } from './pgvector.mjs'

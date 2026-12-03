@@ -324,7 +324,7 @@ export async function createLoansApp({
 
   // The sign-in page (the agent-settings plugin's look) for trying the example in a browser (the business system's own login; the kit never sees passwords).
   router.add('GET', '/login', POLICY.PUBLIC, async ({ req, res, query }) => {
-    const page = signInPage({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], system: kit.manifest.system ?? {}, next: query.get('next') })
+    const page = signInPage({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, system: kit.manifest.system ?? {}, next: query.get('next') })
     res.writeHead(200, page.headers)
     res.end(page.html)
     return null

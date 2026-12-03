@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { canSee, termsOf } from '@dsh-bridge/knowledge'
+import { askUrl, hitRows } from '@dsh-bridge/agent-settings'
 import { S, startWithPeople } from './helpers.mjs'
 
 const MASTER = 'cd'.repeat(32)
@@ -131,6 +132,45 @@ test('the sign-in page in the screen look; a browser without a session goes ther
   assert.equal(r.status, 302)
   assert.equal(r.headers.get('location'), '/login?lang=zh&next=%2Fagent-settings%3Flang%3Dzh')
   assert.equal((await env.call('GET', '/agent-settings')).status, 401, 'not a browser: still a 401')
+})
+
+test('English picked on /login stays English on /agent-settings and /me/sns (a Japanese browser, no ?lang= afterwards)', async () => {
+  const page = await env.call('GET', '/login?lang=en&next=%2Fagent-settings', { headers: { 'accept-language': 'ja' } })
+  assert.match(page.body, /<html lang="en">[\s\S]*<title>Sign in — Leave Requests<\/title>/)
+  const remembered = page.headers.get('set-cookie').split(';')[0]
+  assert.equal(remembered, 'agent_lang=en')
+  const ja = { 'accept-language': 'ja-JP,ja;q=0.9' }
+  const screen = await env.call('GET', '/agent-settings', { headers: { ...ja, cookie: `${admin().cookie}; ${remembered}` } })
+  assert.equal(screen.status, 200)
+  assert.match(screen.body, /<html lang="en">[\s\S]*<title>AI agent settings<\/title>[\s\S]*"lang":"en"/)
+  assert.match((await env.call('GET', '/me/sns', { headers: { ...ja, cookie: `${env.people.staff1.web.cookie}; ${remembered}` } })).body, /<html lang="en">/)
+  assert.match((await env.call('GET', '/agent-settings', { headers: { ...ja, ...admin() } })).body, /<html lang="ja">/, 'nothing picked: the browser\'s language')
+  // the screen's own language switch (?lang=) is remembered the same way
+  const zh = await env.call('GET', '/agent-settings?lang=zh', { headers: { ...ja, ...admin() } })
+  assert.match(zh.body, /<html lang="zh-CN">/)
+  assert.equal(zh.headers.get('set-cookie').split(';')[0], 'agent_lang=zh')
+})
+
+test('the ask box: the signed-in person\'s own search — a manager finds the approval limit, a staff member never does', async () => {
+  const q = 'how many consecutive days can a manager approve'
+  const ask = async (person) => {
+    const r = await env.call('GET', askUrl(q), { headers: person.web }) // what the screen calls, with the session cookie only
+    assert.equal(r.status, 200)
+    return hitRows(r.body.results)
+  }
+  const LIMIT = /A manager may approve up to 10 consecutive working days/
+  for (const who of ['admin', 'manager']) {
+    const rows = await ask(env.people[who])
+    const hit = rows.find((r) => LIMIT.test(r.snippet))
+    assert.ok(hit, `${who} finds the approval limit`)
+    assert.equal(hit.section, 'Leave policy › Approval rules for managers')
+    assert.match(hit.link, /\/handbook\/leave-policy#/)
+  }
+  for (const who of ['staff1', 'staff2']) {
+    const rows = await ask(env.people[who])
+    assert.ok(!rows.some((r) => LIMIT.test(r.snippet) || /Approval rules for managers/.test(r.section)), `${who} never sees the managers' section`)
+  }
+  assert.ok([401, 403].includes((await env.call('GET', askUrl(q))).status), 'no session: nothing')
 })
 
 test('models: keys as variable names or sealed, never shown; connection test; the DSH overlay names the variable', async () => {

@@ -2,7 +2,7 @@
 // login: the page posts { loginId, password } to the system's endpoint and never sees a session. The plugin has no login of its
 // own; a system that already has a sign-in screen keeps it. One small inline script, allowed by a per-response nonce.
 import { randomBytes } from 'node:crypto'
-import { pickLang } from './screen.mjs'
+import { langCookie, pickLang } from './screen.mjs'
 
 const S = {
   ja: {
@@ -87,9 +87,11 @@ catch{say(c.s.offline)}b.disabled=false;b.removeAttribute('aria-busy');l.textCon
  * The sign-in page. Returns { html, headers } — send both (the CSP carries this response's nonce).
  * system: { name } — the business system; next: where to go after signing in (a path on this site only);
  * endpoint: the system's own login API (POST { loginId, password } → 2xx and a session cookie).
+ * cookie: the request's Cookie header (the language chosen earlier). A language picked here (?lang=) is remembered in the
+ * agent_lang cookie (the headers carry it), so the settings screen after signing in opens in the same language.
  */
-export function signInPage({ lang, acceptLanguage, system = {}, next, endpoint = '/api/auth/login', path = '/login' } = {}) {
-  const l = pickLang(lang, acceptLanguage)
+export function signInPage({ lang, acceptLanguage, cookie, system = {}, next, endpoint = '/api/auth/login', path = '/login' } = {}) {
+  const l = pickLang(lang, acceptLanguage, cookie)
   const name = String(system.name ?? '') || 'Business system'
   const s = Object.fromEntries(Object.entries(S[l]).map(([k, v]) => [k, v.replaceAll('{system}', name)]))
   const to = safeNext(next)
@@ -115,7 +117,9 @@ export function signInPage({ lang, acceptLanguage, system = {}, next, endpoint =
 </section></main>
 <script nonce="${nonce}">${SCRIPT}</script>
 </body></html>`
+  const remember = langCookie(lang)
   const headers = {
+    ...(remember ? { 'set-cookie': remember } : {}),
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin',
     'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
   }

@@ -384,7 +384,7 @@ export async function createExpenseApp({
 
   // The sign-in page (the agent-settings plugin's look): this system has no sign-in screen of its own (it posts to /api/auth/login).
   router.add('GET', '/login', POLICY.PUBLIC, async ({ req, res, query }) => {
-    const page = signInPage({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], system: kit.manifest.system ?? {}, next: query.get('next') })
+    const page = signInPage({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, system: kit.manifest.system ?? {}, next: query.get('next') })
     res.writeHead(200, page.headers)
     res.end(page.html)
     return null

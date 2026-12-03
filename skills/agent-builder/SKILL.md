@@ -279,7 +279,9 @@ Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `crea
    starts as before (no `/dsh`); with `DSH_URL` + `DSH_LAUNCH_TOKEN` set, `/dsh/` refuses everyone who is not an administrator. Document
    the variables in the example's README.
 4. **Sign-in**: no sign-in screen of your own yet → serve `signInPage(...)` at `GET /login`. It posts `{ loginId, password }` as
-   JSON to `endpoint` (default `/api/auth/login`): your login API must accept exactly that (or pass `endpoint`). The handler order
+   JSON to `endpoint` (default `/api/auth/login`): your login API must accept exactly that (or pass `endpoint`). Pass
+   `cookie: req.headers.cookie` and send `page.headers` unchanged: they carry the `agent_lang` cookie, so the language picked on
+   the sign-in page is the language of `/agent-settings` and `/me/sns` afterwards. The handler order
    is `redirectToSignIn(req, res, { authenticate, paths })` → `gateway.handleRequest` → `bridge.handler` (copy the pilot's
    `handler`). `paths` lists the screens a browser may open without a session: strings and RegExps — include the handbook
    (`/^\/handbook\/[a-z0-9-]+$/`, the knowledge sources link there) and your own screens. A system with its own sign-in screen

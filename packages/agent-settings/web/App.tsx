@@ -1,9 +1,10 @@
 // The settings app: a navigation shell and four pages (overview, models, knowledge, SNS). The SNS page shows the organisation's
 // IM bots with web-kit's ImBotsShell (dsh-im's own settings components, the same screen as DSH and the framework's business webs).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
-  createAdminRpc, createMeImClient, ImBotsShell, LinkCodeBox, probeChannel, SnsLinkPage, useLinkCode, WebKitProvider, type ChannelStatus,
+  createAdminRpc, createMeImClient, ImBotsShell, LinkCodeBox, probeChannel, SnsLinkPage, useLinkCode, useWebKit, WebKitProvider, type ChannelStatus, type Column,
 } from '@dsh-bridge/web-kit'
+import { ASK_MAX, askUrl, hitRows } from '../src/ask.mjs'
 import { SNS_PAGE_STRINGS } from './i18n-sns.ts'
 import { Icon } from './icons.tsx'
 import { LANGS, translator, WEBKIT_STRINGS, CHANNEL_LABELS, type Key, type Lang } from './i18n.ts'
@@ -313,6 +314,8 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
         {status.failed?.length ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('problems')}</strong><div className="as-mono">{status.failed.join(' · ')}</div></div></div> : null}
       </Section>
 
+      <AskAsMe t={t} cfg={cfg} />
+
       <Section icon="upload" title={t('upload')} desc={t('uploadDesc')}>
         <div className={`as-drop${drag ? ' as-drop--over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
@@ -360,6 +363,54 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
         )}
       </Section>
     </>
+  )
+}
+
+/** One search hit as the ask box shows it (src/ask.mjs hitRows). */
+interface HitRow { id: string; section: string; snippet: string; link: string | null }
+/**
+ * "Ask as yourself": the system's permission-filtered knowledge search with the signed-in person's own session — the sections
+ * this person may read, which is exactly what the AI may quote when it acts for them. web-kit's DataTable / Empty draw the hits.
+ */
+function AskAsMe({ t, cfg }: { t: T; cfg: AppConfig }) {
+  const { ui } = useWebKit()
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [answer, setAnswer] = useState<{ q: string; rows: HitRow[] } | null>(null)
+  const [error, setError] = useState<ApiError | Error | null>(null)
+  const ask = async (e?: FormEvent) => {
+    e?.preventDefault()
+    const url = askUrl(q)
+    if (!url) return
+    setBusy(true); setError(null)
+    try {
+      const r = await api<{ results?: unknown }>('GET', url)
+      setAnswer({ q: q.trim(), rows: hitRows(r.results) as HitRow[] })
+    } catch (err) { setAnswer(null); setError(err as Error) } finally { setBusy(false) }
+  }
+  const columns: Column<HitRow>[] = [
+    { key: 'section', header: t('askColSection'), render: (r) => <div className="as-doc">{r.link ? <a href={r.link}>{r.section}</a> : <span>{r.section}</span>}</div> },
+    { key: 'snippet', header: t('askColSnippet'), render: (r) => r.snippet },
+  ]
+  const missing = error instanceof ApiError && (error.status === 404 || error.status === 405)
+  return (
+    <Section icon="search" title={t('askTitle')} desc={t('askDesc', { role: cfg.user.role })}>
+      <form className="as-ask" onSubmit={ask} role="search">
+        <input className="as-input" type="search" value={q} maxLength={ASK_MAX} onChange={(e) => setQ(e.target.value)} placeholder={t('askPh')} aria-label={t('askTitle')} />
+        <Btn kind="primary" type="submit" icon="search" busy={busy} disabled={!q.trim()}>{busy ? t('asking') : t('ask')}</Btn>
+      </form>
+      {error ? (
+        missing
+          ? <div className="as-alert as-alert--info"><Icon name="plug" /><div><strong>{t('askNone')}</strong><div>{t('askNoneBody')}</div></div></div>
+          : <div className="as-alert as-alert--bad"><Icon name="alert" /><div><strong>{t('failed')}</strong><div className="as-mono">{error.message}</div></div><Btn onClick={() => void ask()}>{t('retry')}</Btn></div>
+      ) : null}
+      {answer ? (
+        <div className="as-table-wrap as-ask__hits" aria-live="polite">
+          <ui.DataTable caption={t('askCaption', { q: answer.q })} columns={columns} rows={answer.rows} rowKey={(r) => r.id}
+            empty={<ui.Empty title={t('askEmpty')} description={t('askEmptyHint')} />} />
+        </div>
+      ) : null}
+    </Section>
   )
 }
 
