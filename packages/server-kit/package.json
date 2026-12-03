@@ -26,6 +26,7 @@
     ".": "./src/index.mjs",
     "./memory": "./src/store/memory.mjs",
     "./postgres": "./src/store/postgres.mjs",
+    "./sqlite": "./src/store/sqlite.mjs",
     "./pg": "./src/store/pg.mjs",
     "./mysql": "./src/store/mysql.mjs",
     "./mysqldb": "./src/store/mysqldb.mjs",

@@ -17,6 +17,7 @@ The plugin does not change superagent. It registers the kind through superagent'
 | | |
 |---|---|
 | dsh-superagent | installed in the same DSH profile and through its own setup (its deployment check). Superagent lets a Source read only after that check, so until then this Source reports `Waiting for the deployment check`. Its setup needs a GitHub repository and an agent GitHub account, whatever Sources you use. Without superagent the plugin logs `dsh-superagent is not installed …` once and reads nothing |
+| a POSIX host | superagent needs Linux or macOS (its `stateDir` is an absolute POSIX path, its command shims are `sh` scripts). On Windows run it in WSL or a container |
 | a Bridge v1 business system | `GET /bridge/v1/events` with a service token (any system on `@dsh-bridge/server-kit`, or hand written and passing `packages/protocol` conformance) |
 | a proposal kind for the agent's notes | for replies only: the business system declares a proposal kind (default `agent_note`) that takes `{ subjectType, subjectId, eventId, messageId, messageKind, text }` and refuses a repeated `messageId` with **409**. `examples/purchase-requests` has one. Set **Replies: No replies** to run without it |
 | `@dsh-bridge/dsh-core` | the application registry (`bridge-apps`, `ctx.bridgeApps`) holds each system's URL and service token; without it, this plugin's `applications` config does |
@@ -84,6 +85,26 @@ the business system's own notifications (`bridge-notify`, through the dsh-im for
    - **Eval → On each Source → Business system**: the users who may originate work (`purchase-requests:<user id>`), and the
      admission row of the system (set *unlisted, unaddressed* to **inferred** to let system events such as `purchase.unanswered`
      reach the assessment).
+5. Tell the agent what a business event asks for. Superagent's default prompts are about a code repository: without this step its
+   main Session reads a business event as *no requested change to this project's code or UI* and ignores it, even an explicit one.
+   In **Settings → Prompts**, add a paragraph to the team section **scope**, for example:
+
+   ```text
+   Business-system events (the bridge Source; Threads named <system>:<type>:<id>) are in scope although they change no code.
+   An event of a type marked as addressed to the agent, acted by a listed business user, is a request: accept it as a Ticket.
+   The worker reads the event (type, status, ids) from its Trigger and replies once in the original Thread with a short note for
+   the record's reviewers: what changed and what a reviewer should check next. That reply becomes a note on the record that a
+   manager marks read or dismisses. Never approve, reject or change the record, never invent facts the event does not contain,
+   and write no personal data. No GitHub, no pull request, no code.
+   ```
+
+   On an explicit request superagent first acknowledges (`On it: …`); that acknowledgement arrives as its own `agent_note`
+   (`messageKind: acknowledgement`) before the worker's reply (`messageKind: reply`). A reviewer can dismiss it.
+
+Superagent's workers run as the operator's OS user with full access (its `docs/006-deployment.md` says so). In the run below the
+worker's environment did not hold the service token, but it read the profile's `cordis.patch.yml`, superagent's own store and
+this plugin's source, and called the business system without a token. Keep the token only in the environment of the DSH process,
+never in a file that user can read, and run superagent under its own OS account.
 
 ### Configuration
 
@@ -142,19 +163,37 @@ node --experimental-transform-types plugins/superagent-source/scripts/verify-wit
 
 ## What is verified, and what is not
 
-Verified (2026-12-02, superagent `8c32a9d`):
+### On a running DSH (2026-12-02)
+
+One throwaway Linux container (Docker, `node:24-bookworm-slim`): DeepSeek Harness `0.2.1-rc.3`, dsh-superagent `8c32a9d` and this
+plugin installed with `dsh plugin --profile superagent add "link:…"` into a fresh `superagent` profile, the business system
+`packages/table-bridge` (`demo/run.mjs --keep`, SQLite, fictional rows and people). The model: DeepSeek `deepseek-flash`, the
+profile's default. superagent's GitHub Source stayed **off**; its setup check (agent account, push access) was answered by a local
+stand-in for the agent's `gh` that prints a fixed login. No GitHub account or repository was used.
+
+| step | what happened | |
+|---|---|---|
+| DSH starts | the `orchestrator` service reaches this plugin; the `bridge` kind is listed; health `Waiting for the deployment check` → after setup `No business system is listed` → after adding the row `ready` (`0 events from 1 systems`, now `1 system`) | pass |
+| panel | Settings → Sources draws the `bridge` form (system row: receive, addressed types, actor keys; replies; proposal kind) with the saved values; Settings → Eval draws the allowed users and the admission row; Sources shows arrived / filtered counts | pass |
+| backlog from cursor 0 | `approval.requested`, `approval.decided` → filtered `internal_event`; `request.pending_approval` by a listed requester → explicit (human, addressed `direct`) | pass |
+| row changed, requester not listed | `update requests set status = 'pending_approval'` → event → Trigger → Decision `ignore`, `not_a_member`, no model call | pass |
+| row changed, type not addressed | a new row (`request.open`) → Decision `ignore`, `no_mention` | pass |
+| without step 5 (prompt) | the model judged two explicit events `ignore`: *Business-record status notification … with no requested change to this project's code or UI* | finding → install step 5 |
+| row changed, listed requester | `request.pending_approval` on row 4 → Decision `accept` (`explicitRouted`) → Ticket *Pending-approval event on Request 4 in requests* → Executor turn (41 steps) | pass |
+| reply | two `agent_note` proposals in `pending_review`: the acknowledgement, then the reply *Request 4 moved from open to pending_approval. Reviewer: check the pending approval on Request 4 and take the approval decision there. The agent made no change to the record.* Outbox `sent` for both | pass |
+| people decide | the manager accepts the reply and rejects the acknowledgement (`accepted` / `rejected`); a staff member's accept → **403**; row 4 stays `pending_approval`, its approval `pending` | pass |
+| restart | DSH stopped and started: cursor `bridge-cursor:requests` stays 11, no new Trigger, no second proposal | pass |
+| token | the worker's environment had no `TABLE_BRIDGE_SERVICE_TOKEN`; its calls to the business system carried no token | pass (see the note under Install) |
+
+Not verified on a running DSH: a real agent GitHub account (setup was answered by a stand-in), `listen: all` with an *inferred*
+system event through the model in `auto` mode, the `failuresBeforeError` path, a second business system, other models.
+
+### Earlier checks
+
 - unit tests with a fake `orchestrator` and a fake Bridge v1 server: mapping, cursor persistence, dedupe, admission and Policy
   part, health states, the reply path and its failures, the plugin with and without superagent (`pnpm test`);
 - the example end to end against the real purchase-requests;
-- `scripts/verify-with-superagent.mts` on superagent's real registry, engine, store and gate: the kind registers; events are
-  stored once, the internal one is filtered, a replay is all `duplicate`; a system event is an *inferred* candidate; a listed
-  requester's event of an addressed type is *explicit*, someone off the list is `not_a_member`; the Channel sends once.
-
-Not verified:
-- **a running DSH with superagent installed.** That needs superagent's setup to pass with a real agent GitHub account and
-  repository, which this check did not have. So the Cordis wiring inside DSH (the `orchestrator` service reaching this plugin,
-  the bundle patch), the panel drawing these fields, and an Eval by the model are untested here;
-- what the model then decides or writes: the reply in the example is written by the script.
+- `scripts/verify-with-superagent.mts` on superagent's real registry, engine, store and gate (`8c32a9d`).
 
 ## Not included
 

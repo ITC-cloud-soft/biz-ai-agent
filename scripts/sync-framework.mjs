@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copies the Biz AI framework into this repository, so biz-ai-agent is a complete agent framework on its own:
-//   packages/*  dsh-core, gateway, help, protocol, server-kit, telemetry, testing, web-kit
-//   plugins/*   approvals, assistant, events, identity, memory, notify, persona, reader, tools
+//   packages/*  dsh-core, gateway, help, protocol, server-kit, table-bridge, telemetry, testing, web-kit
+//   plugins/*   approvals, assistant, events, identity, memory, notify, persona, reader, superagent-source, tools
 //   profile/    the DSH profile template and its install scripts
 //   vendor/     the dsh-im, dsh-auto-tasks and dsh-proactive forks (own npm setup each, not workspaces)
 //   examples/*  the framework's reference business systems; LICENSE and NOTICE (Apache-2.0; the vendor forks are MIT)

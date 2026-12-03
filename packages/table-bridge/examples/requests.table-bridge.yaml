@@ -1,0 +1,65 @@
+# table-bridge configuration for one table: `requests` (id, title, status, assignee, requester, updated_at).
+# Your app keeps writing the table as it does today; table-bridge turns its status changes into Bridge v1 events.
+#
+#   TABLE_BRIDGE_SERVICE_TOKEN / TABLE_BRIDGE_BFF_SECRET   at least 24 characters each (openssl rand -hex 24)
+#   DATABASE_URL                                          only with database.kind: postgres
+
+system:
+  id: requests
+  name: Requests
+  locale: en-US
+  timezone: UTC
+
+database:
+  kind: sqlite                 # sqlite (a file, nothing to install) | postgres
+  file: ./requests.db          # sqlite: the file that holds your table (the Bridge adds its own bridge_* / table_bridge_* tables)
+  # kind: postgres
+  # url: ${DATABASE_URL}
+
+table:
+  name: requests
+  label: Request
+  primaryKey: id               # keyType: integer (default) or text
+  statuses: [open, pending_approval, approved, rejected, done]
+  columns:
+    status: status
+    assignee: assignee         # who works on the row: the people's `ref` (login id by default)
+    requester: requester       # who asked: never decides their own approval
+    updatedAt: updated_at      # optional; also bumped when a decision is written back
+  link: /requests/{id}         # where a chat message links to in your web app (optional)
+
+read:                          # what the AI may read (and nothing else)
+  columns: [id, title, status, assignee, requester, updated_at]
+  pii: none
+
+access:                        # who sees which rows (the AI answers with the asker's own rights)
+  admin: all
+  manager: all
+  staff: ["assignee = :userId", "requester = :userId"]
+
+events:                        # which status changes are events (ids and status values only, never the row's text)
+  - when: { status: open }
+    notify: assignee
+    message: "Request #{recordNumber} is waiting for you."
+    action: Open it in Requests.
+  - when: { status: pending_approval }   # in the feed (e.g. for superagent-source); the approvers get the card (approval: below)
+  - when: { status: approved }
+    notify: [requester, assignee]
+  - when: { status: rejected }
+    notify: requester
+    action: Check it in Requests and ask again if needed.
+  - when: { status: done }     # an event without notify: in the feed (bridge-events, superagent-source), nobody is messaged
+
+approval:                      # this status waits for a person; the card goes to the approvers' chat
+  when: { status: pending_approval }
+  roles: [admin, manager]
+  approve: { status: approved }    # written back to the row
+  reject: { status: rejected }
+
+proposals:                     # the AI may PROPOSE these statuses; a person accepts (never approved / rejected)
+  statuses: [open, done]
+
+server:
+  port: 8787
+  serviceToken: ${TABLE_BRIDGE_SERVICE_TOKEN}
+  bffSecret: ${TABLE_BRIDGE_BFF_SECRET}

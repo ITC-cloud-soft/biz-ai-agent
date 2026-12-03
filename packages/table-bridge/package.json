@@ -1,0 +1,56 @@
+{
+  "name": "@dsh-bridge/table-bridge",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Biz AI: one table + one configuration file = a business system that speaks first (SQLite, PostgreSQL or a Feishu Bitable served as Bridge v1)",
+  "keywords": [
+    "biz-assistant",
+    "ai-employee",
+    "ai-agent",
+    "business-systems",
+    "deepseek-harness",
+    "dsh",
+    "sqlite",
+    "postgres",
+    "bitable"
+  ],
+  "homepage": "https://github.com/ITC-cloud-soft/biz-ai/tree/main/packages/table-bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ITC-cloud-soft/biz-ai.git",
+    "directory": "packages/table-bridge"
+  },
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "table-bridge": "./bin/table-bridge.mjs"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node bin/table-bridge.mjs",
+    "demo": "node demo/run.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
+  },
+  "dependencies": {
+    "@dsh-bridge/protocol": "0.1.1",
+    "@dsh-bridge/server-kit": "0.1.1"
+  },
+  "peerDependencies": {
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
+  }
+}

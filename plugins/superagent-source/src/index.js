@@ -115,7 +115,8 @@ export async function watch(source, { registry, signal, pause = sleep }) {
   }
 }
 
-const roundDetail = (r) => `${r.received} events from ${r.systems} systems${r.unreadable ? `, ${r.unreadable} unreadable skipped` : ''}`
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const roundDetail = (r) => `${plural(r.received, 'event')} from ${plural(r.systems, 'system')}${r.unreadable ? `, ${r.unreadable} unreadable skipped` : ''}`
 
 /**
  * One round over every listed system: read events after the system's cursor, page by page, take each in with `receive`

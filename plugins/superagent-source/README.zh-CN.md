@@ -16,6 +16,7 @@ DeepSeek Harness（DSH）上的主动式智能体，开箱只支持两种 Source
 | | |
 |---|---|
 | dsh-superagent | 安装在同一个 DSH profile 中，并完成它自己的 setup（部署检查）。superagent 只在这项检查通过后才让 Source 读取，在此之前本 Source 报告 `Waiting for the deployment check`。无论用哪种 Source，它的 setup 都需要一个 GitHub 仓库和一个智能体的 GitHub 账号。没有安装 superagent 时，本插件只记录一次 `dsh-superagent is not installed …`，不读取任何东西 |
+| POSIX 主机 | superagent 需要 Linux 或 macOS（它的 `stateDir` 是 POSIX 绝对路径，命令垫片是 `sh` 脚本）。Windows 上请在 WSL 或容器里运行 |
 | 一个 Bridge v1 业务系统 | 用服务令牌访问 `GET /bridge/v1/events`（基于 `@dsh-bridge/server-kit` 的系统，或手写并通过 `packages/protocol` 一致性测试的系统） |
 | 智能体备注用的提案类型 | 仅回复时需要：业务系统声明一个提案类型（默认 `agent_note`），接收 `{ subjectType, subjectId, eventId, messageId, messageKind, text }`，并对重复的 `messageId` 返回 **409**。`examples/purchase-requests` 已经有这个类型。不需要回复时把「回复」设为「不回复」 |
 | `@dsh-bridge/dsh-core` | 应用登记（`bridge-apps`，`ctx.bridgeApps`）保存每个系统的 URL 和服务令牌；没有它时，由本插件的 `applications` 配置保存 |
@@ -78,6 +79,24 @@ DeepSeek Harness（DSH）上的主动式智能体，开箱只支持两种 Source
      回复选「作为提案写回业务系统」。
    - **Eval → On each Source → 业务系统**：能发起工作的用户（`purchase-requests:<用户 ID>`），以及该系统的接收表行
      （把「不在名单、未指向智能体」设为 **inferred**，`purchase.unanswered` 这样的系统事件才会进入评估）。
+5. 告诉智能体业务事件要它做什么。superagent 默认的提示词是围绕代码仓库写的：不做这一步，它的主 Session 会把业务事件看作
+   「没有要求改本项目的代码或 UI」而忽略，即使是 explicit 的请求也一样。在 **Settings → Prompts** 的团队段落 **scope** 末尾加一段，例如：
+
+   ```text
+   Business-system events (the bridge Source; Threads named <system>:<type>:<id>) are in scope although they change no code.
+   An event of a type marked as addressed to the agent, acted by a listed business user, is a request: accept it as a Ticket.
+   The worker reads the event (type, status, ids) from its Trigger and replies once in the original Thread with a short note for
+   the record's reviewers: what changed and what a reviewer should check next. That reply becomes a note on the record that a
+   manager marks read or dismisses. Never approve, reject or change the record, never invent facts the event does not contain,
+   and write no personal data. No GitHub, no pull request, no code.
+   ```
+
+   对 explicit 请求，superagent 会先发一条确认（`On it: …`）。这条确认会作为单独的 `agent_note`（`messageKind: acknowledgement`）
+   先于 worker 的回复（`messageKind: reply`）到达，审核人可以直接驳回。
+
+superagent 的 worker 以运营者的操作系统用户、完全权限运行（它的 `docs/006-deployment.md` 写明了这一点）。在下面的运行中，worker 的
+环境里没有服务令牌，但它读了 profile 的 `cordis.patch.yml`、superagent 自己的存储和本插件的源码，并且不带令牌地调用了业务系统。
+令牌只放在 DSH 进程的环境变量里，不要写进该用户能读到的文件，并让 superagent 使用单独的操作系统账号运行。
 
 ### 配置
 
@@ -133,18 +152,36 @@ node --experimental-transform-types plugins/superagent-source/scripts/verify-wit
 
 ## 已验证与未验证
 
-已验证（2026-12-02，superagent `8c32a9d`）：
+### 在正在运行的 DSH 上（2026-12-02）
+
+一个一次性的 Linux 容器（Docker，`node:24-bookworm-slim`）：DeepSeek Harness `0.2.1-rc.3`；在新建的 `superagent` profile 中用
+`dsh plugin --profile superagent add "link:…"` 安装 dsh-superagent `8c32a9d` 和本插件；业务系统是 `packages/table-bridge`
+（`demo/run.mjs --keep`，SQLite，虚构的行和人员）。模型：DeepSeek `deepseek-flash`（profile 的默认模型）。superagent 的 GitHub Source
+保持**关闭**；它的 setup 检查（智能体账号、推送权限）由一个本地的 `gh` 替身应答，只输出固定的账号名。没有使用任何 GitHub 账号或仓库。
+
+| 步骤 | 结果 | |
+|---|---|---|
+| DSH 启动 | `orchestrator` 服务到达本插件，`bridge` kind 出现在列表中；健康状态 `Waiting for the deployment check` → setup 后 `No business system is listed` → 加入系统行后 `ready`（`0 events from 1 systems`，现已改为 `1 system`） | 通过 |
+| 面板 | Settings → Sources 显示 `bridge` 表单（系统行：接收范围、发给智能体的类型、行动者键；回复；提案类型），并回显已保存的值；Settings → Eval 显示名单和接收表行；Sources 显示到达和被过滤的数量 | 通过 |
+| 从游标 0 读积压 | `approval.requested`、`approval.decided` → 过滤为 `internal_event`；名单内申请人的 `request.pending_approval` → explicit（human，addressed `direct`） | 通过 |
+| 改一行，申请人不在名单 | `update requests set status = 'pending_approval'` → 事件 → Trigger → Decision `ignore`、`not_a_member`，没有调用模型 | 通过 |
+| 改一行，类型不是发给智能体的 | 新增一行（`request.open`）→ Decision `ignore`、`no_mention` | 通过 |
+| 没有第 5 步（提示词） | 模型把两条 explicit 事件判为 `ignore`：*Business-record status notification … with no requested change to this project's code or UI* | 发现 → 安装第 5 步 |
+| 改一行，申请人在名单 | 第 4 行的 `request.pending_approval` → Decision `accept`（`explicitRouted`）→ Ticket *Pending-approval event on Request 4 in requests* → Executor 一个回合（41 步） | 通过 |
+| 回复 | 两条 `pending_review` 的 `agent_note` 提案：先是确认，然后是回复 *Request 4 moved from open to pending_approval. Reviewer: check the pending approval on Request 4 and take the approval decision there. The agent made no change to the record.* 两条在 Outbox 都是 `sent` | 通过 |
+| 人来决定 | manager 接受回复、驳回确认（`accepted` / `rejected`）；staff 去接受 → **403**；第 4 行仍是 `pending_approval`，审批仍是 `pending` | 通过 |
+| 重启 | 停止并重新启动 DSH：游标 `bridge-cursor:requests` 保持 11，没有新的 Trigger，没有第二份提案 | 通过 |
+| 令牌 | worker 的环境中没有 `TABLE_BRIDGE_SERVICE_TOKEN`；它对业务系统的调用不带令牌 | 通过（见「安装」下的说明） |
+
+在运行中的 DSH 上未验证：真实的智能体 GitHub 账号（setup 由替身应答）、`listen: all` 下的 *inferred* 系统事件在 `auto` 模式下经过模型、
+`failuresBeforeError` 路径、第二个业务系统、其他模型。
+
+### 此前的检查
+
 - 用假的 `orchestrator` 和假的 Bridge v1 服务器做单元测试：映射、游标持久化、去重、接收表和 Policy、健康状态、回复路径及其失败、
   有无 superagent 时的插件行为（`pnpm test`）；
 - 对真实 purchase-requests 的端到端示例；
-- `scripts/verify-with-superagent.mts` 在 superagent 真实的 registry、engine、store、gate 上：kind 注册成功；事件只存一次，内部事件被
-  过滤，重放全部为 `duplicate`；系统事件是 *inferred* 候选；名单内申请人的 addressed 类型事件是 *explicit*，名单外是 `not_a_member`；
-  Channel 只发送一次。
-
-未验证：
-- **装有 superagent 的、正在运行的 DSH。** 这需要 superagent 的 setup 用真实的智能体 GitHub 账号和仓库通过，本次检查没有这些。
-  所以 DSH 内的 Cordis 连接（`orchestrator` 服务到达本插件、bundle patch）、面板对这些字段的显示、模型做出的 Eval，这里都没有测试；
-- 模型随后会如何判断、写什么：示例中的回复是脚本写的。
+- `scripts/verify-with-superagent.mts` 在 superagent 真实的 registry、engine、store、gate 上（`8c32a9d`）。
 
 ## 不包含
 

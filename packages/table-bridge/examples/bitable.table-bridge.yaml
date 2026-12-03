@@ -1,0 +1,72 @@
+# table-bridge configuration for a Feishu / Lark Bitable (多维表格): a table with the fields
+# 标题 (text), 状态 (single select: open / pending_approval / approved / rejected / done), 负责人 (person), 申请人 (person).
+#
+#   FEISHU_APP_ID / FEISHU_APP_SECRET       a custom app of your tenant with the Bitable permission (bitable:app), added to the base
+#   BITABLE_APP_TOKEN / BITABLE_TABLE_ID    from the base's URL: …/base/<app_token>?table=<table_id>
+#   TABLE_BRIDGE_SERVICE_TOKEN / TABLE_BRIDGE_BFF_SECRET   at least 24 characters each
+#
+# The Bridge keeps its own state (link codes, events, approvals) in the SQLite file below; the rows stay in the Bitable.
+# A person field stands for its person's open_id: give each table-bridge user `ref: ou_…`.
+
+system:
+  id: requests
+  name: Requests
+  locale: zh-CN
+  timezone: Asia/Shanghai
+
+database:
+  kind: sqlite
+  file: ./bitable-bridge.db
+
+table:
+  source: bitable
+  entity: request
+  label: Request
+  statuses: [open, pending_approval, approved, rejected, done]
+  columns:
+    status: 状态
+    assignee: 负责人
+    requester: 申请人
+
+bitable:
+  baseUrl: https://open.feishu.cn          # Lark: https://open.larksuite.com
+  appId: ${FEISHU_APP_ID}
+  appSecret: ${FEISHU_APP_SECRET}
+  appToken: ${BITABLE_APP_TOKEN}
+  tableId: ${BITABLE_TABLE_ID}
+
+read:
+  columns: [record_id, 标题, 状态, 负责人, 申请人]
+
+access:
+  admin: all
+  manager: all
+  staff: [{ 负责人: ":userId" }, { 申请人: ":userId" }]
+
+events:
+  - when: { status: open }
+    notify: assignee
+    message: A request is waiting for you.
+    action: Open it in the Bitable.
+  - when: { status: approved }
+    notify: [requester, assignee]
+  - when: { status: rejected }
+    notify: requester
+  - when: { status: done }
+
+approval:
+  when: { status: pending_approval }
+  roles: [admin, manager]
+  approve: { status: approved }
+  reject: { status: rejected }
+
+proposals:
+  statuses: [open, done]
+
+poll:
+  intervalMs: 5000                          # the open API has rate limits: every pass reads the whole table
+
+server:
+  port: 8788
+  serviceToken: ${TABLE_BRIDGE_SERVICE_TOKEN}
+  bffSecret: ${TABLE_BRIDGE_BFF_SECRET}

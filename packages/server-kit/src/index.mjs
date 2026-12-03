@@ -15,6 +15,7 @@ export { localParts, todayIn, addDays, daysBetween, isValidDate } from './time.m
 export { startScheduler } from './scheduler.mjs'
 export { createMemoryStore } from './store/memory.mjs'
 export { createPostgresStore } from './store/postgres.mjs'
+export { createSqliteStore, openSqlite, SQLITE_BRIDGE_SCHEMA } from './store/sqlite.mjs'
 export { StoreConflict, STORE_METHODS } from './store/errors.mjs'
 export {
   loadPg, databaseName, ensureDatabase, dropDatabase, createPool, withTransaction, migrate, readMigrations, bridgeMigrations, MAINTENANCE_DATABASES,

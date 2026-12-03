@@ -127,7 +127,7 @@ describe('health', () => {
     const { o } = setup(null, { config: { failuresBeforeError: 2 } })
     const ready = await loop(o, registryFor(server.url), 1)
     assert.equal(ready.state, 'ready')
-    assert.equal(ready.detail, '1 events from 1 systems, 1 unreadable skipped')
+    assert.equal(ready.detail, '1 event from 1 system, 1 unreadable skipped')
 
     const down = await bridge(() => ({ status: 503, body: { ok: false, error: 'unavailable' } }))
     assert.equal((await loop(o, registryFor(down.url), 1)).state, 'ready', 'one failed poll is retried quietly')
