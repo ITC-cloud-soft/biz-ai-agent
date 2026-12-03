@@ -6,9 +6,9 @@
 // and shows the Bridge v1 events that come out, 4. an approver decides; the decision is written back to the row,
 // 5. shows what the AI may read for a staff member. Nothing leaves this machine. `--keep` leaves the server running.
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { loadConfig, startTableBridge } from '../src/index.mjs'
@@ -106,10 +106,15 @@ console.log('   only rows where Amy is the assignee or the requester, only the c
 console.log('   The AI can propose a status (open / done); a person accepts. It can never approve.')
 
 if (keep) {
+  // for demo/try.mjs (docs/QUICKSTART_DSH): the URL, token and file of THIS run, git-ignored, deleted on Ctrl+C
+  const state = join(dirname(fileURLToPath(import.meta.url)), '.work', 'keep.json')
+  mkdirSync(dirname(state), { recursive: true })
+  writeFileSync(state, `${JSON.stringify({ base, serviceToken, file, password }, null, 2)}\n`, { mode: 0o600 })
   console.log(`\nStill running on ${base}. The service token for a DSH / curl: ${serviceToken}`)
   console.log(`  curl -H "x-service-token: ${serviceToken}" ${base}/bridge/v1/events`)
   console.log(`Change rows in ${file} with any SQLite client and watch the events. Ctrl+C to stop.`)
-  process.on('SIGINT', async () => { await server.stop(); yours.close(); rmSync(dir, { recursive: true, force: true }); process.exit(0) })
+  console.log(`Saved for demo/try.mjs (terminal C: env, link, add, pending): ${state}`)
+  process.on('SIGINT', async () => { await server.stop(); yours.close(); rmSync(dir, { recursive: true, force: true }); rmSync(state, { force: true }); process.exit(0) })
 } else {
   await server.stop()
   yours.close()

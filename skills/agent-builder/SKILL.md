@@ -317,9 +317,8 @@ b.5, `profile/README.md`, `plugins/knowledge/README.md`):
      `bridge-knowledge-guard`; a plain `cordis.patch.yml` entry is not enough).
    - The tool module and the citation guard **must load the same copy** of plugin-knowledge: they share the source ledger, and a
      guard on a second copy never sees the sources. The package name resolves to the copy installed in the profile (the template
-     uses `nodeLinker: hoisted`), the one the guard loads; the e2e writes that copy's file URL explicitly
-     (`<home>/profiles/<name>/node_modules/@dsh-bridge/plugin-knowledge/src/index.js`). The package-name form is not exercised by
-     the e2e: say so in the report. Never point the module at this repository's `plugins/knowledge`.
+     uses `nodeLinker: hoisted`), the one the guard loads; the e2e installs the pilot's profile with exactly this package-name form
+     (k1–k3 and s2 check the guard's sources). Never point the module at this repository's `plugins/knowledge`.
    - `{ module: 'file:///<absolute path of this repository>/plugins/graph/src/index.js', application: <system-id> }` — the graph
      module by file URL, as the e2e loads it (it needs `@dsh-bridge/graph`, which is not published, so it is not a profile
      dependency).

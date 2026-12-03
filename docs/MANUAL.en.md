@@ -460,7 +460,7 @@ Steps: assessment (a 13-item checklist) → plan → manifest → hooks and even
 
 ### 8.2 Installing the profile
 
-The template `profile/template/` is meant for every business system, and needs a few changes for the knowledge layer. A complete, working example is the part of `e2e/run.mjs` that generates the profile (search for `the product profile`).
+**The quickest start is the pilot's ready profile** [`examples/leave-requests-knowledge/dsh-profile/`](../examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml): the e2e installs exactly that one on a real DSH (15 / 15), and `test/dsh-profile.test.mjs` keeps it matched to the manifest. Copy it and change the application's values. The steps below are what it already contains, starting from the general template `profile/template/`.
 
 1. Copy `profile/template/` into your product and fill in every `<placeholder>` in `cordis.patch.yml` (also fill `<namespace>` in `proactive.config.json`, and replace the `<…>` in the persona text — `check.mjs` cannot catch these two). Delete the sample automatic task `auto-tasks/example-report-overdue.json` if you do not use it.
 2. In dsh-im, create bots for the application (a Slack app, a LINE official account, a Teams bot …) and note their `botId`.
@@ -471,11 +471,11 @@ The template `profile/template/` is meant for every business system, and needs a
 
      ```yaml
      toolModules:
-       - { module: 'file:///<DSH home>/profiles/<name>/node_modules/@dsh-bridge/plugin-knowledge/src/index.js', application: <system-id> }
+       - { module: '@dsh-bridge/plugin-knowledge', application: <system-id> }
        - { module: 'file:///<absolute path of this repository>/plugins/graph/src/index.js', application: <system-id> }
      ```
 
-   - plugin-knowledge must be **the copy installed into the profile** (the tool module and the citation guard share the same record of sources; if two copies are loaded, the guard cannot see the sources). e2e does it this way.
+   - plugin-knowledge must be **the copy installed into the profile** (the tool module and the citation guard share the same record of sources; if two copies are loaded, the guard cannot see the sources). The package name resolves to that copy; the e2e runs this form.
    - plugin-graph is loaded by file URL from this repository (the `@dsh-bridge/graph` it depends on is not published), so the machine that runs DSH needs a clone of this repository with `npm install` done.
    - Paste the output of `knowledgeRules('<ns>_knowledge_search')` (from `@dsh-bridge/plugin-knowledge`) into the AI employee's preset persona (for a Japanese persona use `knowledgeRules('<ns>_knowledge_search', KNOWLEDGE_RULES_JA)`). YAML cannot call functions: print it once with node and paste it in.
 5. The link on approval cards: set bridge-approvals' `webUrl` to your approval screen (the template default is `http://127.0.0.1:3010/approvals?id={id}`).

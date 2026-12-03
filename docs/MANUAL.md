@@ -460,7 +460,7 @@ npx bridge-validate manifest bridge.manifest.yaml --strict    # 必须输出 ok
 
 ### 8.2 安装 profile
 
-模板 `profile/template/` 是给所有业务系统用的，要为知识层改几处。完整可运行的例子是 `e2e/run.mjs` 里生成 profile 的部分（搜 `the product profile`）。
+**最快的做法是照抄试点的现成 profile** [`examples/leave-requests-knowledge/dsh-profile/`](../examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml)：e2e 在真实 DSH 上安装的就是这一份（15 / 15），`test/dsh-profile.test.mjs` 保证它和 manifest 一致。复制后改成你的应用的值即可。下面的步骤就是它从通用模板 `profile/template/` 改过来的内容。
 
 1. 把 `profile/template/` 复制到你的产品里，填写 `cordis.patch.yml` 的所有 `<placeholder>`（`proactive.config.json` 里的 `<namespace>` 也要填；persona 文本里的 `<…>` 也要换掉，`check.mjs` 查不出这两处）。不用的示例自动任务 `auto-tasks/example-report-overdue.json` 删掉。
 2. 在 dsh-im 里为应用创建机器人（Slack App、LINE 官方账号、Teams Bot …），记下 `botId`。
@@ -471,11 +471,11 @@ npx bridge-validate manifest bridge.manifest.yaml --strict    # 必须输出 ok
 
      ```yaml
      toolModules:
-       - { module: 'file:///<DSH home>/profiles/<name>/node_modules/@dsh-bridge/plugin-knowledge/src/index.js', application: <system-id> }
+       - { module: '@dsh-bridge/plugin-knowledge', application: <system-id> }
        - { module: 'file:///<本仓库的绝对路径>/plugins/graph/src/index.js', application: <system-id> }
      ```
 
-   - plugin-knowledge 要用**安装到 profile 里的那一份**（工具模块和出处守卫共用同一份出处记录，加载两份副本时守卫看不到出处）。e2e 就是这样写的。
+   - plugin-knowledge 要用**安装到 profile 里的那一份**（工具模块和出处守卫共用同一份出处记录，加载两份副本时守卫看不到出处）。写包名就会解析到那一份；e2e 跑的就是这种写法。
    - plugin-graph 用文件 URL 加载本仓库里的文件（它依赖的 `@dsh-bridge/graph` 没有发布），所以运行 DSH 的机器上要有本仓库的克隆，并且做过 `npm install`。
    - AI 员工预设的 persona 里贴上 `knowledgeRules('<ns>_knowledge_search')` 的输出（`@dsh-bridge/plugin-knowledge`；日文 persona 用 `knowledgeRules('<ns>_knowledge_search', KNOWLEDGE_RULES_JA)`）。YAML 里不能调函数：用 node 打印一次再贴进去。
 5. 审批卡片的链接：bridge-approvals 的 `webUrl` 设成你的审批画面（模板默认 `http://127.0.0.1:3010/approvals?id={id}`）。
