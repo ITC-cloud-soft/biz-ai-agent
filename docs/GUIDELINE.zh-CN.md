@@ -84,7 +84,7 @@ DSH 一侧在产品 profile 中关闭发送设置，并为所有应用填写链�
 Node 22.19 及以上（已在 24 上确认），pnpm 10。
 
 ```sh
-cd framework
+# 在 clone 下来的文件夹（仓库根目录）中
 pnpm install
 pnpm test                    # 所有 workspace 包（不含 vendor/）
 pnpm test:protocol           # 单独运行：test:core / test:gateway / test:testing / test:kits / test:plugins / test:profile / test:examples
@@ -153,6 +153,10 @@ e2e 和 `pnpm demo` 使用固定版本的 DSH CLI（`profile/template/package.js
 结果为各场景的 PASS / FAIL 以及 `packages/testing/e2e/.work/result.json`。
 
 ### a.4 在隔离的 home 中运行 DSH
+
+第一次在自己的 DSH 上运行？[QUICKSTART_DSH.zh-CN.md](QUICKSTART_DSH.zh-CN.md) 一步步讲解：固定版本的 DSH CLI、模型密钥、
+一个聊天机器人、安装 profile，以及从 table-bridge 示例（一张 SQLite 表 + 一个 YAML 文件）收到第一条通知。
+下面的命令是简写。
 
 ```sh
 node profile/scripts/install.mjs --home .dsh-home-trial --skip-install     # 个人的 ~/.dsh 会被拒绝

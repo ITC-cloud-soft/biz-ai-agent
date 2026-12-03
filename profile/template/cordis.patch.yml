@@ -149,6 +149,9 @@
     # linkGuard:
     #   webUrl: <business web URL of the default application>          # e.g. https://app.example.com
     #   webUrls: { <second-application-id>: <its business web URL> }
+    # Error guard (on by default): an AI answer that still quotes a raw tool error (HTTP 403, (delegation_not_permitted),
+    # `Error: <tool>: …`, trace ids) loses that part before it reaches the person; the detail is logged.
+    # errorGuard: { enabled: true }
 
 - id: bridge-approvals
   name: '@dsh-bridge/plugin-approvals'

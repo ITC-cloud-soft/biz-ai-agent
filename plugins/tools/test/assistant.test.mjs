@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { makeSource } from './helpers.mjs'
-import { equipmentApi, exec, identityFor, linked, load, registryFor } from './env.mjs'
+import { equipmentApi, exec, identityFor, linked, load, registryFor, why } from './env.mjs'
 
 function assistantMock({ sessions = ['as-1'], tokens = ['dlg-alice'], applicationId = 'equipment-inspection' } = {}) {
   const state = { calls: [], invalidated: [], deny: null, tokens: [...tokens] }
@@ -48,7 +48,7 @@ test('assistant session outside the employee’s turn: denied, even with ai-read
     assistant.state.deny = 'this turn was not sent by the employee through the assistant panel'
     const identity = identityFor({ 'im-1': linked('U100'), 'as-1': linked('U100') })
     const { tools } = await load({ registry: registryFor(api), assistant, identity, config: { unlinkedPolicy: 'ai-readonly' } })
-    await assert.rejects(tools.get('facility_list_equipment').execute({}, exec('as-1')), /facility_list_equipment: not allowed — this turn was not sent by the employee/)
+    await assert.rejects(tools.get('facility_list_equipment').execute({}, exec('as-1')), why(/facility_list_equipment: not allowed — this turn was not sent by the employee/))
     assert.equal(api.callsTo('/api/equipment').length, 0)
     assert.equal(api.callsTo('/bridge/v1/delegations').length, 0)
     // other sessions keep the IM rules
@@ -81,7 +81,7 @@ test('an assistant conversation of another application cannot use these tools', 
     const assistant = assistantMock({ applicationId: 'facility-booking' })
     const { tools } = await load({ registry: registryFor(api), assistant, identity: identityFor({ 'as-1': { source: makeSource(), linked: true } }) })
     await assert.rejects(tools.get('facility_list_equipment').execute({}, exec('as-1')),
-      /this assistant conversation belongs to application "facility-booking", not "equipment-inspection"/)
+      why(/this assistant conversation belongs to application "facility-booking", not "equipment-inspection"/))
     assert.equal(assistant.state.calls.length, 0)
   } finally {
     await api.close()

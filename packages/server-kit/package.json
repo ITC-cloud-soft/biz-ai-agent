@@ -57,7 +57,7 @@
     "@dsh-bridge/protocol": "0.1.1"
   },
   "peerDependencies": {
-    "mysql2": "^3.11.5",
+    "mysql2": "^3.23.1",
     "pg": "^8.23.1"
   },
   "peerDependenciesMeta": {
@@ -69,7 +69,7 @@
     }
   },
   "devDependencies": {
-    "mysql2": "3.11.5",
+    "mysql2": "3.26.1",
     "pg": "^8.23.1"
   },
   "publishConfig": {

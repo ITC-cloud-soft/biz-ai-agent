@@ -3,7 +3,7 @@
 //
 //   needs: Node 22.19+, pnpm install (done at the root) and Docker (for a throwaway PostgreSQL).
 //   The DSH CLI is a local copy of the pinned version (profile/template/package.json dshBridge.expectedDsh) in .dsh-cli/<version>,
-//   installed with npm on the first run (about 2 minutes) and reused afterwards. Your global DSH is never installed, upgraded or
+//   installed with npm on the first run (about 900 MB, a few minutes) and reused afterwards. Your global DSH is never installed, upgraded or
 //   downgraded. DSH_BIN=<.../@deepseek-ai/dsh/lib/bin.js> runs another CLI instead.
 //
 // What it runs: the example business system (examples/equipment-inspection, fictional data) + the framework plugins on a

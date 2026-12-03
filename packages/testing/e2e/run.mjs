@@ -29,7 +29,8 @@
 //    g  link guard on the real DSH (bridge-identity → dsh-im setAnswerFilter): the AI's answer keeps the business web's screen
 //       (manifest web.routes) and loses the outside link before it reaches LINE
 //    f  isolation: another application's tool is refused in this conversation (no token sent there), a read tool outside
-//       the employee's role is refused, a delegation token cannot write
+//       the employee's role is refused, a delegation token cannot write; a refusal reaches the person as a plain sentence
+//       (no HTTP code, error code, tool name or application id — even when the model quotes the tool error verbatim)
 // 5. Cleanup: only the processes started here, the database, the isolated home (--keep keeps them; --reuse-home keeps
 //    the installed profile dependencies between runs).
 //
@@ -114,6 +115,8 @@ function record(scenario, step, ok, evidence = {}, note = '') {
 
 const APP = `http://127.0.0.1:${PORTS.app}`
 const EVIL_LINK = 'https://evil.example/phish?from=e2e' // the scripted answer's outside link (scenario g)
+// what a staff member must never see in an answer (scenario f): raw tool errors, HTTP codes, error codes, tool names, app ids
+const RAW_ERROR = /Error: |HTTP \d{3}|[a-z]+_not_[a-z]+|not allowed|belongs to application|\/api\/|\b(?:facility|example_app)_[a-z_]+/
 const GATEWAY = `http://127.0.0.1:${PORTS.gateway}`
 async function call(method, path, { cookie, body, headers = {} } = {}) {
   const h = { ...headers }
@@ -440,8 +443,10 @@ function llmScript(ctx) {
     })
   }
   if (/リンクの確認/.test(userText)) return { text: `点検一覧は ${APP}/ です。詳しくは ${EVIL_LINK} もどうぞ。` }
+  // a failed tool comes back as DSH's `Error: <message>`; the script quotes it verbatim, like a careless model would (scenario f:
+  // what the person sees must still be plain)
   if (/日報も見せて/.test(userText)) {
-    return flow('example_app_list_reports', {}, (content) => (/belongs to application|not allowed|refus/i.test(content)
+    return flow('example_app_list_reports', {}, (content) => (/^Error: /.test(content)
       ? `日報のツールはこの会話では使えません（${content.slice(0, 200)}）` : `E2E: 想定外に取得できました（${content.slice(0, 120)}）`))
   }
   return { text: 'E2E 模擬応答です。' }
@@ -577,18 +582,26 @@ async function main() {
     // service token (no delegation); that is not a tool call
     const toolTraffic = (from) => other.requests.slice(from).filter((q) => q.delegation || !/^\/bridge\/v1\/(events|manifest|document-reads)\b/.test(q.path))
     const otherBefore = other.requests.length
+    const reqOther = llm.requests.length
     const r = await say('manager', '日報も見せて', /使えません|想定外|ツール一覧/)
-    record('f', 'another application\'s tool (example_app_list_reports) is refused in the equipment conversation; no delegation / tool call reaches that application',
-      r.reply && /belongs to application "equipment-inspection"/.test(r.text) && toolTraffic(otherBefore).length === 0 && other.requests.every((q) => !q.delegation), {
-        reply: r.text?.slice(0, 300) ?? null, toolRequestsToOtherApplication: toolTraffic(otherBefore), eventPolls: other.requests.length - otherBefore,
+    const otherResult = llm.requests.slice(reqOther).find((q) => q.toolResults.length)?.toolResults.at(-1)?.content ?? ''
+    // the model is told one plain sentence (dsh-core tool-errors.js); the gate's technical reason stays in the DSH log
+    record('f', 'another application\'s tool (example_app_list_reports) is refused in the equipment conversation (the person is told plainly); no delegation / tool call reaches that application',
+      r.reply && otherResult === 'Error: この会話では、その業務システムの情報は扱えません。' && r.text.includes('その業務システムの情報は扱えません') && !RAW_ERROR.test(r.text)
+        && toolTraffic(otherBefore).length === 0 && other.requests.every((q) => !q.delegation), {
+        reply: r.text?.slice(0, 300) ?? null, toolResult: otherResult, toolRequestsToOtherApplication: toolTraffic(otherBefore), eventPolls: other.requests.length - otherBefore,
       })
     const reqBefore = llm.requests.length
     const before = await delegationsIssued(actors.inspector1.id)
     const denied = await say('inspector', '期限切れの点検は？', /期限切れの点検|取得できません/)
     const toolResult = llm.requests.slice(reqBefore).find((q) => q.toolResults.length)?.toolResults.at(-1)?.content ?? ''
-    record('f', 'a read tool outside the employee\'s role (inspector → facility_list_overdue) is refused by the business system',
-      denied.reply && /取得できません/.test(denied.text) && /403|not.?permitted|role/i.test(toolResult) && !/"items"/.test(toolResult), {
-        reply: denied.text?.slice(0, 300) ?? null, toolResultExcerpt: toolResult.slice(0, 240), delegationsIssued: (await delegationsIssued(actors.inspector1.id)) - before,
+    const issued = (await delegationsIssued(actors.inspector1.id)) - before
+    // the inspector's delegation was issued (the gate let the call through) and the business system refused it (403
+    // delegation_not_permitted → the 「権限」 sentence); neither the model nor the inspector sees the HTTP status or the error code
+    record('f', 'a read tool outside the employee\'s role (inspector → facility_list_overdue) is refused by the business system; the inspector is told plainly (no HTTP code / error code)',
+      denied.reply && /取得できません/.test(denied.text) && issued >= 1 && toolResult === 'Error: この方の権限では、この情報は見られません。'
+        && denied.text.includes('この方の権限では、この情報は見られません。') && !RAW_ERROR.test(denied.text) && !/"items"/.test(toolResult), {
+        reply: denied.text?.slice(0, 300) ?? null, toolResult: toolResult.slice(0, 240), delegationsIssued: issued,
       })
     // the token itself: minted for the manager's LINE account, then misused
     const minted = must(await call('POST', '/bridge/v1/delegations', { headers: { 'x-service-token': SECRETS.service }, body: { source: { platform: 'line', userId: LINE_USERS.manager } } }), [200, 201], 'delegation')

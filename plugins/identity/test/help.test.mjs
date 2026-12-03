@@ -81,6 +81,31 @@ test('link guard: an AI answer keeps the business web screens (manifest web.rout
   }
 })
 
+test('error guard: an AI answer that still quotes a raw tool error loses it before IM (the detail is logged); errorGuard.enabled: false keeps it', async () => {
+  const raw = 'Error: care_list_residents: care-billing API GET /api/residents failed with HTTP 403 (delegation_not_permitted)'
+  const s = await setup()
+  try {
+    const source = makeSource({ userId: 'U-linked' })
+    const out = await s.im.state.answerFilter({ sessionId: 's1', source, text: `利用者の一覧を取得できませんでした（${raw}）\n詳しくは https://evil.example/x へ` })
+    assert.equal(out, '利用者の一覧を取得できませんでした\n詳しくは （リンクを省きました） へ', 'both filters ran')
+    assert.equal(s.warnings.filter((w) => w.includes('raw error fragment')).length, 1)
+    assert.ok(s.warnings.some((w) => w.includes('HTTP 403 (delegation_not_permitted)')), 'the detail stays in the log')
+    // a plain sentence after DSH's `Error:` label keeps the sentence
+    assert.equal(await s.im.state.answerFilter({ source, text: 'Error: この方の権限では、この情報は見られません。' }), 'この方の権限では、この情報は見られません。')
+    // an ordinary answer is untouched
+    const ok = '期限切れの点検は 1 件です（FE-002）。'
+    assert.equal(await s.im.state.answerFilter({ source, text: ok }), ok)
+  } finally {
+    await s.close()
+  }
+  const off = await setup({ config: { errorGuard: { enabled: false } } })
+  try {
+    assert.equal(await off.im.state.answerFilter({ source: makeSource({ userId: 'U-linked' }), text: raw }), raw)
+  } finally {
+    await off.close()
+  }
+})
+
 test('unlinked sender: a question is answered from the public sections (no AI) with the link guide; otherwise the guide as before', async () => {
   const s = await setup()
   try {

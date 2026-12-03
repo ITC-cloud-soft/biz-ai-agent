@@ -304,4 +304,5 @@ writeFileSync(marker, JSON.stringify({
   },
 }, null, 2) + '\n')
 console.log(`done. start with (cwd = ${home}):
-  DSH_HOME=${home} DSH_AGENTS_HOME=${join(home, 'agents')} dsh --profile ${profile} --no-open --host 127.0.0.1 --port 3180 --public-url http://127.0.0.1:3190/dsh/`)
+  DSH_HOME=${home} DSH_AGENTS_HOME=${join(home, 'agents')} dsh --profile ${profile} --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:3280/
+  (ports are examples; behind the DSH gateway use its own --public-url, see docs/GUIDELINE.en.md a.4)`)

@@ -35,6 +35,7 @@
     "./persona": "./src/persona.js",
     "./ai-profile": "./src/ai-profile.js",
     "./link-guard": "./src/link-guard.js",
+    "./tool-errors": "./src/tool-errors.js",
     "./help-tool": "./src/help-tool.js",
     "./delivery": "./src/delivery.js",
     "./outbound": "./src/outbound.js",

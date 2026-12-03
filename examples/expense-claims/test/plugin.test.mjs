@@ -112,7 +112,7 @@ test('delegation × role: with the knowledge tool for managers only, a staff mem
   const e = await startWithPeople({ manifest: manifestWithKnowledgeRoles(['admin', 'manager']) })
   try {
     const tool = toolFor(e)
-    await assert.rejects(tool.execute({ question: 'lost receipt' }, await conversationOf(e, e.people.staff1, 'c-staff-denied')), (err) => err.status === 403 && /delegation_not_permitted/.test(err.message))
+    await assert.rejects(tool.execute({ question: 'lost receipt' }, await conversationOf(e, e.people.staff1, 'c-staff-denied')), (err) => err.status === 403 && /delegation_not_permitted/.test(err.detail) && !/403|delegation/.test(err.message)) // staff see one plain sentence; the detail is logged
     const ok = await tool.execute({ question: 'lost receipt' }, await conversationOf(e, e.people.manager, 'c-manager-ok'))
     assert.equal(ok.found, true)
   } finally {

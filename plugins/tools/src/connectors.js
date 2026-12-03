@@ -34,7 +34,7 @@ export function connectorTools(app, { requestJson, catalog, skip = new Set() }) 
     if (skip.has(name)) { out.skipped.push({ name, reason: 'already registered' }); continue }
     const current = () => {
       const now = catalog.find(op.connectorId, op.operationId)
-      if (!now || now.effect !== op.effect) throw new Error(`${name}: this external operation is no longer available (removed or stopped by an administrator)`)
+      if (!now || now.effect !== op.effect) throw Object.assign(new Error(`${name}: this external operation is no longer available (removed or stopped by an administrator)`), { denial: 'failed' })
       return now
     }
     const label = `${op.name}${op.description ? ` — ${op.description}` : ''} (${op.connectorName}; an external system the business system ${app.name} calls for you)`
@@ -85,7 +85,7 @@ export function connectorTools(app, { requestJson, catalog, skip = new Set() }) 
           : { kind: 'connector_write', payload: { connectorId: op.connectorId, operationId: op.operationId, input } }
         const res = await requestJson(name, path, undefined, { method: 'POST', body })
         const p = res?.proposal
-        if (!p || typeof p !== 'object') throw new Error(`${name}: the business API response is missing "proposal"`)
+        if (!p || typeof p !== 'object') throw Object.assign(new Error(`${name}: the business API response is missing "proposal"`), { denial: 'failed' })
         return { ok: true, proposal: { id: p.id ?? null, kind: p.kind ?? 'connector_write', status: p.status ?? null } }
       },
     }))

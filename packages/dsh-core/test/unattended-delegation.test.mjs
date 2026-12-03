@@ -187,7 +187,7 @@ test('a per-event token that stops working (401) is dropped and asked again once
     // the sales rep turned their opt-in off: the token is refused (401) and a new one is not issued
     env.api.state.revoked.add(first.token)
     env.api.state.refusedEvents.add(41)
-    await assert.rejects(ping.execute({}, exec('auto-1')), /issues no delegation for the event/)
+    await assert.rejects(ping.execute({}, exec('auto-1')), (e) => e.message === 'この方の権限では、この情報は見られません。' && /issues no delegation for the event/.test(e.detail))
     assert.equal(delegationCalls(env.api).length, 2)
   } finally {
     await env.close()

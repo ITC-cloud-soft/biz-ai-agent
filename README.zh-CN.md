@@ -182,7 +182,7 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 第一次：vendor 里 fork 的依赖
 npm run test:quick          # 约 1 分钟跑完的一小部分
-npm test                    # 全部包、插件、示例：1270 个测试，0 失败，约 5～9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
+npm test                    # 全部包、插件、示例：约 1300 个测试，0 失败，约 4～9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
 npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点：15 / 15 PASS
 ```
 

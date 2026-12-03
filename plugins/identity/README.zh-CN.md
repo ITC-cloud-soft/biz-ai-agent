@@ -62,6 +62,7 @@
 | `switchMessages` | {} | 共用 bot 回复的覆盖（`listTitle` / `listFooter` / `helpTitle` / `helpExample` = 使用方法中“#应用名（例 …）”的示例；默认为这个聊天中第一个应用的切换名） |
 | `publicHelp` | `{ enabled: true, perWindow: 10 }` | 对未绑定发送者的提问（一对一），通过应用的路由 `paths.publicHelp`（v1 为 `GET /bridge/v1/help/public`，Bridge v1 的可选操作，即 server-kit 的 `help`；`care-billing` 的 compat 路由为 `/api/ai/help/public`）查找公开章节，**不使用 AI**，以【ご案内】（“【使用说明】”）的形式回答并附上绑定提示（仅限 manifest 中有 `help` 的应用；署名带 AI 员工的昵称）。没有路由、找不到或达到上限（每 10 分钟、每个账号）时，发送原有的提示 |
 | `linkGuard` | `{ enabled: true }` | 发送 AI 回答（IM 的一轮）前的链接检查（dsh-im 的 `setAnswerFilter`，@dsh-bridge/dsh-core 的 `createLinkGuard`）：对 `webUrl`（默认应用）/ `webUrls.<id>` 的业务 Web URL，只保留 manifest `web.routes` 中的画面；其他主机只保留 `allowHosts`（其余替换为「（リンクを省きました）」（“（已省略链接）”））。没有 `webUrl` 或 `web.routes` 的应用不做处理（fail open；有 routes 却没有 URL 的应用，在第一次回答时警告一次。**请为所有应用填写**：第二个及以后的应用用 `webUrls.<id>`） |
+| `errorGuard` | `{ enabled: true }` | 和 linkGuard 在同一个 answer filter 里，先于链接检查执行：答案里如果还引用着工具的原始错误（`Error: <tool>: …`、HTTP 状态码、内部错误码），就把那一段删掉并记日志，员工只会看到普通的句子。工具本身已经只把一句普通的话交给模型（`@dsh-bridge/dsh-core` 的 `guardTool`），这里是最后一道保险 |
 
 系统使用方法的回答（与首个生产用户的设计相同）：已绑定员工的提问由 AI 借助操作手册工具回答（链接会经过上述检查），未绑定的发送者则由 `publicHelp` 只用公开章节回答。
 

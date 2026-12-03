@@ -1,7 +1,7 @@
 import {
   BridgeApiError, DEFAULT_APPLICATION_ID, appNickname, NOTIFY_ONLY_PLATFORMS, V1_PATHS, apiSource, cfg, createLinkGuard, fallbackRegistry,
   frameAiText, frameLabels, groupChatPolicy, isGroupConversation, labelled, loadSchemastery, localeOf, makeLogger, messagesOf,
-  normalizeText, onDispose, signatureOf, sourceKey, timeZoneOf, watchRegistry, whenServices,
+  normalizeText, onDispose, scrubRawErrors, signatureOf, sourceKey, timeZoneOf, watchRegistry, whenServices,
 } from '@dsh-bridge/dsh-core'
 import { defaultSwitchStatePath, installAppSwitch } from './app-switch.js'
 import { ALL_LINK_KEYWORDS, MESSAGES, messagesFor } from './messages.js'
@@ -35,6 +35,8 @@ export { MESSAGES, messagesFor, ALL_LINK_KEYWORDS }
  *   AI を使わずに公開の節（ログイン・SNS 連携）だけで答え、連携の案内を添える（D1）。見つからなければ従来どおり案内だけ。
  * - リンクの検査（linkGuard）：AI の答え（IM のターン）を送る前に、業務 Web の URL は manifest の web.routes の画面だけを残し、
  *   ほかのホストは linkGuard.allowHosts だけを残す（dsh-im の setAnswerFilter。routes の無いアプリケーションでは何もしない）。
+ * - 生のエラーの除去（errorGuard）：同じ answer filter で、リンクの検査の前に、答えに残ったツールの生のエラー（HTTP の状態・
+ *   エラーコード・trace id）を取り除く。ツールのエラーはそもそも平易な一文でモデルに渡る（dsh-core tool-errors.js）。これは念のための網。
  *
  * 言語（ja / en / zh）：案内・返事・使い方の答えの枠・リンクを省いたしるしは、そのアプリケーションの manifest の system.locale
  * （@dsh-bridge/dsh-core localeOf。manifest が無ければ日本語）。文言は src/messages.js。linkKeywords を設定していなければ
@@ -106,6 +108,9 @@ export const Config = z
         webUrls: z.dict(z.string()).default({}).description('アプリケーション ID ごとの業務 Web の URL'),
         allowHosts: z.array(z.string()).default([]).description('業務 Web 以外に残してよいホスト（そのホストとサブドメイン）'),
       }).description('AI の答えのリンクの検査（dsh-im の setAnswerFilter）'),
+      errorGuard: z.object({
+        enabled: z.boolean().default(true).description('AI の答えに残った生のエラー（Error: <tool>: …・HTTP 403・(delegation_not_permitted)・trace id）を、本人に送る前に取り除く（詳細はログ）'),
+      }).description('AI の答えの生のエラーの除去（dsh-im の setAnswerFilter）'),
     })
   : undefined
 
@@ -466,13 +471,32 @@ export function apply(ctx, config = {}) {
     return helpLimit.limiter
   }
 
-  /** リンクの検査（dsh-im の setAnswerFilter）：AI の答えの URL を、そのアプリケーションの業務 Web の画面と許可したホストだけにする。 */
+  /**
+   * AI の答えの検査（dsh-im の setAnswerFilter。IM のターンの答えを送る前）：
+   *  1. 生のエラーの除去（errorGuard）：答えがツールのエラーをそのまま引用していたら（`Error: <tool>: …`・HTTP 403・
+   *     (delegation_not_permitted)・trace id など）、その部分を落とす（本人に見せるのは平易な文だけ。詳細はログ）
+   *  2. リンクの検査（linkGuard）：URL を、そのアプリケーションの業務 Web の画面と許可したホストだけにする
+   */
+  function answerFilter({ source, text }) {
+    if (typeof text !== 'string') return text
+    const app = service.application(source)
+    return linkFilter(app, errorFilter(app, text))
+  }
+
+  function errorFilter(app, text) {
+    if ((cfg(config, 'errorGuard', {}) ?? {}).enabled === false) return text
+    const { text: out, removed } = scrubRawErrors(text, { locale: app ? localeOf(app) : undefined })
+    if (removed.length) {
+      logger.warn('bridge-identity: removed %d raw error fragment(s) from an AI answer (%s): %s', removed.length, app?.id ?? '-', removed.join(' | ').slice(0, 500))
+    }
+    return out
+  }
+
   const guards = new Map()
   const unguarded = new Set() // applications warned once: routes but no web URL
-  function answerFilter({ source, text }) {
+  function linkFilter(app, text) {
     const conf = cfg(config, 'linkGuard', {}) ?? {}
     if (conf.enabled === false || typeof text !== 'string') return text
-    const app = service.application(source)
     if (!app) return text
     const base = (conf.webUrls ?? {})[app.id] || (app.default || app.id === defaultApp()?.id ? conf.webUrl : '') || ''
     const routes = app.manifest?.()?.web?.routes

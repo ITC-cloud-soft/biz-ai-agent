@@ -100,7 +100,7 @@ On the DSH side, close the outbound settings in the product profile and set a li
 Node 22.19 or later (verified on 24), pnpm 10.
 
 ```sh
-cd framework
+# at the root of your clone (the folder git clone created)
 pnpm install
 pnpm test                    # all workspace packages (excluding vendor/)
 pnpm test:protocol           # individually: test:core / test:gateway / test:testing / test:kits / test:plugins / test:profile / test:examples
@@ -169,6 +169,10 @@ in `.dsh-cli/<version>/`, installed with npm on the first run (`packages/testing
 The results are PASS / FAIL per scenario and `packages/testing/e2e/.work/result.json`.
 
 ### a.4 Running DSH in an isolated home
+
+First time on your own DSH? [QUICKSTART_DSH.md](QUICKSTART_DSH.md) walks through it step by step: the pinned DSH CLI, the model key,
+one chat bot, the profile install and the first notification from the table-bridge example (one SQLite table + one YAML file).
+The commands below are the short form.
 
 ```sh
 node profile/scripts/install.mjs --home .dsh-home-trial --skip-install     # the personal ~/.dsh is rejected

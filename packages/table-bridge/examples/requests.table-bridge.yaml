@@ -1,7 +1,8 @@
 # table-bridge configuration for one table: `requests` (id, title, status, assignee, requester, updated_at).
 # Your app keeps writing the table as it does today; table-bridge turns its status changes into Bridge v1 events.
 #
-#   TABLE_BRIDGE_SERVICE_TOKEN / TABLE_BRIDGE_BFF_SECRET   at least 24 characters each (openssl rand -hex 24)
+#   TABLE_BRIDGE_SERVICE_TOKEN / TABLE_BRIDGE_BFF_SECRET   at least 24 characters each, e.g.
+#                                                         node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 #   DATABASE_URL                                          only with database.kind: postgres
 
 system:

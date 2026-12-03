@@ -100,7 +100,7 @@ DSH の側は製品 profile で送信の設定を閉じ、すべてのアプリ�
 Node 22.19 以上（24 で確認）、pnpm 10。
 
 ```sh
-cd framework
+# clone したフォルダ（リポジトリの直下）で
 pnpm install
 pnpm test                    # すべての workspace パッケージ（vendor/ は除く）
 pnpm test:protocol           # 個別に：test:core / test:gateway / test:testing / test:kits / test:plugins / test:profile / test:examples
@@ -169,6 +169,10 @@ e2e と `pnpm demo` は、版を固定した DSH CLI（`profile/template/package
 結果はシナリオごとの PASS / FAIL と `packages/testing/e2e/.work/result.json`。
 
 ### a.4 DSH を隔離した home で動かす
+
+自分の DSH で初めて動かすときは [QUICKSTART_DSH.ja.md](QUICKSTART_DSH.ja.md) に順を追った手順がある（版を固定した DSH CLI、モデルのキー、
+チャットのボット 1 つ、profile のインストール、table-bridge の例〔SQLite の表 1 つ + YAML 1 つ〕から最初の通知まで）。
+下のコマンドはその要約。
 
 ```sh
 node profile/scripts/install.mjs --home .dsh-home-trial --skip-install     # 個人の ~/.dsh は拒否される

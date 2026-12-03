@@ -59,14 +59,14 @@ and every step is checked (PASS / FAIL):
    another staff member asks about the same request → `purchase_get_request` answers 404 for them → the AI says it cannot see it.
 
 ```sh
-node examples/purchase-requests/demo/run.mjs --lang all --reuse-home   # 3 runs (en, ja, zh), about a minute each
+node examples/purchase-requests/demo/run.mjs --lang all --reuse-home --update-view   # 3 runs (en, ja, zh), about a minute each
 node examples/purchase-requests/demo/build-view.mjs                   # demo-view/<lang>.html from demo-view/transcript.<lang>.json
 PLAYWRIGHT_CORE=<an installed playwright-core> FFMPEG=<ffmpeg> node examples/purchase-requests/demo/record.mjs   # docs/images/speaks-first-*.gif / .mp4
 ```
 
-`run.mjs` needs the DSH CLI (`DSH_BIN`, or the pinned local copy that `pnpm demo` installs into `.dsh-cli/`), an isolated home
+`run.mjs` needs the DSH CLI (`DSH_BIN`, or the pinned local copy in `.dsh-cli/`, installed on first use), an isolated home
 (`.dsh-home-purchase-demo`, never `~/.dsh`) and free ports (`PURCHASE_DEMO_PORTS`, default `app=19761,dsh=3261,llm=3262,line=3263,gateway=3264`).
-It writes the transcript of each run to `demo-view/transcript.<lang>.json` (what people did and what they received, without ids,
+It prints each run as a chat story and, with `--update-view`, writes its transcript to `demo-view/transcript.<lang>.json` (what people did and what they received, without ids,
 tokens, hosts or reply codes). `build-view.mjs` lays it out as a messenger page and paces it to about 15 seconds; an approval
 card is shortened to its title, fields, first line and buttons. Nothing is translated: every label, greeting, button, signature
 and answer is shown as it was sent (the framework frames each message in the language of the instance's manifest).

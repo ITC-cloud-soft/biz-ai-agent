@@ -62,6 +62,7 @@ IM の発信者（dsh-im がプラットフォームのイベントから作る�
 | `switchMessages` | {} | 共用ボットの返事の上書き（`listTitle` / `listFooter` / `helpTitle` / `helpExample`＝使い方の「#アプリ名（例 …）」の例。既定はこのチャットの最初のアプリの切り替え名） |
 | `publicHelp` | `{ enabled: true, perWindow: 10 }` | 未連携の発信者の質問（1:1）に、アプリケーションの経路 `paths.publicHelp`（v1 は `GET /bridge/v1/help/public`、Bridge v1 の任意の操作・server-kit の `help`。`care-billing` の compat の経路は `/api/ai/help/public`）で公開の節を引き、**AI を使わずに**【ご案内】の形で答えて連携の案内を添える（manifest に `help` があるアプリケーションだけ。署名は AI 社員の呼び名つき）。経路が無い・見つからない・上限（10 分・アカウントごと）のときは従来の案内 |
 | `linkGuard` | `{ enabled: true }` | AI の答え（IM のターン）を送る前のリンクの検査（dsh-im の `setAnswerFilter`、@dsh-bridge/dsh-core の `createLinkGuard`）：`webUrl`（既定のアプリケーション）／`webUrls.<id>` の業務 Web の URL は manifest の `web.routes` の画面だけを残し、ほかのホストは `allowHosts` だけを残す（他は「（リンクを省きました）」）。`webUrl` か `web.routes` が無いアプリケーションでは何もしない（fail open。routes があって URL が無いアプリケーションは、最初の答えのときに 1 回だけ警告する。**すべてのアプリケーションについて書く**：2 つ目以降は `webUrls.<id>`） |
+| `errorGuard` | `{ enabled: true }` | linkGuard と同じ answer filter の中で、リンクの検査の前に動きます。答えにツールの生のエラー（`Error: <tool>: …`・HTTP の状態・内部のエラーコード）が残っていたら、その部分を取り除いてログに残します。職員に見えるのはふつうの文だけです。ツールはもともとモデルに一文だけを渡します（`@dsh-bridge/dsh-core` の `guardTool`）。これは最後の安全網です |
 
 システムの使い方の答え：連携済みの職員の質問は AI がマニュアルのツールで答え（リンクはこの検査を通る）、未連携の発信者には `publicHelp` が公開の節だけで答える。
 

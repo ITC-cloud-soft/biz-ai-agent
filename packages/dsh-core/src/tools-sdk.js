@@ -7,7 +7,8 @@
 //            その回の起動事件の本人に業務システムが発行する委託）/ 未連携（deny | ai-readonly）
 //  - createToolRequester：ツールから業務 API を呼ぶ（サービストークン＋その呼び出しの委託トークン）。
 //      委託トークンは発行したアプリケーションにしか送らない。
-//  - registerTools / guardTool：アプリケーションの名前空間（`<namespace>_*`）の確認と gate の適用。
+//  - registerTools / guardTool：アプリケーションの名前空間（`<namespace>_*`）の確認と gate の適用。失敗はモデルに平易な一文だけを
+//      見せ（「この方の権限では、この情報は見られません。」）、技術的な詳細（HTTP の状態・エラーコード・経路）はログへ（tool-errors.js）。
 //  - manifestTools / registerManifestTools：manifest の `tools`（access: read の GET）から簡単な読み取りツールを生成する。
 //
 // ケアビリング（最初の利用者）の委託 gate を一般化したもの（挙動は同じ。業務固有の文言は denyHints / toolKind で渡す）。
@@ -18,6 +19,7 @@ import { groupChatGuide, groupChatPolicy, isGroupConversation } from './outbound
 import { localeOf } from './messages.js'
 import { helpToolSpec } from './help-tool.js'
 import { isConnectorRunPath } from './connectors.js'
+import { toolFailure } from './tool-errors.js'
 
 export const TOOL_ACCESS = Object.freeze(['read', 'propose', 'open'])
 const TOOL_NAME_RE = /^[a-z][a-z0-9_]{1,63}$/
@@ -45,7 +47,18 @@ export function sessionIdOf(exec) {
   return session?.id ?? session?.header?.id ?? exec?.sessionId ?? null
 }
 
-/** BridgeApiError → モデルに見せるツールのエラー（`<tool>: <理由>`）。status / code / kind / applicationId を保つ。 */
+/**
+ * 委託 gate の拒否・ツール側の失敗：技術的な文（ログ用）と、本人に伝える種類（denial：tool-errors.js の TOOL_ERROR_KINDS）。
+ * guardTool がモデルに見せる前に平易な一文へ置き換える（toolFailure）。
+ */
+function denied(message, denial, extra = {}) {
+  return Object.assign(new Error(message), { denial, ...extra })
+}
+
+/**
+ * BridgeApiError → ツールのエラー（`<tool>: <理由>`。ログ用の技術的な文）。status / code / kind / applicationId を保つ。
+ * モデルに見せるのは guardTool が置き換えた平易な一文（toolFailure）。
+ */
 export function toolError(tool, error) {
   if (!(error instanceof BridgeApiError)) return error
   const out = new Error(`${tool}: ${error.message}`, { cause: error })
@@ -67,7 +80,7 @@ export function toolError(tool, error) {
 export function createToolRequester({ application }) {
   function appOrThrow(tool) {
     const app = application()
-    if (!app) throw new Error(`${tool}: no business application is configured for these tools`)
+    if (!app) throw denied(`${tool}: no business application is configured for these tools`, 'unavailable')
     return app
   }
 
@@ -76,12 +89,12 @@ export function createToolRequester({ application }) {
     const verb = String(method).toUpperCase()
     const principal = auth ?? callPrincipal.getStore()
     if (principal?.delegationToken && principal.applicationId && principal.applicationId !== app.id) {
-      throw new Error(`${tool}: refusing to send a delegation token of application "${principal.applicationId}" to "${app.id}"`)
+      throw denied(`${tool}: refusing to send a delegation token of application "${principal.applicationId}" to "${app.id}"`, 'failed')
     }
     // the one POST a read tool may make: running a READ operation of an external connector (the business system runs it, a write is refused there)
     const readRun = connectorRun && verb === 'POST' && isConnectorRunPath(app.paths?.connectorRun, path)
     if (principal?.access === 'read' && verb !== 'GET' && !readRun) {
-      throw new Error(`${tool}: a read-only tool cannot call ${verb} ${path}; only propose tools may write (as a proposal)`)
+      throw denied(`${tool}: a read-only tool cannot call ${verb} ${path}; only propose tools may write (as a proposal)`, 'failed')
     }
     const api = app.toolApi ?? app.api
     let result
@@ -97,9 +110,10 @@ export function createToolRequester({ application }) {
     }
     if (result.ok === false) {
       const url = api.buildUrl(path, params)
-      throw new Error(
-        `${tool}: ${app.label} reported failure for ${verb} ${url.pathname}${url.search}${typeof result.error === 'string' ? ` (${result.error})` : ''}`,
-      )
+      const code = typeof result.error === 'string' ? result.error : ''
+      throw Object.assign(new Error(`${tool}: ${app.label} reported failure for ${verb} ${url.pathname}${url.search}${code ? ` (${code})` : ''}`), {
+        kind: 'reported', code, applicationId: app.id,
+      })
     }
     return result
   }
@@ -160,7 +174,7 @@ export function createDelegationGate({
   })
 
   async function delegationFor(app, source, tool) {
-    return cache.get(app.id, source, mintWith(app, tool), { error: (message) => new Error(`${tool}: ${app.label} ${message}`) })
+    return cache.get(app.id, source, mintWith(app, tool), { error: (message) => denied(`${tool}: ${app.label} ${message}`, 'failed') })
   }
 
   /**
@@ -243,7 +257,7 @@ export function createDelegationGate({
 
   async function authorize(tool, exec, { write = false } = {}) {
     const app = appOf()
-    if (!app) throw new Error(`${tool}: not allowed — no business application is configured for these tools`)
+    if (!app) throw denied(`${tool}: not allowed — no business application is configured for these tools`, 'unavailable')
     const sessionId = sessionIdOf(exec)
     // 業務 Web の AI アシスタントの会話：本人の委託だけ（未連携・自動タスク・ai-readonly の分岐には落とさない）
     const panel = assistant()
@@ -251,7 +265,7 @@ export function createDelegationGate({
       const panelApp = (typeof panel.applicationIdForSession === 'function' ? panel.applicationIdForSession(sessionId) : null)
         ?? panel.applicationId ?? registry()?.default?.()?.id ?? app.id
       if (panelApp !== app.id) {
-        throw new Error(`${tool}: not allowed — this assistant conversation belongs to application "${panelApp}", not "${app.id}"`)
+        throw denied(`${tool}: not allowed — this assistant conversation belongs to application "${panelApp}", not "${app.id}"`, 'other_app')
       }
       let delegation
       try {
@@ -259,12 +273,12 @@ export function createDelegationGate({
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : String(cause)
         logger.info?.('%s: %s denied in an assistant conversation', app.id, tool)
-        throw new Error(`${tool}: not allowed — ${reason}`)
+        throw denied(`${tool}: not allowed — ${reason}`, cause?.kind === 'unreachable' || cause?.status >= 500 ? 'unavailable' : 'forbidden', { cause })
       }
       if (delegation?.token) {
         return { mode: 'delegated', delegationToken: delegation.token, userId: delegation.userId ?? null, applicationId: app.id, cacheKey: `assistant:${sessionId}`, assistant: true }
       }
-      throw new Error(`${tool}: not allowed — the assistant conversation has no employee delegation`)
+      throw denied(`${tool}: not allowed — the assistant conversation has no employee delegation`, 'unlinked')
     }
     const service = identity()
     let current = null
@@ -273,17 +287,17 @@ export function createDelegationGate({
         current = await service.forSession(sessionId)
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : String(cause)
-        throw new Error(`${tool}: could not verify the sender of this conversation (${reason})`)
+        throw denied(`${tool}: could not verify the sender of this conversation (${reason})`, 'unavailable', { cause })
       }
     }
     // 会話（ボット）のアプリケーションと、このツールのアプリケーションが違えば使わせない（委託トークンも取らない）
     if (current) {
       const currentApp = current.applicationId === undefined ? undefined : current.applicationId
       if (currentApp === null) {
-        throw new Error(`${tool}: not allowed — the bot of this conversation is not assigned to application "${app.id}"`)
+        throw denied(`${tool}: not allowed — the bot of this conversation is not assigned to application "${app.id}"`, 'other_app')
       }
       if (currentApp !== undefined && String(currentApp) !== app.id) {
-        throw new Error(`${tool}: not allowed — this conversation belongs to application "${currentApp}", not "${app.id}"`)
+        throw denied(`${tool}: not allowed — this conversation belongs to application "${currentApp}", not "${app.id}"`, 'other_app')
       }
     }
     // グループ会話（1:1 でない会話）：既定では業務ツールを使わせない。発言者本人の権限の範囲でも、答え（氏名・健康情報など）が
@@ -293,8 +307,8 @@ export function createDelegationGate({
       try { allowed = groupChatPolicy(groupPolicy()) === 'allow' } catch { allowed = false }
       if (!allowed) {
         logger.info?.('%s: %s denied (group conversation)', app.id, tool)
-        throw new Error(`${tool}: not allowed — ${toolKind} are not available in a group conversation (the answer would be visible to the other members). `
-          + `Do not answer business questions here; reply only: 「${groupChatGuide(localeOf(app))}」`)
+        throw denied(`${tool}: not allowed — ${toolKind} are not available in a group conversation (the answer would be visible to the other members). `
+          + `Do not answer business questions here; reply only: 「${groupChatGuide(localeOf(app))}」`, 'group')
       }
     }
     let reason = current ? 'the sender of this conversation is not linked to an employee'
@@ -320,7 +334,7 @@ export function createDelegationGate({
       if (owner && apiSource(owner)) {
         const ownerApp = applicationIdOf(owner)
         if (ownerApp !== undefined && ownerApp !== app.id) {
-          throw new Error(`${tool}: not allowed — the scheduled report of this conversation belongs to ${ownerApp ? `application "${ownerApp}"` : 'no application'}, not "${app.id}"`)
+          throw denied(`${tool}: not allowed — the scheduled report of this conversation belongs to ${ownerApp ? `application "${ownerApp}"` : 'no application'}, not "${app.id}"`, 'other_app')
         }
         try {
           const delegation = await delegationFor(app, owner, tool)
@@ -328,7 +342,7 @@ export function createDelegationGate({
         } catch (error) {
           if (error?.status !== 404) throw error
           cache.forget(app.id, owner)
-          throw new Error(`${tool}: not allowed — the employee who enabled the scheduled report in this conversation is no longer linked`)
+          throw denied(`${tool}: not allowed — the employee who enabled the scheduled report in this conversation is no longer linked`, 'unlinked')
         }
       }
     }
@@ -340,19 +354,19 @@ export function createDelegationGate({
       const plan = await unattendedPlan(app, sessionId)
       if (plan?.deny) {
         logger.info?.('%s: %s denied in an automatic task (%s)', app.id, tool, plan.deny)
-        throw new Error(`${tool}: not allowed — ${plan.deny}`)
+        throw denied(`${tool}: not allowed — ${plan.deny}`, 'forbidden')
       }
       if (plan) {
         if (write && !unattendedWriteTools.has(tool)) {
-          throw new Error(`${tool}: not allowed in an automatic task — only ${[...unattendedWriteTools].join(' / ')} may propose there`)
+          throw denied(`${tool}: not allowed in an automatic task — only ${[...unattendedWriteTools].join(' / ')} may propose there`, 'forbidden')
         }
         if (plan.event) {
           let delegation
           try {
-            delegation = await cache.getForEvent(app.id, plan.event.id, mintWith(app, tool), { error: (message) => new Error(`${tool}: ${app.label} ${message}`) })
+            delegation = await cache.getForEvent(app.id, plan.event.id, mintWith(app, tool), { error: (message) => denied(`${tool}: ${app.label} ${message}`, 'failed') })
           } catch (error) {
             if (error instanceof Error && Number.isInteger(error.status) && error.status >= 400 && error.status < 500 && error.status !== 401) {
-              throw new Error(`${tool}: not allowed — ${app.label} issues no delegation for the event that started this automatic task (${error.code ?? error.status})`)
+              throw denied(`${tool}: not allowed — ${app.label} issues no delegation for the event that started this automatic task (${error.code ?? error.status})`, 'forbidden')
             }
             throw error
           }
@@ -374,7 +388,7 @@ export function createDelegationGate({
         } catch (error) {
           if (error?.status === 404) {
             cache.forget(app.id, plan.source)
-            throw new Error(`${tool}: the employee configured ${plan.delegationClass ? `for the delegation class "${plan.delegationClass}"` : 'in unattendedOnBehalfOf'} is not linked in ${app.label} (${plan.source.platform})`)
+            throw denied(`${tool}: the employee configured ${plan.delegationClass ? `for the delegation class "${plan.delegationClass}"` : 'in unattendedOnBehalfOf'} is not linked in ${app.label} (${plan.source.platform})`, 'failed')
           }
           throw error
         }
@@ -386,7 +400,9 @@ export function createDelegationGate({
     logger.info?.('%s: %s denied (%s)', app.id, tool, reason)
     // 案内は発信者の有無で変える。DSH Web の owner 会話は SNS 連携しても使えるようにならない。
     const hint = current ? denyHints.linked : denyHints.noSender
-    throw new Error(`${tool}: not allowed — ${reason}. ${toolKind} run only on behalf of a linked employee; ${hint}`)
+    // the person hears the plain sentence (tool-errors.js); a deployment's own hint (denyHints, e.g. its screen names) is added to it
+    const custom = hint && hint !== (current ? DEFAULT_DENY_HINTS.linked : DEFAULT_DENY_HINTS.noSender) ? hint : undefined
+    throw denied(`${tool}: not allowed — ${reason}. ${toolKind} run only on behalf of a linked employee; ${hint}`, current ? 'unlinked' : 'no_sender', { hint: custom })
   }
 
   /** 職員（userId）の委託 token を捨てる（本人の連携解除）。このアプリケーションのものだけ。platform 指定時はそのプラットフォームのみ。 */
@@ -410,22 +426,37 @@ export function createDelegationGate({
 /**
  * ツールに gate を掛ける：呼び出しごとに認可し、その呼び出し元の権限で実行する。
  * 401（委託トークンの失効・職員の無効化・連携解除）は一度だけ取り直して再試行する（無効化・解除なら認可で拒否される）。
+ * 失敗（gate の拒否・業務 API のエラー）は、モデルには本人に伝えてよい平易な一文だけを見せる（業務システムの言語。
+ * 「この方の権限では、この情報は見られません。」）。HTTP の状態・エラーコード・経路は logger へ（tool-errors.js toolFailure）。
+ * ツール自身の引数の誤り（status の無いエラー）はそのまま（モデルが呼び直せるように）。
+ * @param {object} [opts]
+ * @param {() => object|null} [opts.application]  言語（manifest の system.locale）を決めるアプリケーション
+ * @param {object} [opts.logger]
  */
-export function guardTool(gate, tool, { write = false, open = false } = {}) {
+export function guardTool(gate, tool, { write = false, open = false, application = () => null, logger = console } = {}) {
   const run = tool.execute
   const access = open ? 'open' : write ? 'propose' : 'read'
+  async function guarded(args, exec) {
+    if (open) return run(args, exec)
+    const principal = { ...(await gate.authorize(tool.name, exec, { write })), access }
+    try {
+      return await callPrincipal.run(principal, () => run(args, exec))
+    } catch (error) {
+      if (error?.status !== 401 || principal.mode !== 'delegated') throw error
+      gate.forget(principal.cacheKey)
+      const retry = { ...(await gate.authorize(tool.name, exec, { write })), access }
+      return callPrincipal.run(retry, () => run(args, exec))
+    }
+  }
   return {
     ...tool,
     async execute(args, exec) {
-      if (open) return run(args, exec)
-      const principal = { ...(await gate.authorize(tool.name, exec, { write })), access }
       try {
-        return await callPrincipal.run(principal, () => run(args, exec))
+        return await guarded(args, exec)
       } catch (error) {
-        if (error?.status !== 401 || principal.mode !== 'delegated') throw error
-        gate.forget(principal.cacheKey)
-        const retry = { ...(await gate.authorize(tool.name, exec, { write })), access }
-        return callPrincipal.run(retry, () => run(args, exec))
+        let locale
+        try { locale = localeOf(application?.()) } catch { locale = undefined }
+        throw toolFailure(tool.name, error, { locale, access, logger })
       }
     },
   }
@@ -462,7 +493,7 @@ export function inNamespace(app, toolName) {
  * @param {object} [opts]
  * @param {object} [opts.application]            名前空間を確かめるアプリケーション
  */
-export function registerTools(registrar, gate, tools, { application } = {}) {
+export function registerTools(registrar, gate, tools, { application, logger = console } = {}) {
   const names = []
   for (const entry of tools) {
     const tool = entry?.tool ?? entry
@@ -470,7 +501,7 @@ export function registerTools(registrar, gate, tools, { application } = {}) {
     if (application && !inNamespace(application, tool.name)) {
       throw new TypeError(`tool ${tool.name} is outside the namespace "${application.namespace}_" of application "${application.id}"`)
     }
-    registrar.register(guardTool(gate, tool, { write: access === 'propose', open: access === 'open' }))
+    registrar.register(guardTool(gate, tool, { write: access === 'propose', open: access === 'open', application: () => application ?? null, logger }))
     names.push(tool.name)
   }
   return names
@@ -566,7 +597,7 @@ export function manifestTools(app, { requestJson, skip = new Set() } = {}) {
  */
 export function registerManifestTools(registrar, { application, gate, requestJson, skip = new Set(), logger = console } = {}) {
   const { tools, skipped } = manifestTools(application, { requestJson, skip })
-  const registered = registerTools(registrar, gate, tools, { application })
+  const registered = registerTools(registrar, gate, tools, { application, logger })
   for (const s of skipped) logger.debug?.('bridge: %s tool %s not generated (%s)', application?.id, s.name, s.reason)
   return { registered, skipped }
 }

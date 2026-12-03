@@ -39,11 +39,18 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
 
 1. 把 [`examples/requests.table-bridge.yaml`](examples/requests.table-bridge.yaml) 复制到数据库旁边，命名为 `table-bridge.yaml`，
    改成你的表名、列名和状态值。
-2. 设置两个密钥（各 24 个字符以上）——前者给 DSH 用，后者给你的 Web BFF 用：
+2. 设置两个密钥（各 24 个字符以上）——前者给 DSH 用，后者给你的 Web BFF 用。用 Node 生成即可（不需要 openssl）：
 
    ```sh
-   export TABLE_BRIDGE_SERVICE_TOKEN=$(openssl rand -hex 24)
-   export TABLE_BRIDGE_BFF_SECRET=$(openssl rand -hex 24)
+   # bash / zsh（macOS、Linux、WSL、Git Bash）
+   export TABLE_BRIDGE_SERVICE_TOKEN=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+   export TABLE_BRIDGE_BFF_SECRET=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   $env:TABLE_BRIDGE_SERVICE_TOKEN = node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+   $env:TABLE_BRIDGE_BFF_SECRET = node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
    ```
 
 3. 添加人员（密码来自环境变量，绝不写在命令参数里）。`--ref` 是表里“人”的那几列怎么称呼这个人（默认是登录 ID）：
@@ -96,16 +103,32 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
 
 ## 接上 AI
 
-像其他 Bridge v1 系统一样，登记到 DSH 的应用注册表（`@dsh-bridge/dsh-core` 的 `bridge-apps`）：
+像其他 Bridge v1 系统一样，登记到 DSH 的应用注册表。注册表就是 DSH **产品 profile 的 `cordis.patch.yml`** 里的 `bridge-apps` 条目
+（`@dsh-bridge/dsh-core`；这个 profile 是 [`profile/template/`](../../profile/README.md) 的副本，由 `profile/scripts/install.mjs` 装进隔离的 DSH home）：
 
 ```yaml
-applications:
-  - id: requests                       # = system.id
-    apiUrl: http://127.0.0.1:8787
-    serviceTokenEnv: TABLE_BRIDGE_SERVICE_TOKEN
-    manifestUrl: /bridge/v1/manifest
-    generateTools: true                # 读 / 提议工具由 manifest 生成
+- id: bridge-apps
+  name: '@dsh-bridge/dsh-core'
+  config:
+    applications:
+      - id: requests                       # = system.id
+        name: Requests                     # = system.name
+        namespace: request                 # = 表的 entity：table-bridge 的工具名是 request_list、request_get …
+        default: true
+        paths: v1
+        apiUrl: http://127.0.0.1:8787
+        serviceTokenEnv: TABLE_BRIDGE_SERVICE_TOKEN   # 与 table-bridge 启动时相同的值；这里绝不写 token 本身
+        manifestUrl: /bridge/v1/manifest
+        generateTools: true                # 读工具由 manifest 生成
+        bots: []
 ```
+
+这个示例的现成 profile 在 [`dsh-profile/`](dsh-profile)（就是填好了上面条目的模板；用
+`node profile/scripts/check.mjs packages/table-bridge/dsh-profile/cordis.patch.yml` 检查）。从安装 DSH 到聊天里收到第一条消息的完整步骤：
+[docs/QUICKSTART_DSH.zh-CN.md](../../docs/QUICKSTART_DSH.zh-CN.md)。
+
+读工具（`request_list`、`request_get`）会自动生成。提议工具（`request_propose_status`，`access: propose`）不会自动生成：手写的工具用
+`bridge-tools` 的 `toolModules` 加载（[plugins/tools](../../plugins/tools/README.zh-CN.md)）。
 
 要接 dsh-superagent，就把同一个系统加到 [`plugins/superagent-source`](../../plugins/superagent-source/README.zh-CN.md)（`applications`
 或上面的注册表）：Source 读取 `GET /bridge/v1/events`（内部的审批事件会被过滤），agent 的回复以 `agent_note` 提案写回，由 manager

@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { unattendedAllowedTools } from '../src/index.js'
-import { equipmentApi, exec, identityFor, load, registryFor } from './env.mjs'
+import { equipmentApi, exec, identityFor, load, registryFor, why } from './env.mjs'
 
 const auto = exec('auto-1')
 const task = (id, tools, over = {}) => ({ id, sessionId: 'auto-1', enabled: true, source: { kind: 'playbook', tools }, ...over })
@@ -39,7 +39,7 @@ test('automatic tasks may only use the proposals their playbook lists (source.to
     assert.equal(ok.proposal.id, 'p-inspection_reschedule')
     assert.equal(env.api.callsTo('/bridge/v1/proposals', 'POST').at(-1).headers['x-delegation-token'], 'dlg-eq-U200-1')
     await assert.rejects(env.tools.get('facility_propose_repair').execute({ equipmentId: 'eq-2' }, auto),
-      /facility_propose_repair: not allowed in an automatic task — only facility_propose_reschedule may propose there/)
+      why(/facility_propose_repair: not allowed in an automatic task — only facility_propose_reschedule may propose there/))
     assert.equal(env.api.callsTo('/bridge/v1/proposals').length, 1)
   } finally {
     await env.api.close()
@@ -49,7 +49,7 @@ test('automatic tasks may only use the proposals their playbook lists (source.to
 test('a task without source.tools gets the fallback (none by default; unattendedDefaultTools); disabled tasks and other applications do not count', async () => {
   const none = await setup([{ id: 'screen-made', sessionId: 'auto-1', enabled: true }])
   try {
-    await assert.rejects(none.tools.get('facility_propose_reschedule').execute({ equipmentId: 'eq-2', dueOn: '2026-11-05' }, auto), /only \(none\) may propose there/)
+    await assert.rejects(none.tools.get('facility_propose_reschedule').execute({ equipmentId: 'eq-2', dueOn: '2026-11-05' }, auto), why(/only \(none\) may propose there/))
   } finally {
     await none.api.close()
   }
@@ -76,8 +76,8 @@ test('unattended delegation can come from the registry entry (delegation.unatten
   try {
     assert.equal((await env.tools.get('facility_list_equipment').execute({}, auto)).ok, true)
     assert.deepEqual(env.api.callsTo('/bridge/v1/delegations')[0].body, { source: { platform: 'line', userId: 'U100' } })
-    await assert.rejects(env.tools.get('facility_list_equipment').execute({}, exec('auto-other')), /no IM sender/)
-    await assert.rejects(env.tools.get('facility_list_equipment').execute({}, exec('not-a-task')), /no IM sender/)
+    await assert.rejects(env.tools.get('facility_list_equipment').execute({}, exec('auto-other')), why(/no IM sender/))
+    await assert.rejects(env.tools.get('facility_list_equipment').execute({}, exec('not-a-task')), why(/no IM sender/))
   } finally {
     await env.api.close()
   }
@@ -90,7 +90,7 @@ test('unattendedTools caps the proposals of automatic tasks (in its order); a pr
   try {
     assert.equal((await env.tools.get('facility_propose_repair').execute({ equipmentId: 'eq-2' }, auto)).ok, true)
     await assert.rejects(env.tools.get('facility_propose_reschedule').execute({ equipmentId: 'eq-2', dueOn: '2026-11-05' }, auto),
-      /facility_propose_reschedule: not allowed in an automatic task — only facility_propose_repair may propose there/)
+      why(/facility_propose_reschedule: not allowed in an automatic task — only facility_propose_repair may propose there/))
   } finally {
     await env.api.close()
   }

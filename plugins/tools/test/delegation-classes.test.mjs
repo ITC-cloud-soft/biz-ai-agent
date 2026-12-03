@@ -5,7 +5,7 @@
 //  - 提案は従来どおり、その会話のタスクの source.tools に挙がったものだけ
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { equipmentApi, exec, identityFor, load, registryFor } from './env.mjs'
+import { equipmentApi, exec, identityFor, load, registryFor, why } from './env.mjs'
 
 const auto = exec('auto-1')
 const PLAN = { platform: 'line', userId: 'U200' }
@@ -65,17 +65,17 @@ test('<class>=each: each run proposes under the delegation the business system i
     await env.tools.get('facility_list_overdue').execute({}, auto)
     assert.equal(env.api.callsTo('/api/inspections/overdue').at(-1).headers['x-delegation-token'], 'dlg-ev-42')
     // a playbook's proposal limit still applies to per-person runs
-    await assert.rejects(env.tools.get('facility_propose_repair')?.execute({ equipmentId: 'eq-2' }, auto) ?? Promise.reject(new Error('not registered: fine')), /not allowed in an automatic task|not registered/)
+    await assert.rejects(env.tools.get('facility_propose_repair')?.execute({ equipmentId: 'eq-2' }, auto) ?? Promise.reject(new Error('not registered: fine')), why(/not allowed in an automatic task|not registered/))
     run.current = runOf('pb_each', 43, 'inspector=each')
-    await assert.rejects(env.tools.get('facility_list_overdue').execute({}, auto), /issues no delegation for the event that started this automatic task \(event_delegation_refused\)/)
+    await assert.rejects(env.tools.get('facility_list_overdue').execute({}, auto), why(/issues no delegation for the event that started this automatic task \(event_delegation_refused\)/))
     run.current = null
-    await assert.rejects(env.tools.get('facility_list_overdue').execute({}, auto), /acts only during one of its triggered runs/)
+    await assert.rejects(env.tools.get('facility_list_overdue').execute({}, auto), why(/acts only during one of its triggered runs/))
   } finally {
     await env.api.close()
   }
   const off = await setup({ tasks: [task('pb_each', 'inspector=each')], run: { current: runOf('pb_each', 41, 'inspector=each') }, config: { unattendedPolicy: 'delegate', unattendedOnBehalfOf: { platform: 'feishu', userId: 'U100' } } })
   try {
-    await assert.rejects(off.tools.get('facility_list_overdue').execute({}, auto), /per-person delegation of "inspector" is not enabled/)
+    await assert.rejects(off.tools.get('facility_list_overdue').execute({}, auto), why(/per-person delegation of "inspector" is not enabled/))
     assert.equal(off.api.callsTo('/bridge/v1/delegations').length, 0)
   } finally {
     await off.api.close()
@@ -102,7 +102,7 @@ test('the registry entry\'s delegation (bridge-apps) may carry unattendedDelegat
     config: { applications: { 'equipment-inspection': { unattendedPolicy: 'deny' } } },
   })
   try {
-    await assert.rejects(denied.tools.get('facility_list_overdue').execute({}, auto), /no IM sender/)
+    await assert.rejects(denied.tools.get('facility_list_overdue').execute({}, auto), why(/no IM sender/))
   } finally {
     await denied.api.close()
   }

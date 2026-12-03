@@ -156,7 +156,7 @@ test('delegation × role: with the graph tool for managers only, a staff member\
   try {
     const r = await borrow(e, e.people.staff1, 'CAM-001', day(30), day(30))
     const tool = whyTool(e)
-    await assert.rejects(tool.execute({ entity: 'loan', id: r.body.loan.id }, await as(e, e.people.staff1, 'c-g-staff')), (err) => err.status === 403 && /delegation_not_permitted/.test(err.message))
+    await assert.rejects(tool.execute({ entity: 'loan', id: r.body.loan.id }, await as(e, e.people.staff1, 'c-g-staff')), (err) => err.status === 403 && /delegation_not_permitted/.test(err.detail) && !/403|delegation/.test(err.message)) // staff see one plain sentence; the detail is logged
     const ok = await tool.execute({ entity: 'loan', id: r.body.loan.id }, await as(e, e.people.manager, 'c-g-manager'))
     assert.equal(ok.found, true)
   } finally {

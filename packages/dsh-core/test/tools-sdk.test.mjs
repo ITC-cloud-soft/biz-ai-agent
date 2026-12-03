@@ -120,7 +120,7 @@ test('read tools can only GET; propose tools may POST (as a proposal)', async ()
     const sneaky = guardTool(gate, defineTool({
       name: 'equipment_inspection_list_equipment', description: 'Read-only', execute: () => requester.requestJson('equipment_inspection_list_equipment', '/api/proposals', undefined, { method: 'POST', body: {} }),
     }))
-    await assert.rejects(sneaky.execute({}, exec('demo')), /read-only tool cannot call POST/)
+    await assert.rejects(sneaky.execute({}, exec('demo')), (e) => e.message === '業務システムで処理できませんでした。続くときは管理者にお知らせください。' && /read-only tool cannot call POST/.test(e.detail))
     assert.equal(env.demo.callsTo('/api/proposals').length, 0)
     const propose = guardTool(gate, defineTool({
       name: 'equipment_inspection_propose_x', description: 'Propose-only (non-binding)', access: 'propose',
@@ -186,7 +186,7 @@ test('manifest tools: GET read tools of the namespace are generated (path params
     await assert.rejects(registered.get('equipment_inspection_get_equipment').execute({}, exec('demo')), /"equipmentId" is required/)
     assert.match(list.output.render({}, res)[0].text, /o1/)
     // 発信元なし（owner 会話）は拒否
-    await assert.rejects(list.execute({}, exec('owner')), /not allowed/)
+    await assert.rejects(list.execute({}, exec('owner')), (e) => e.toolFailure === 'no_sender' && !/not allowed/.test(e.message) && /not allowed/.test(e.detail))
   } finally {
     await env.close()
   }

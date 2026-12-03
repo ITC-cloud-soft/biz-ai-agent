@@ -195,7 +195,7 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # once: the vendor forks' own dependencies
 npm run test:quick          # a short subset in about a minute
-npm test                    # every package, plugin and example: 1270 tests, 0 fail, 5 to 9 minutes (a few skip without PostgreSQL / MySQL)
+npm test                    # every package, plugin and example: about 1,300 tests, 0 fail, 4 to 9 minutes (a few skip without PostgreSQL / MySQL)
 npm run e2e                 # the pilot on a REAL DSH with a mock model and a mock LINE: 15 / 15 PASS
 ```
 

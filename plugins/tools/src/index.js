@@ -134,7 +134,7 @@ export function unattendedScope(tool, allowed) {
       if (currentPrincipal()?.unattended) {
         const permitted = await allowed(sessionIdOf(exec))
         if (!permitted.has(tool.name)) {
-          throw new Error(`${tool.name}: not allowed in an automatic task — only ${[...permitted].join(' / ') || '(none)'} may propose there`)
+          throw Object.assign(new Error(`${tool.name}: not allowed in an automatic task — only ${[...permitted].join(' / ') || '(none)'} may propose there`), { denial: 'forbidden' })
         }
       }
       return run.call(tool, input, exec)
@@ -319,7 +319,7 @@ export function apply(ctx, config = {}) {
     const write = access === 'propose'
     const open = access === 'open'
     if (write) kit.proposeTools.add(tool.name)
-    const wrapped = guardTool(kit.gate, write ? unattendedScope(tool, kit.allowed) : tool, { write, open })
+    const wrapped = guardTool(kit.gate, write ? unattendedScope(tool, kit.allowed) : tool, { write, open, application: kit.application, logger })
     ctx.tools.register(wrapped)
     kit.names.add(tool.name)
     registered.push({ application: app.id, name: tool.name, access, generated })

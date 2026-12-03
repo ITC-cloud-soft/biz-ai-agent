@@ -9,6 +9,18 @@ export const EXAMPLE_MODULE = '@dsh-bridge/plugin-tools/examples/equipment-inspe
 export const exec = (sessionId) => ({ agent: { session: { id: sessionId } } })
 export const linked = (userId, extra = {}) => ({ source: makeSource({ userId, ...extra }), linked: true, user: { id: `emp-${userId}`, role: 'inspector' } })
 
+// what must never reach the model (and so the person) when a tool fails: HTTP codes, error codes, paths, gate wording, application ids
+const RAW = /HTTP \d{3}|\b[a-z]+_[a-z_]+\b|\/api\/|\/bridge\/v1|not allowed|application "|could not/
+/**
+ * assert.rejects validator: the technical reason (the tool error's `detail`, logged; or the message of an error the tool kept,
+ * e.g. about its arguments) matches `re`; a translated tool error (toolFailure) shows the model only a plain sentence.
+ */
+export const why = (re) => (error) => {
+  if (!re.test(error?.detail ?? error?.message)) throw new Error(`expected ${re} in ${JSON.stringify(error?.detail ?? error?.message)}`)
+  if (error?.toolFailure && RAW.test(error.message)) throw new Error(`raw error shown to the model: ${JSON.stringify(error.message)}`)
+  return true
+}
+
 /**
  * 設備点検の業務 API（Bridge v1 ＋業務の GET）。delegations は linkedUsers の IM ユーザーだけに発行する。
  * @param {object} [options]

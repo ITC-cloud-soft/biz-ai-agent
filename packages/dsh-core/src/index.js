@@ -54,6 +54,7 @@ export {
   localeOf, timeZoneOf, messagesOf, replyLanguageOf,
 } from './messages.js'
 export { createLinkGuard, routePattern, DEFAULT_LINK_REPLACEMENT, linkReplacement } from './link-guard.js'
+export { TOOL_ERROR_KINDS, TOOL_ERROR_MESSAGES, classifyToolError, toolErrorSentence, toolFailure, scrubRawErrors } from './tool-errors.js'
 export { helpToolSpec, toHelpResult, renderHelp, HELP_RULES_JA, HELP_RULES, helpRules } from './help-tool.js'
 export {
   loadSchemastery, cfg, makeLogger, whenServices, onDispose, objectSchema, openDomain, backoffDelay, normalizeText,

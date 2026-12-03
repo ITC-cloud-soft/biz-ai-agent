@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { inject, name, sessionIdOf } from '../src/index.js'
 import { makeSource, startFakeApi } from './helpers.mjs'
-import { equipmentApi, exec, identityFor, linked, load, registryFor } from './env.mjs'
+import { equipmentApi, exec, identityFor, linked, load, registryFor, why } from './env.mjs'
 
 const PROPOSE = { equipmentId: 'eq-2', dueOn: '2026-11-05' }
 
@@ -75,13 +75,13 @@ test('unlinked sender and owner session are denied by default (no business call)
     const { tools } = await load({ registry: registryFor(api), identity: identityFor({ unlinked: { source: makeSource({ userId: 'U9' }), linked: false } }) })
     await assert.rejects(
       () => tools.get('facility_list_equipment').execute({}, exec('unlinked')),
-      /facility_list_equipment: not allowed — the sender of this conversation is not linked/,
+      why(/facility_list_equipment: not allowed — the sender of this conversation is not linked/),
     )
     await assert.rejects(
       () => tools.get('facility_list_equipment').execute({}, exec('owner-web')),
-      /no IM sender.*linking an account does not enable this conversation/,
+      why(/no IM sender.*linking an account does not enable this conversation/),
     )
-    await assert.rejects(() => tools.get('facility_list_equipment').execute({}), /not allowed/)
+    await assert.rejects(() => tools.get('facility_list_equipment').execute({}), why(/not allowed/))
     assert.equal(api.callsTo('/api/equipment').length, 0)
     assert.equal(api.callsTo('/bridge/v1/delegations').length, 0)
   } finally {
@@ -98,7 +98,7 @@ test('unlinkedPolicy ai-readonly: reads run as the ai principal, proposals stay 
     const call = api.callsTo('/api/equipment')[0]
     assert.equal(call.headers['x-service-token'], 'svc')
     assert.equal(call.headers['x-delegation-token'], undefined)
-    await assert.rejects(() => tools.get('facility_propose_reschedule').execute(PROPOSE, exec('owner-web')), /not allowed/)
+    await assert.rejects(() => tools.get('facility_propose_reschedule').execute(PROPOSE, exec('owner-web')), why(/not allowed/))
     assert.equal(api.callsTo('/bridge/v1/proposals').length, 0)
   } finally {
     await api.close()
@@ -124,7 +124,7 @@ test('delegation 404 identity_not_linked invalidates the cached identity and den
   try {
     const identity = identityFor({ s1: linked('U100') })
     const { tools } = await load({ registry: registryFor(api), identity })
-    await assert.rejects(() => tools.get('facility_list_equipment').execute({}, exec('s1')), /no longer linked/)
+    await assert.rejects(() => tools.get('facility_list_equipment').execute({}, exec('s1')), why(/no longer linked/))
     assert.deepEqual(identity.invalidated, ['U100'])
     assert.equal(api.callsTo('/api/equipment').length, 0)
   } finally {
@@ -137,7 +137,7 @@ test('an open tool (health) needs no identity; a missing bridge-identity service
   try {
     const { tools } = await load({ registry: registryFor(api) })
     assert.deepEqual((await tools.get('facility_health').execute({}, exec('x'))).data, { ok: true, protocol: 1, version: '1.0.0' })
-    await assert.rejects(() => tools.get('facility_list_equipment').execute({}, exec('x')), /not allowed/)
+    await assert.rejects(() => tools.get('facility_list_equipment').execute({}, exec('x')), why(/not allowed/))
   } finally {
     await api.close()
   }
@@ -147,7 +147,7 @@ test('identity lookup failure is a clear tool error', async () => {
   const api = await equipmentApi()
   try {
     const { tools } = await load({ registry: registryFor(api), identity: { forSession: async () => { throw new Error('business API down') } } })
-    await assert.rejects(() => tools.get('facility_list_equipment').execute({}, exec('s1')), /could not verify the sender.*business API down/)
+    await assert.rejects(() => tools.get('facility_list_equipment').execute({}, exec('s1')), why(/could not verify the sender.*business API down/))
   } finally {
     await api.close()
   }
@@ -184,7 +184,7 @@ test('role-limited proposals: 403 delegation_not_permitted surfaces clearly (no 
   })
   try {
     const { tools } = await load({ registry: registryFor(api), identity: identityFor({ s1: linked('U100') }) })
-    await assert.rejects(() => tools.get('facility_propose_reschedule').execute(PROPOSE, exec('s1')), /HTTP 403 \(delegation_not_permitted\)/)
+    await assert.rejects(() => tools.get('facility_propose_reschedule').execute(PROPOSE, exec('s1')), why(/HTTP 403 \(delegation_not_permitted\)/))
     assert.equal(api.callsTo('/bridge/v1/proposals').length, 1)
   } finally {
     await api.close()
@@ -212,7 +212,7 @@ test('sns_identity.unlinked: bridge-identity notifies and the cached delegation 
     // 本人の解除 → token を捨て、以後は bridge-identity の判定（未連携）で拒否
     identity.listeners[0]({ userId: 'emp-U100', platform: 'slack', sources: [] })
     current = { source: makeSource({ userId: 'U100' }), linked: false }
-    await assert.rejects(() => list.execute({}, exec('s1')), /not linked/)
+    await assert.rejects(() => list.execute({}, exec('s1')), why(/not linked/))
     // 再連携後は新しい token を取り直す（古い token を使い回さない）
     current = linked('U100')
     await list.execute({}, exec('s1'))
@@ -241,7 +241,7 @@ test('without bridge-apps: the plugin config is one application (v1 paths); hand
     assert.equal(api.callsTo('/api/inspections/overdue')[0].headers['x-delegation-token'], 'dlg-eq-U100-1')
     await assert.rejects(service.register(null, () => [{ name: 'other_tool', description: 'x', execute: async () => ({}) }]).then((n) => {
       if (!n.length) throw new Error('outside the namespace: not registered')
-    }), /not registered/)
+    }), why(/not registered/))
   } finally {
     await api.close()
   }
@@ -253,11 +253,11 @@ test('toolKind / denyHints: the wording of a refusal is configurable (top level 
     const identity = identityFor({ unlinked: { source: makeSource({ userId: 'U9' }), linked: false } })
     const top = await load({ registry: registryFor(api), identity, config: { toolKind: 'facility tools', denyHints: { linked: 'link in the facility web (設定).' } } })
     await assert.rejects(() => top.tools.get('facility_list_equipment').execute({}, exec('unlinked')),
-      /not allowed — the sender of this conversation is not linked to an employee\. facility tools run only on behalf of a linked employee; link in the facility web \(設定\)\.$/)
+      why(/not allowed — the sender of this conversation is not linked to an employee\. facility tools run only on behalf of a linked employee; link in the facility web \(設定\)\.$/))
     const perApp = await load({ registry: registryFor(api), identity, config: { applications: { 'equipment-inspection': { toolKind: 'inspection tools', denyHints: { noSender: 'ask from IM.' } } } } })
-    await assert.rejects(() => perApp.tools.get('facility_list_equipment').execute({}, exec('owner-web')), /inspection tools run only on behalf of a linked employee; ask from IM\.$/)
+    await assert.rejects(() => perApp.tools.get('facility_list_equipment').execute({}, exec('owner-web')), why(/inspection tools run only on behalf of a linked employee; ask from IM\.$/))
     const byDefault = await load({ registry: registryFor(api), identity })
-    await assert.rejects(() => byDefault.tools.get('facility_list_equipment').execute({}, exec('unlinked')), /設備点検 tools run only on behalf of a linked employee; the employee can link/)
+    await assert.rejects(() => byDefault.tools.get('facility_list_equipment').execute({}, exec('unlinked')), why(/設備点検 tools run only on behalf of a linked employee; the employee can link/))
   } finally {
     await api.close()
   }

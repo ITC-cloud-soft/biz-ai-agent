@@ -41,11 +41,18 @@ leaves it running on port 8787 so you can change rows with any SQLite client and
 
 1. Copy [`examples/requests.table-bridge.yaml`](examples/requests.table-bridge.yaml) next to your database as `table-bridge.yaml`
    and change the table name, the columns and the status values.
-2. Set two secrets (24+ characters each) — the DSH uses the first, your web BFF the second:
+2. Set two secrets (24+ characters each) — the DSH uses the first, your web BFF the second. Node prints one (no openssl needed):
 
    ```sh
-   export TABLE_BRIDGE_SERVICE_TOKEN=$(openssl rand -hex 24)
-   export TABLE_BRIDGE_BFF_SECRET=$(openssl rand -hex 24)
+   # bash / zsh (macOS, Linux, WSL, Git Bash)
+   export TABLE_BRIDGE_SERVICE_TOKEN=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+   export TABLE_BRIDGE_BFF_SECRET=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))")
+   ```
+
+   ```powershell
+   # Windows PowerShell
+   $env:TABLE_BRIDGE_SERVICE_TOKEN = node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+   $env:TABLE_BRIDGE_BFF_SECRET = node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
    ```
 
 3. Add the people (their password comes from an environment variable, never an argument). `--ref` is how the table's people
@@ -101,16 +108,33 @@ read / propose tools and a daily report of row counts per status.
 
 ## Connect the AI
 
-List it in the DSH application registry (`bridge-apps` of `@dsh-bridge/dsh-core`) like any Bridge v1 system:
+List it in the DSH application registry like any Bridge v1 system. The registry is the `bridge-apps` entry
+(`@dsh-bridge/dsh-core`) in your DSH **product profile's `cordis.patch.yml`** (a copy of [`profile/template/`](../../profile/README.md),
+installed into an isolated DSH home by `profile/scripts/install.mjs`):
 
 ```yaml
-applications:
-  - id: requests                       # = system.id
-    apiUrl: http://127.0.0.1:8787
-    serviceTokenEnv: TABLE_BRIDGE_SERVICE_TOKEN
-    manifestUrl: /bridge/v1/manifest
-    generateTools: true                # the read / propose tools come from the manifest
+- id: bridge-apps
+  name: '@dsh-bridge/dsh-core'
+  config:
+    applications:
+      - id: requests                       # = system.id
+        name: Requests                     # = system.name
+        namespace: request                 # = the table's entity: table-bridge names its tools request_list, request_get, …
+        default: true
+        paths: v1
+        apiUrl: http://127.0.0.1:8787
+        serviceTokenEnv: TABLE_BRIDGE_SERVICE_TOKEN   # the same value table-bridge runs with; never the token itself here
+        manifestUrl: /bridge/v1/manifest
+        generateTools: true                # the read tools come from the manifest
+        bots: []
 ```
+
+A ready profile for this example is in [`dsh-profile/`](dsh-profile) (the template with this entry filled in; check it with
+`node profile/scripts/check.mjs packages/table-bridge/dsh-profile/cordis.patch.yml`). Step by step, from installing DSH to the first
+message in your chat: [docs/QUICKSTART_DSH.md](../../docs/QUICKSTART_DSH.md).
+
+The read tools (`request_list`, `request_get`) are generated. The propose tool (`request_propose_status`, `access: propose`) is
+not generated: hand-written tools are loaded with `toolModules` of `bridge-tools` ([plugins/tools](../../plugins/tools/README.md)).
 
 For dsh-superagent, add the same system to [`plugins/superagent-source`](../../plugins/superagent-source) (`applications`, or the
 registry above): the Source reads `GET /bridge/v1/events` (internal approval events are filtered), and the agent's replies come back

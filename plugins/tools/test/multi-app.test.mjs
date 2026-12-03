@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { makeSource } from './helpers.mjs'
-import { equipmentApi, exec, load, registryFor } from './env.mjs'
+import { equipmentApi, exec, load, registryFor, why } from './env.mjs'
 
 const bookingTools = (kit) => [
   kit.defineTool({
@@ -79,9 +79,9 @@ test('a conversation of the other application\'s bot cannot use the tools (no de
     env.sessions.set('s-booking', makeSource({ botId: 'S2', userId: 'U100' }))
     await assert.rejects(
       env.tools.get('facility_list_equipment').execute({}, exec('s-booking')),
-      /facility_list_equipment: not allowed — this conversation belongs to application "facility-booking", not "equipment-inspection"/,
+      why(/facility_list_equipment: not allowed — this conversation belongs to application "facility-booking", not "equipment-inspection"/),
     )
-    await assert.rejects(env.tools.get('facility_propose_reschedule').execute({ equipmentId: 'eq-1', dueOn: '2026-11-05' }, exec('s-booking')), /facility-booking/)
+    await assert.rejects(env.tools.get('facility_propose_reschedule').execute({ equipmentId: 'eq-1', dueOn: '2026-11-05' }, exec('s-booking')), why(/facility-booking/))
     const business = (m) => m.calls.filter((c) => c.path !== '/bridge/v1/connectors/catalog') // the catalog is read with the service token only
     assert.equal(business(env.eq).length + business(env.booking).length, 0)
   } finally {

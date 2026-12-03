@@ -3,10 +3,12 @@
 // profile (profile/template made into a product profile) + the framework plugins on a real DeepSeek Harness (DSH), with
 // the scripted model and the mock LINE of @dsh-bridge/testing. Nothing real: fictional data, test secrets per run.
 //
-//   node examples/purchase-requests/demo/run.mjs [--lang en|ja|zh|all] [--keep] [--reuse-home]
+//   node examples/purchase-requests/demo/run.mjs [--lang en|ja|zh|all] [--keep] [--reuse-home] [--update-view]
+//   pnpm demo:en | pnpm demo:zh | pnpm demo:ja      (the root package's shortcuts for one language)
 //
-// Three moments, each checked (PASS / FAIL) and written to demo-view/transcript.<lang>.json (what the people did and what
-// DSH sent them through the mock LINE API, as it was sent; no ids, tokens, hosts or ports):
+// Three moments, each checked (PASS / FAIL) and printed as a chat story (what the people did and what DSH sent them through
+// the mock LINE API, as it was sent; no ids, tokens, hosts or ports). The transcript is written to demo/.work/transcript.<lang>.json;
+// --update-view writes it to demo-view/transcript.<lang>.json instead (the source of the browser replay and the GIF):
 //   1. a request has waited 3 days → the business system (scanUnanswered) emits purchase.unanswered + approval.requested →
 //      bridge-events → bridge-notify / bridge-approvals → ONLY the approver it names gets the notice and the card
 //      [Approve] [Reject] (the other approver, the requester and the other staff member get nothing);
@@ -44,6 +46,7 @@ const VIEW = join(EXAMPLE, 'demo-view')
 const argv = process.argv.slice(2)
 const KEEP = argv.includes('--keep')
 const REUSE_HOME = argv.includes('--reuse-home')
+const UPDATE_VIEW = argv.includes('--update-view')
 const langArg = argv.includes('--lang') ? argv[argv.indexOf('--lang') + 1] : 'all'
 const LANGS = langArg === 'all' ? ['en', 'ja', 'zh'] : [langArg]
 if (!LANGS.every((l) => SCRIPTS[l])) { console.error(`--lang must be en, ja, zh or all (got ${langArg})`); process.exit(2) }
@@ -170,6 +173,61 @@ function cardOf(message) {
   }
 }
 const viewOf = (messages) => (messages ?? []).map((msg) => (msg.type === 'text' ? { kind: 'text', text: msg.text } : msg.type === 'flex' ? cardOf(msg) : { kind: msg.type }))
+// the conversation as a newcomer reads it: who received what, who did what, what the business system recorded
+const STORY = {
+  en: {
+    title: 'the conversation', business: 'business system', system: 'system', updated: 'card updated', tap: (l) => `taps [${l}]`,
+    who: { approver: 'Approver', requester: 'Requester', other: 'Another employee' },
+    note: {
+      waited: (f) => `${f.requestNo} has waited ${f.days} days`,
+      recorded: (f) => `recorded: ${f.requestNo} ${f.status} (channel ${f.channel})`,
+      'own-rights': (f) => `read with the requester's own delegation: ${f.reads.join(', ')}`,
+      refused: (f) => `read with that employee's own delegation: ${f.reads.join(', ')} → not visible to them`,
+    },
+  },
+  zh: {
+    title: '对话', business: '业务系统', system: '系统', updated: '卡片已更新', tap: (l) => `点了 [${l}]`,
+    who: { approver: '审批人', requester: '申请人', other: '另一位员工' },
+    note: {
+      waited: (f) => `${f.requestNo} 已经等了 ${f.days} 天`,
+      recorded: (f) => `已记录：${f.requestNo} ${f.status}（渠道 ${f.channel}）`,
+      'own-rights': (f) => `用申请人本人的委托读取：${f.reads.join('、')}`,
+      refused: (f) => `用这位员工本人的委托读取：${f.reads.join('、')} → 对他不可见`,
+    },
+  },
+  ja: {
+    title: '会話', business: '業務システム', system: 'システム', updated: 'カードを更新', tap: (l) => `［${l}］をタップ`,
+    who: { approver: '承認者', requester: '申請者', other: '別の社員' },
+    note: {
+      waited: (f) => `${f.requestNo} が ${f.days} 日止まっている`,
+      recorded: (f) => `記録：${f.requestNo} ${f.status}（チャネル ${f.channel}）`,
+      'own-rights': (f) => `申請者本人の委任で読む：${f.reads.join('、')}`,
+      refused: (f) => `その社員本人の委任で読む：${f.reads.join('、')} → その人には見えない`,
+    },
+  },
+}
+function printStory(transcript) {
+  const L = STORY[transcript.lang] ?? STORY.en
+  const indent = (text) => String(text ?? '').split('\n').join('\n      ')
+  console.log(`\n── ${L.title} (${transcript.lang}) ──`)
+  for (const e of transcript.timeline) {
+    const name = L.who[e.chat] ?? e.chat
+    if (e.from === 'business') console.log(`  · [${L.business}] ${L.note[e.note]?.(e.facts) ?? e.note}`)
+    else if (e.from === 'person') console.log(`  ${name} → ${e.kind === 'tap' ? L.tap(e.label) : `"${e.text}"`}`)
+    else {
+      const by = e.from === 'ai' ? 'AI' : L.system
+      for (const msg of e.messages ?? []) {
+        if (msg.kind === 'text') console.log(`  ${name} ← ${by}: ${indent(msg.text)}`)
+        else if (msg.kind === 'card') {
+          const fields = (msg.fields ?? []).map((f) => `${f.label}: ${f.value}`).join(' · ')
+          const buttons = (msg.buttons ?? []).map((b) => `[${b.label}]`).join(' ')
+          console.log(`  ${name} ← ${by}${e.update ? ` (${L.updated})` : ''}: ${msg.title}${fields ? `\n      ${fields}` : ''}${msg.text ? `\n      ${indent(msg.text)}` : ''}${buttons ? `\n      ${buttons}` : ''}`)
+        } else console.log(`  ${name} ← ${by}: (${msg.kind})`)
+      }
+    }
+  }
+  console.log('')
+}
 const plain = (entry) => (entry?.messages ?? []).map((msg) => (msg.type === 'text' ? msg.text : msg.type === 'flex' ? [msg.altText, ...flexSummary(msg).texts].join('\n') : '')).join('\n')
 
 async function runLanguage(lang) {
@@ -356,8 +414,10 @@ async function runLanguage(lang) {
       systemName: m.systemName, requestNo: no, ok: results.every((r) => r.status === 'pass'), checks: results.map(({ step, status }) => ({ step, status })),
       timeline: timeline.sort((a, b) => a.at - b.at).map(({ at, replyToken, ...rest }) => ({ t: at - storyStart, ...rest })),
     }
-    mkdirSync(VIEW, { recursive: true })
-    writeFileSync(join(VIEW, `transcript.${lang}.json`), `${redact(JSON.stringify(transcript, null, 2))}\n`, 'utf8')
+    printStory(transcript)
+    const viewDir = UPDATE_VIEW ? VIEW : WORK
+    mkdirSync(viewDir, { recursive: true })
+    writeFileSync(join(viewDir, `transcript.${lang}.json`), `${redact(JSON.stringify(transcript, null, 2))}\n`, 'utf8')
     writeFileSync(join(WORK, `result.${lang}.json`), `${redact(JSON.stringify({ results, llmRequests: llm.requests.length }, null, 2))}\n`, 'utf8')
     const whoIs = (id) => Object.keys(LINE).find((k) => LINE[k] === id) ?? id
     writeFileSync(join(WORK, `line-api.${lang}.json`), `${redact(JSON.stringify(line.log.map((e) => ({ ...e, ...(e.to ? { to: whoIs(e.to) } : {}) })), null, 2))}\n`, 'utf8')
@@ -373,5 +433,5 @@ async function runLanguage(lang) {
 
 let ok = true
 for (const lang of LANGS) ok = (await runLanguage(lang)) && ok
-console.log(ok ? `\nall checks passed (${LANGS.join(', ')}) → ${VIEW}` : '\nsome checks FAILED')
+console.log(ok ? `\nall checks passed (${LANGS.join(', ')})${UPDATE_VIEW ? ` → ${VIEW}` : ''}` : '\nsome checks FAILED')
 process.exit(ok ? 0 : 1)
