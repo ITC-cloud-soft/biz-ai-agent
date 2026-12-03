@@ -12,11 +12,23 @@
 
 **把任何 IT 系统变成 AI agent —— 一个业务系统 + 一个 DSH = 一个 AI 员工。**
 
-> **这个仓库是用 AI 编程工具造 agent 的起点。** 核心插件在 **[Biz AI（ITC-cloud-soft/biz-ai）](https://github.com/ITC-cloud-soft/biz-ai)**，这里是拷入的副本。
-> ⭐ 如果觉得有用，请到 **[Biz AI 点 Star](https://github.com/ITC-cloud-soft/biz-ai)** —— Star 请点在那边，这能帮其他 DSH 开发者找到它。
+**它是什么：** 一个你 clone 下来、用来给公司造 AI agent 的 Node.js 项目。用 Claude Code 或 Codex 打开它，用自己的话描述业务，
+AI 就会用这个框架把 agent 造出来并测试好。造出来的 agent 以一组插件的形式运行在
+[DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek 的 agent 运行环境）上，**按每位员工本人的权限**回答。
+
+| | |
+|---|---|
+| **DeepSeek Harness（DSH）** | DeepSeek 的 agent 运行环境：agent、模型、聊天工具连接、插件。需要另外安装；`npm run e2e` 会自动下载一份本地副本。 |
+| [**Biz AI**](https://github.com/ITC-cloud-soft/biz-ai) | 让 agent 能在业务系统里干活的 DSH 插件和 Bridge v1 协议（通知、审批、按提问者权限调用的工具）。已经拷进本仓库，不用另外装。 |
+| **biz-ai-agent**（本仓库） | Biz AI + 按个人权限回答公司文档问题 + 「这件事为什么发给我？」 + 设置画面 + 给 AI 编程工具照着做的 **agent-builder skill** |
+
+**不装 DSH，2 分钟看懂核心：** 两位员工问同一个问题，经理能看到「审批上限」那一节，普通员工看不到 —— [自己试试](#不装-dsh2-分钟看懂核心)。
+
+⭐ 如果觉得有用，请给它所基于的框架 **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** 点个 Star —— 这能帮其他 DSH 开发者找到它。
 
 ▶ **[在浏览器里直接看 Biz AI —— 无需安装](https://biz-ai.myaiportal.net/zh/demo/speaks-first-zh.html)**
 
+[2 分钟看懂核心](#不装-dsh2-分钟看懂核心) ·
 [用 AI 编程工具造 agent](#用-ai-编程工具造-agent) ·
 [快速开始](#快速开始) ·
 [使用手册](docs/MANUAL.md) · [幻灯片](docs/MANUAL.pptx) ·
@@ -37,9 +49,38 @@ SNS）里工作的 AI 员工：**以员工本人的权限**根据公司文档回
 | 部分 | 内容 |
 |---|---|
 | **Biz AI**（从 [biz-ai](https://github.com/ITC-cloud-soft/biz-ai) 拷入；包名 `@dsh-bridge/*`，fork 为 `@care/*`） | 业务系统一侧的 Bridge v1 和 server-kit；DSH（DeepSeek Harness）上的 AI 面：SNS 身份连携和连携码、业务工具、事件、通知、审批、长期记忆、AI 员工资料、文档读取、Web 助手；13 种 SNS 的 IM 网关 dsh-im；web-kit；DSH 网关；产品 profile；测试工具 |
-| **agent 层**（本仓库自己的） | 按权限的**知识**（以提问者的权限检索，出处是业务画面）、**图谱**（"这件事为什么发给我？"）、**设置插件** `/agent-settings`（模型、文档、检索方式 BM25F / RAG / 知识图谱、SNS 审批和报告）、员工本人的 SNS 连携页 `/me/sns`、登录页、两个示例系统和 **agent-builder skill** |
+| **agent 层**（本仓库自己的） | 按权限的**知识**（以提问者的权限检索，出处是业务画面）、**图谱**（"这件事为什么发给我？"）、**设置插件** `/agent-settings`（模型、文档、检索方式 BM25F / RAG / 知识图谱、SNS 审批和报告）、员工本人的 SNS 连携页 `/me/sns`、登录页、示例系统和 **agent-builder skill** |
 
 **模型可以自己选。** DeepSeek 只是默认值。对话模型在 DSH 的 Models 页面设置，可选 OpenAI、Azure OpenAI、Anthropic、DeepSeek、OpenAI 兼容网关或自建服务器（vLLM 等），由 DSH 自带的 `dsh-llm-pi-ai` 适配器连接。默认的检索（BM25F）不用模型；RAG 和知识图谱可以接任何 OpenAI 兼容或 Azure OpenAI 端点。
+
+## 不装 DSH，2 分钟看懂核心
+
+不需要 DSH、模型、数据库和聊天账号，只要 Node.js 22.19+ 和 npm：
+
+```sh
+git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
+npm install
+node examples/leave-requests-knowledge/dev/try-search.mjs
+```
+
+```text
+Question: "how many consecutive days can a manager approve"
+
+manager (manager) gets:
+  · Leave policy › Approval rules for managers
+      A manager may approve up to 10 consecutive working days. Longer requests also need an administrator's approval…
+  · Leave policy › How to request leave
+      …
+
+staff1 (staff member) gets:
+  · Leave policy › How to request leave
+      …
+  · Leave policy › Sick leave
+      …
+```
+
+同一个问题、同一个索引：每个人得到的只有自己能看的内容；AI 员工检索时也一样，用的是提问者本人的委托。
+文档都是虚构的（[`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)）。想点开画面看看，见[快速开始](#快速开始)。
 
 ## 核心思想
 
@@ -138,7 +179,8 @@ PATH 上的 **pnpm**。不需要数据库、API key 和聊天账号。
 git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 第一次：vendor 里 fork 的依赖
-npm test                    # 全部包、插件、示例：约 900 个测试，0 失败（没有 PostgreSQL / MySQL 时有几个 skip）
+npm run test:quick          # 约 1 分钟跑完的一小部分
+npm test                    # 全部包、插件、示例：1264 个测试，0 失败，Windows 上约 9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
 npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点：15 / 15 PASS
 ```
 

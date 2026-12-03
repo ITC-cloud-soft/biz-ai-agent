@@ -2,11 +2,11 @@
 
 **English** · [简体中文](MANUAL.md)
 
-> Version: 2026-11-17 · matches biz-ai-agent `main` (the copied Biz AI framework comes from commit `0dc5bfa`, see [`framework.sync.json`](../framework.sync.json))
+> Matches biz-ai-agent `main` (which commit of the Biz AI framework is copied in: see [`framework.sync.json`](../framework.sync.json))
 >
 > Readers: **developers who build AI agents** with this framework (chapters 1–9), **people who deploy and operate it** (chapters 10–14), and **the administrators and employees who use the agent** (chapter 5).
 >
-> The steps in chapter 4 (except pgvector) were run for real on 2026-11-17 in a freshly cloned repository (Windows 11, Node.js 24.19, npm 11, pnpm 10); the other chapters were checked point by point against the code. Shell commands are written for POSIX sh (on Windows, use Git Bash).
+> The steps in chapter 4 (except pgvector) were run for real in a freshly cloned repository (Windows 11, Node.js 24.19, npm 11, pnpm 10); the other chapters were checked point by point against the code. Shell commands are written for POSIX sh (on Windows, use Git Bash).
 
 ## Contents
 
@@ -34,7 +34,7 @@
 
 > **You do not write the agent from scratch.** The repository ships with a skill for building agents: open an AI coding tool such as Claude Code or Codex in the repository, describe your business needs, and the AI develops and tests the agent following this framework (chapter 6). The finished agent is published like an ordinary website (6.4).
 
-This repository follows **one DSH per business**: one business system (the system of record) is paired with one DSH (the AI plane), and together they make one AI agent. Central management of several agents (Agent Hub) is still being designed; see [`docs/MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md) (draft, Chinese).
+This repository follows **one DSH per business**: one business system (the system of record) is paired with one DSH (the AI plane), and together they make one AI agent.
 
 It has two parts, both in this repository:
 
@@ -707,8 +707,7 @@ More: [GUIDELINE section g, FAQ](GUIDELINE.en.md#g-faq-and-troubleshooting).
 | [`docs/KNOWLEDGE_API.md`](KNOWLEDGE_API.md), [`docs/GRAPH_API.md`](GRAPH_API.md) | Interfaces, rules and conformance checks for knowledge search and the graph (English) |
 | [`packages/agent-settings/README.md`](../packages/agent-settings/README.md) | The current interface of the settings plugin (v0.3); for the original design see [`docs/AGENT_SETTINGS.md`](AGENT_SETTINGS.md) (v0.1, Chinese) |
 | [`docs/STATUS.md`](STATUS.md) | Current progress, test numbers, open decisions (Chinese) |
-| [`docs/GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md) | Design and roadmap of the general agent framework (internal discussion draft, Chinese; paths in it refer to the framework repository) |
-| [`docs/MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md) | Design draft for central management of several agents (Agent Hub) (Chinese) |
+| [`docs/GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md) | Design and roadmap of the general agent framework (Chinese; paths in it refer to the framework repository) |
 | [`docs/AI_EMPLOYEE_PROFILE.md`](AI_EMPLOYEE_PROFILE.md), [`DOCUMENT_READS.md`](DOCUMENT_READS.md), [`ASSISTANT_ATTACHMENTS.md`](ASSISTANT_ATTACHMENTS.md) | The AI employee profile, reading scanned documents, assistant attachments (Japanese) |
 | `packages/*/README.md`, `plugins/*/README.md` | The interface and settings of each package and plugin |
 | [`packages/protocol/openapi/bridge-v1.yaml`](../packages/protocol/openapi/bridge-v1.yaml) | The Bridge v1 protocol |

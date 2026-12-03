@@ -12,14 +12,27 @@
 
 **どんな IT システムも AI エージェントに — 業務システム 1 つ + DSH 1 つ = AI 社員 1 人。**
 
-> **このリポジトリは、AI コーディングツールでエージェントを作るための出発点です。** 中核のプラグインは **[Biz AI（ITC-cloud-soft/biz-ai）](https://github.com/ITC-cloud-soft/biz-ai)** にあり、ここに取り込んでいます。
-> ⭐ 役に立ちそうなら、**[Biz AI に Star](https://github.com/ITC-cloud-soft/biz-ai)** をお願いします。Star はあちらへ。ほかの DSH 開発者が見つけやすくなります。
+**これは何か：** 自社の AI エージェントを作るために clone する Node.js プロジェクトです。Claude Code や Codex で開き、業務を
+自分の言葉で伝えると、AI がこのフレームワークでエージェントを作り、テストまで済ませます。できたエージェントは
+[DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek のエージェント実行環境）の上でプラグインとして動き、
+**社員一人ひとりの権限のまま**答えます。
+
+| | |
+|---|---|
+| **DeepSeek Harness（DSH）** | DeepSeek のエージェント実行環境（エージェント・モデル・チャットとの接続・プラグイン）。別途インストールします。`npm run e2e` は手元にコピーを自動で入れます。 |
+| [**Biz AI**](https://github.com/ITC-cloud-soft/biz-ai) | エージェントを業務システムの中で働かせる DSH プラグインと Bridge v1 プロトコル（通知・承認・聞いた人の権限で呼ぶツール）。このリポジトリに取り込み済みなので、別に入れるものはありません。 |
+| **biz-ai-agent**（このリポジトリ） | Biz AI ＋ 社内文書に本人の権限で答える機能 ＋「なぜ自分に届いたのか」＋ 設定画面 ＋ AI コーディングツールが従う **agent-builder スキル** |
+
+**DSH なしで、2 分で核心を見る：** 2 人の社員が同じ質問をすると、管理職には「承認の上限」の節が出て、一般社員には出ません —— [試してみる](#dsh-なしで2-分で核心を見る)。
+
+⭐ 役に立ちそうなら、土台のフレームワーク **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** に Star をお願いします。ほかの DSH 開発者が見つけやすくなります。
 
 ▶ **[Biz AI をブラウザで見る — インストール不要](https://biz-ai.myaiportal.net/demo/speaks-first-ja.html)**
 
+[2 分で核心を見る](#dsh-なしで2-分で核心を見る) ·
 [AI コーディングツールでエージェントを作る](#ai-コーディングツールでエージェントを作る) ·
 [クイックスタート](#クイックスタート) ·
-[マニュアル（中国語）](docs/MANUAL.md) · [スライド](docs/MANUAL.pptx) ·
+[マニュアル（英語）](docs/MANUAL.en.md) · [中国語](docs/MANUAL.md) · [スライド](docs/MANUAL.pptx) ·
 [フレームワーク: biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
 
 ![AI エージェントを、Web アプリのようにオープンに：業務を言葉で伝えると AI コーディングツールが作り、コードは自社の git にある普通の Node.js プロジェクト。Web サイトと同じようにデプロイしてモデルも自分で選び、社員はいつものチャットで本人の権限のまま使う](docs/images/open-agent-ja.gif)
@@ -37,9 +50,38 @@ WeCom、DingTalk、Feishu など 13 種類の SNS）で働く AI 社員のこと
 | 部分 | 内容 |
 |---|---|
 | **Biz AI**（[biz-ai](https://github.com/ITC-cloud-soft/biz-ai) から取り込み。パッケージ `@dsh-bridge/*`、フォーク `@care/*`） | 業務システム側の Bridge v1 と server-kit。DSH（DeepSeek Harness）上の AI 面：SNS の本人連携と連携コード、業務ツール、イベント、通知、承認、長期記憶、AI 社員のプロフィール、文書読み取り、Web アシスタント。13 種類の SNS の IM ゲートウェイ dsh-im。web-kit。DSH ゲートウェイ。製品プロファイル。テストツール |
-| **エージェント層**（このリポジトリ独自） | 権限を守る**ナレッジ**（質問者の権限で検索し、出典は業務画面）、**グラフ**（「なぜ自分に届いたのか」）、**設定プラグイン** `/agent-settings`（モデル、文書、検索方式 BM25F / RAG / ナレッジグラフ、SNS の承認と報告）、社員本人の SNS 連携ページ `/me/sns`、サインイン画面、2 つのサンプルシステム、**agent-builder スキル** |
+| **エージェント層**（このリポジトリ独自） | 権限を守る**ナレッジ**（質問者の権限で検索し、出典は業務画面）、**グラフ**（「なぜ自分に届いたのか」）、**設定プラグイン** `/agent-settings`（モデル、文書、検索方式 BM25F / RAG / ナレッジグラフ、SNS の承認と報告）、社員本人の SNS 連携ページ `/me/sns`、サインイン画面、サンプルシステム、**agent-builder スキル** |
 
 **モデルは選べます。** DeepSeek は既定値にすぎません。会話のモデルは DSH の Models 画面で、OpenAI・Azure OpenAI・Anthropic・DeepSeek・OpenAI 互換のゲートウェイ・自社で動かすサーバー（vLLM など）から選べます（DSH に同梱の `dsh-llm-pi-ai` アダプター）。既定の検索（BM25F）はモデルを使いません。RAG とナレッジグラフは、OpenAI 互換または Azure OpenAI のエンドポイントを使えます。
+
+## DSH なしで、2 分で核心を見る
+
+DSH・モデル・データベース・チャットのアカウントは要りません。Node.js 22.19 以上と npm だけです：
+
+```sh
+git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
+npm install
+node examples/leave-requests-knowledge/dev/try-search.mjs
+```
+
+```text
+Question: "how many consecutive days can a manager approve"
+
+manager (manager) gets:
+  · Leave policy › Approval rules for managers
+      A manager may approve up to 10 consecutive working days. Longer requests also need an administrator's approval…
+  · Leave policy › How to request leave
+      …
+
+staff1 (staff member) gets:
+  · Leave policy › How to request leave
+      …
+  · Leave policy › Sick leave
+      …
+```
+
+同じ質問、同じ索引でも、答えに入るのはその人が読んでよいものだけです。AI 社員が検索するときも同じで、聞いた本人の委任を使います。
+文書はすべて架空です（[`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)）。画面を触ってみるなら[クイックスタート](#クイックスタート)へ。
 
 ## 基本の考え方
 
@@ -143,7 +185,8 @@ agent-builder スキルで「出張経費」の AI エージェントを作っ�
 git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 初回のみ：vendor のフォークの依存
-npm test                    # すべてのパッケージ、プラグイン、サンプル：約 900 テスト、失敗 0（PostgreSQL / MySQL がないと少し skip）
+npm run test:quick          # 1 分ほどで終わる一部だけ
+npm test                    # すべてのパッケージ、プラグイン、サンプル：1264 テスト、失敗 0、Windows で約 9 分（PostgreSQL / MySQL がないと少し skip）
 npm run e2e                 # 本物の DSH + 模擬モデル + 模擬 LINE でパイロットを実行：15 / 15 PASS
 ```
 
@@ -163,7 +206,7 @@ node examples/leave-requests-knowledge/src/server.mjs        # パイロット h
 
 `admin` でサインイン → `/agent-settings`：検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
 で承認します。ここでは SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
-[マニュアル第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。
+[マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。
 
 ## しくみ
 
@@ -202,7 +245,7 @@ flowchart LR
 
 | 文書 | 内容 |
 |---|---|
-| [`docs/MANUAL.md`](docs/MANUAL.md)（[スライド](docs/MANUAL.pptx)） | **マニュアル**（中国語）：構成、初回の実行、画面の使い方、AI コーディングツールでのエージェント作り、既存システムの接続、AI 面、ナレッジ、デプロイ、ルール、テスト、トラブルシューティング |
+| [`docs/MANUAL.en.md`](docs/MANUAL.en.md)（英語。[中国語](docs/MANUAL.md)、[スライド](docs/MANUAL.pptx)） | **マニュアル**：構成、初回の実行、画面の使い方、AI コーディングツールでのエージェント作り、既存システムの接続、AI 面、ナレッジ、デプロイ、ルール、テスト、トラブルシューティング |
 | [`skills/agent-builder/SKILL.md`](skills/agent-builder/SKILL.md) | agent-builder スキル（英語、AI コーディングツール向け） |
 | [`docs/GUIDELINE.md`](docs/GUIDELINE.md)（[英](docs/GUIDELINE.en.md) / [中](docs/GUIDELINE.zh-CN.md)） | フレームワークの開発ガイドライン：接続の手順、拡張ポイント、MUST / SHOULD のルール、テスト、FAQ |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | アーキテクチャ、イベントの流れ、本人確認と委任、受信者の保証、安全の約束 |

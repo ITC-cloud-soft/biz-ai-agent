@@ -2,11 +2,11 @@
 
 **简体中文** · [English](MANUAL.en.md)
 
-> 版本：2026-11-17 · 对应 biz-ai-agent `main`（拷入的 Biz AI 框架来自 commit `0dc5bfa`，见 [`framework.sync.json`](../framework.sync.json)）
+> 对应 biz-ai-agent `main`（拷入的 Biz AI 框架是哪个 commit，见 [`framework.sync.json`](../framework.sync.json)）
 >
 > 读者：要用这个框架**造 AI agent 的开发者**（第 1–9 章）、**部署和运维的人**（第 10–14 章）、**使用 agent 的管理员和员工**（第 5 章）。
 >
-> 第 4 章的步骤（pgvector 除外）在 2026-11-17 用一个新克隆的仓库实际跑过（Windows 11、Node.js 24.19、npm 11、pnpm 10）；其余章节按代码逐条核对过。shell 命令是 POSIX sh 写法（Windows 用 Git Bash）。
+> 第 4 章的步骤（pgvector 除外）用一个新克隆的仓库实际跑过（Windows 11、Node.js 24.19、npm 11、pnpm 10）；其余章节按代码逐条核对过。shell 命令是 POSIX sh 写法（Windows 用 Git Bash）。
 
 ## 目录
 
@@ -34,7 +34,7 @@
 
 > **造 agent 不用自己从零写代码。** 仓库里带着造 agent 的 skill：在仓库里打开 Claude Code、Codex 等 AI 编程工具，说出你的业务需求，AI 就按这个框架把 agent 开发出来、测试好（第 6 章）。做好的 agent 像普通网站一样发布（6.4）。
 
-这个仓库的形态是**一个业务一个 DSH**：一个业务系统（system of record）配一个 DSH（AI 面），两者合起来是一个 AI agent。多个 agent 的统一管理（Agent Hub）还在设计中，见 [`docs/MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md)（草案）。
+这个仓库的形态是**一个业务一个 DSH**：一个业务系统（system of record）配一个 DSH（AI 面），两者合起来是一个 AI agent。
 
 它由两部分组成，全部在这个仓库里：
 
@@ -707,8 +707,7 @@ keywords: [loan, borrow, return]
 | [`docs/KNOWLEDGE_API.md`](KNOWLEDGE_API.md)、[`docs/GRAPH_API.md`](GRAPH_API.md) | 知识检索和图谱的接口、规则、一致性检查（英文） |
 | [`packages/agent-settings/README.md`](../packages/agent-settings/README.md) | 设置插件的现行接口（v0.3）；最初的设计见 [`docs/AGENT_SETTINGS.md`](AGENT_SETTINGS.md)（v0.1，中文） |
 | [`docs/STATUS.md`](STATUS.md) | 当前进度、测试数字、待决定事项（中文） |
-| [`docs/GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md) | 通用 agent 框架的设计和路线图（内部讨论稿，文中路径指 framework 仓库） |
-| [`docs/MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md) | 多个 agent 的统一管理（Agent Hub）设计草案 |
+| [`docs/GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md) | 通用 agent 框架的设计和路线图（文中路径指 framework 仓库） |
 | [`docs/AI_EMPLOYEE_PROFILE.md`](AI_EMPLOYEE_PROFILE.md)、[`DOCUMENT_READS.md`](DOCUMENT_READS.md)、[`ASSISTANT_ATTACHMENTS.md`](ASSISTANT_ATTACHMENTS.md) | AI 员工资料、扫描文档读取、助手附件（日文） |
 | `packages/*/README.md`、`plugins/*/README.md` | 每个包和插件的接口与设置 |
 | [`packages/protocol/openapi/bridge-v1.yaml`](../packages/protocol/openapi/bridge-v1.yaml) | Bridge v1 协议 |

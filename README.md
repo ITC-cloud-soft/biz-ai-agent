@@ -12,14 +12,28 @@
 
 **Turn any IT system into an AI agent — one business system + one DSH = one AI employee.**
 
-> **This repository is the starting point for building an agent with an AI coding tool.** The core plugins live in **[Biz AI (ITC-cloud-soft/biz-ai)](https://github.com/ITC-cloud-soft/biz-ai)** and are copied in here.
-> ⭐ If this is useful, please **[star Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** — stars go there, and they help other DSH developers find it.
+**What it is:** a Node.js project you clone to build an AI agent for your company — open it in Claude Code or Codex,
+describe the business, and the AI builds the agent with this framework and tests it. The agent runs on
+[DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), DeepSeek's agent runtime, as a set of plugins, and
+answers each employee **with that employee's own rights**.
+
+| | |
+|---|---|
+| **DeepSeek Harness (DSH)** | DeepSeek's agent runtime: the agent, models, chat connections, plugins. Installed separately; `npm run e2e` downloads a local copy. |
+| [**Biz AI**](https://github.com/ITC-cloud-soft/biz-ai) | the DSH plugins and the Bridge v1 protocol that let an agent work inside a business system (notifications, approvals, tools with the asker's rights). Copied into this repository, so you need nothing else. |
+| **biz-ai-agent** (this repository) | Biz AI + answers from company documents with each person's rights + "why did this reach me?" + the settings screen + the **agent-builder skill** your AI coding tool follows |
+
+**See the core idea in 2 minutes, without DSH:** two employees ask the same question; the manager gets the section on approval
+limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh).
+
+⭐ If this is useful, please star **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**, the framework this builds on — it helps other DSH developers find it.
 
 ▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**
 
+[See it in 2 minutes](#see-it-in-2-minutes-without-dsh) ·
 [Build an agent with an AI coding tool](#build-an-agent-with-an-ai-coding-tool) ·
 [Quick start](#quick-start) ·
-[Manual (Chinese)](docs/MANUAL.md) · [Slides](docs/MANUAL.pptx) ·
+[Manual](docs/MANUAL.en.md) · [Slides](docs/MANUAL.pptx) ·
 [Framework: biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
 
 ![An AI agent, as open as a web app: describe the business and an AI coding tool builds it; the code is an ordinary Node.js project in your git; deploy it like a website with the model you choose; staff use it in their own chat with their own rights](docs/images/open-agent-en.gif)
@@ -38,9 +52,39 @@ Everything is in this repository:
 | part | what |
 |---|---|
 | **Biz AI** (copied in from [biz-ai](https://github.com/ITC-cloud-soft/biz-ai); packages `@dsh-bridge/*`, forks `@care/*`) | Bridge v1 and server-kit for the business system; the AI plane on DSH (DeepSeek Harness): SNS identity and link codes, business tools, events, notifications, approvals, long-term memory, the AI employee's profile, document reading, the web assistant; dsh-im, the IM gateway for 13 SNS; web-kit; the DSH gateway; the product profile; the test harness |
-| **agent layer** (this repository's own) | permission-aware **knowledge** (search with the asker's rights, sources on the business screens), the **graph** ("why did this reach me?"), the **settings plugin** `/agent-settings` (models, documents, search method BM25F / RAG / knowledge graph, SNS approvals and reports), the employee's SNS link page `/me/sns`, the sign-in page, two example systems and the **agent-builder skill** |
+| **agent layer** (this repository's own) | permission-aware **knowledge** (search with the asker's rights, sources on the business screens), the **graph** ("why did this reach me?"), the **settings plugin** `/agent-settings` (models, documents, search method BM25F / RAG / knowledge graph, SNS approvals and reports), the employee's SNS link page `/me/sns`, the sign-in page, example systems and the **agent-builder skill** |
 
 **Models: your choice.** DeepSeek is only the default. The conversation model is set on DSH's Models page: OpenAI, Azure OpenAI, Anthropic, DeepSeek, any OpenAI-compatible gateway or a self-hosted server (vLLM and the like), through the `dsh-llm-pi-ai` adapter that ships with DSH. The default search (BM25F) needs no model; RAG and the knowledge graph take any OpenAI-compatible or Azure OpenAI endpoint.
+
+## See it in 2 minutes, without DSH
+
+No DSH, no model, no database, no chat account — Node.js 22.19+ and npm:
+
+```sh
+git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
+npm install
+node examples/leave-requests-knowledge/dev/try-search.mjs
+```
+
+```text
+Question: "how many consecutive days can a manager approve"
+
+manager (manager) gets:
+  · Leave policy › Approval rules for managers
+      A manager may approve up to 10 consecutive working days. Longer requests also need an administrator's approval…
+  · Leave policy › How to request leave
+      …
+
+staff1 (staff member) gets:
+  · Leave policy › How to request leave
+      …
+  · Leave policy › Sick leave
+      …
+```
+
+Same question, same index: each answer holds only what its asker may read, and the AI employee searches the same way, with the
+asker's own delegation. The documents are fictional ([`examples/leave-requests-knowledge`](examples/leave-requests-knowledge)).
+To click through the screens instead, see [Quick start](#quick-start).
 
 ## Core ideas
 
@@ -148,7 +192,8 @@ PATH for the end-to-end run. No database, no API key, no chat account.
 git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # once: the vendor forks' own dependencies
-npm test                    # every package, plugin and example: about 900 tests, 0 fail (a few skip without PostgreSQL / MySQL)
+npm run test:quick          # a short subset in about a minute
+npm test                    # every package, plugin and example: 1264 tests, 0 fail, about 9 minutes on Windows (a few skip without PostgreSQL / MySQL)
 npm run e2e                 # the pilot on a REAL DSH with a mock model and a mock LINE: 15 / 15 PASS
 ```
 
@@ -167,7 +212,7 @@ node examples/leave-requests-knowledge/src/server.mjs        # the pilot on http
 ```
 
 Sign in as `admin` → `/agent-settings`: switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
-`admin2`. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.md#4-第一次运行安装测试本地试用).
+`admin2`. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally).
 
 ## How it works
 
@@ -207,7 +252,7 @@ flowchart LR
 
 | document | what |
 |---|---|
-| [`docs/MANUAL.md`](docs/MANUAL.md) ([slides](docs/MANUAL.pptx)) | **the manual** (Chinese): structure, first run, the screens, building an agent with an AI coding tool, connecting an existing system, the AI plane, knowledge, deployment, rules, tests, troubleshooting |
+| [`docs/MANUAL.en.md`](docs/MANUAL.en.md) ([中文](docs/MANUAL.md), [slides](docs/MANUAL.pptx)) | **the manual**: structure, first run, the screens, building an agent with an AI coding tool, connecting an existing system, the AI plane, knowledge, deployment, rules, tests, troubleshooting |
 | [`skills/agent-builder/SKILL.md`](skills/agent-builder/SKILL.md) | the agent-builder skill (English, for AI coding tools) |
 | [`docs/GUIDELINE.en.md`](docs/GUIDELINE.en.md) ([ja](docs/GUIDELINE.md) / [zh](docs/GUIDELINE.zh-CN.md)) | the framework's development guideline: integration steps, extension points, MUST / SHOULD rules, testing, FAQ |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | architecture, event flow, identity and delegation, recipient guarantees, safety promises (Japanese) |
