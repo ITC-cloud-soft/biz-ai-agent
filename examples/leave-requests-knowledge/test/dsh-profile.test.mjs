@@ -1,0 +1,72 @@
+// dsh-profile/: the pilot's DSH product profile (SKILL §7) stays a filled-in copy of profile/template that matches the manifest and the app.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { loadManifest } from '@dsh-bridge/server-kit'
+import { checkProfilePatch } from '../../../profile/scripts/check.mjs'
+import { knowledgeRules } from '../../../plugins/knowledge/src/rules.js'
+import { manifestProposeTools } from '../../../plugins/tools/src/manifest-proposals.js'
+
+const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+const PROFILE = '../dsh-profile/'
+const TEMPLATE = '../../../profile/template/'
+const patch = read(`${PROFILE}cordis.patch.yml`)
+const { manifest } = loadManifest({ file: fileURLToPath(new URL('../bridge.manifest.yaml', import.meta.url)) })
+const topLevelIds = (text) => [...text.matchAll(/^- id: (\S+)$/gm)].map((m) => m[1]).sort()
+const line = (re) => re.exec(patch)?.[1]
+
+test('dsh-profile: closed product values, no placeholder, a link-guard URL (profile/scripts/check.mjs)', () => {
+  const r = checkProfilePatch(patch)
+  assert.deepEqual(r.findings, [])
+  assert.equal(r.ok, true)
+})
+
+test('dsh-profile: the template\'s bundles and pinned DSH, plus plugin-knowledge right after plugin-identity', () => {
+  const mine = JSON.parse(read(`${PROFILE}package.json`))
+  const template = JSON.parse(read(`${TEMPLATE}package.json`))
+  assert.deepEqual(mine.dependencies, { ...template.dependencies, '@dsh-bridge/plugin-knowledge': 'file:{{FRAMEWORK_ROOT}}/plugins/knowledge' })
+  const bundles = [...template.dsh.profile.bundles]
+  bundles.splice(bundles.indexOf('@dsh-bridge/plugin-identity') + 1, 0, '@dsh-bridge/plugin-knowledge')
+  assert.deepEqual(mine.dsh.profile.bundles, bundles, 'the citation guard is inserted after the link guard')
+  assert.deepEqual(mine.dshBridge, template.dshBridge)
+  for (const file of ['cordis.yml', 'pnpm-workspace.yaml']) assert.equal(read(`${PROFILE}${file}`), read(`${TEMPLATE}${file}`), file)
+  assert.deepEqual(topLevelIds(patch), topLevelIds(read(`${TEMPLATE}cordis.patch.yml`)))
+})
+
+test('dsh-profile: the registry entry matches the manifest and the pilot (id, namespace, port, token variable, no generated clash)', () => {
+  assert.equal(line(/^ {6}- id: (\S+)/m), manifest.system.id)
+  assert.equal(line(/^ {8}name: (.+?)\s{2,}#/m), manifest.system.name)
+  const ns = line(/^ {8}namespace: (\S+)/m)
+  for (const t of manifest.tools) assert.ok(t.name.startsWith(`${ns}_`), `${t.name} is in namespace ${ns}_`)
+  assert.equal(line(/^ {8}generateTools: (\S+)/m), 'false', 'bridge-tools generates the read tools after the knowledge module')
+  assert.equal(line(/^ {8}serviceTokenEnv: (\S+)/m), 'LEAVE_SERVICE_TOKEN')
+  assert.equal(line(/^ {8}apiUrlEnv: (\S+)/m), 'LEAVE_API_URL')
+  const server = read('../src/server.mjs')
+  const port = /env\.LEAVE_PORT \|\| (\d+)/.exec(server)?.[1]
+  assert.equal(line(/^ {8}apiUrl: (\S+)/m), `http://127.0.0.1:${port}`)
+  for (const m of patch.matchAll(/'http:\/\/127\.0\.0\.1:(\d+)'/g)) assert.equal(m[1], port, 'every web URL default is the pilot')
+  assert.match(patch, /^ {6}- \{ module: '@dsh-bridge\/plugin-knowledge', application: leave-requests \}$/m)
+  for (const route of ['/leave-requests']) assert.ok(manifest.web.routes.includes(route), `the approval card links ${route}, a manifest route`)
+})
+
+test('dsh-profile: the propose tool comes from the manifest (generateProposals) with a kind the pilot accepts', async () => {
+  assert.match(patch, /^ {4}generateProposals: true\b/m)
+  const sent = []
+  const { tools, skipped } = manifestProposeTools({ namespace: 'leave', name: manifest.system.name, manifest: () => manifest }, {
+    requestJson: async (_n, _p, _q, o) => { sent.push(o.body); return { proposal: { id: 'p1', kind: o.body.kind, status: 'pending' } } },
+  })
+  assert.deepEqual(skipped, [])
+  assert.deepEqual(tools.map((t) => t.name), ['leave_propose_new_dates'])
+  await assert.rejects(tools[0].execute({ leaveRequestId: 'lr-1', startsOn: '2026-02-30', endsOn: '2026-03-02' }), /real date/)
+  await tools[0].execute({ leaveRequestId: 'lr-1', startsOn: '2026-12-21', endsOn: '2026-12-23' })
+  assert.deepEqual(sent, [{ kind: 'leave_new_dates', payload: { leaveRequestId: 'lr-1', startsOn: '2026-12-21', endsOn: '2026-12-23' } }])
+  assert.match(read('../src/app.mjs'), /proposalKinds: \{\s*leave_new_dates: \{/, 'the pilot registers that kind')
+})
+
+test('dsh-profile: the presets carry the knowledge rules; every playbook agent has a preset', () => {
+  for (const ruleLine of knowledgeRules('leave_knowledge_search').split('\n')) assert.ok(patch.includes(ruleLine.trim()), `rule: ${ruleLine}`)
+  const presets = [...patch.matchAll(/^ {8}id: (\S+)$/gm)].map((m) => m[1])
+  for (const [id, pb] of Object.entries(manifest.playbooks ?? {})) assert.ok(presets.includes(pb.agent), `playbook ${id}: preset ${pb.agent}`)
+  assert.ok(!/tool-(bash|pwsh|fs|web|subagent)/.test(patch.replace(/^\s*#.*$/gm, '')), 'business tools only')
+})

@@ -133,8 +133,9 @@ A ready profile for this example is in [`dsh-profile/`](dsh-profile) (the templa
 `node profile/scripts/check.mjs packages/table-bridge/dsh-profile/cordis.patch.yml`). Step by step, from installing DSH to the first
 message in your chat: [docs/QUICKSTART_DSH.md](../../docs/QUICKSTART_DSH.md).
 
-The read tools (`request_list`, `request_get`) are generated. The propose tool (`request_propose_status`, `access: propose`) is
-not generated: hand-written tools are loaded with `toolModules` of `bridge-tools` ([plugins/tools](../../plugins/tools/README.md)).
+The read tools (`request_list`, `request_get`) are generated, and so is the propose tool (`request_propose_status` → proposal kind
+`request_status`): the ready profile turns on `generateProposals: true` in `bridge-tools` ([plugins/tools](../../plugins/tools/README.md)).
+In chat, "propose marking request 3 as done" becomes a proposal a reviewer accepts on the web; the AI never changes the row itself.
 
 For dsh-superagent, add the same system to [`plugins/superagent-source`](../../plugins/superagent-source) (`applications`, or the
 registry above): the Source reads `GET /bridge/v1/events` (internal approval events are filtered), and the agent's replies come back

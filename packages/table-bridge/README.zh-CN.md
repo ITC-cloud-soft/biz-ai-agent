@@ -127,8 +127,9 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
 `node profile/scripts/check.mjs packages/table-bridge/dsh-profile/cordis.patch.yml` 检查）。从安装 DSH 到聊天里收到第一条消息的完整步骤：
 [docs/QUICKSTART_DSH.zh-CN.md](../../docs/QUICKSTART_DSH.zh-CN.md)。
 
-读工具（`request_list`、`request_get`）会自动生成。提议工具（`request_propose_status`，`access: propose`）不会自动生成：手写的工具用
-`bridge-tools` 的 `toolModules` 加载（[plugins/tools](../../plugins/tools/README.zh-CN.md)）。
+读工具（`request_list`、`request_get`）会自动生成，提议工具（`request_propose_status` → 提案种类 `request_status`）也会：现成的 profile
+在 `bridge-tools` 里打开了 `generateProposals: true`（[plugins/tools](../../plugins/tools/README.zh-CN.md)）。
+在聊天里说「提议把 3 号申请改成完成」，就会生成一条提案，由审核人在网页上采纳；AI 自己从不改数据。
 
 要接 dsh-superagent，就把同一个系统加到 [`plugins/superagent-source`](../../plugins/superagent-source/README.zh-CN.md)（`applications`
 或上面的注册表）：Source 读取 `GET /bridge/v1/events`（内部的审批事件会被过滤），agent 的回复以 `agent_note` 提案写回，由 manager

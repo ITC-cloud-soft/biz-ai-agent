@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// biz-ai-agent end to end on a REAL DSH: the leave-requests pilot (memory store, in this process) + the framework's product
-// profile template + bridge-knowledge (tool module and citation guard) + bridge-graph, with a mock model and a mock LINE.
+// biz-ai-agent end to end on a REAL DSH: the leave-requests pilot (memory store, in this process) + its own DSH product profile
+// (examples/leave-requests-knowledge/dsh-profile) + bridge-knowledge (tool module and citation guard) + bridge-graph, with a mock
+// model and a mock LINE.
 // No real IM, no real model, no real keys (every secret is generated per run), no database.
 //
 //   node e2e/run.mjs [--keep] [--serve] (npm run e2e)    BIZ_AI_FRAMEWORK=<another framework checkout> (default: this repository)
@@ -95,53 +96,29 @@ async function cleanup() {
 }
 
 // ── the product profile: profile/template made into one for leave-requests + this repository's plugins ─────────────────
+// The pilot's own product profile (examples/leave-requests-knowledge/dsh-profile, the one a person installs) with only the e2e's
+// changes: the manifest file as a fallback, the graph module by file URL, no digest window, 1-second event polling. The knowledge
+// module stays in the product form (the package name, resolved to the copy installed in the profile: the one its citation guard loads).
 function makeProductProfile() {
   const src = join(WORK, 'profile-src')
   rmSync(src, { recursive: true, force: true })
-  cpSync(join(FRAMEWORK, 'profile', 'template'), src, { recursive: true })
+  cpSync(join(REPO, 'examples', 'leave-requests-knowledge', 'dsh-profile'), src, { recursive: true })
   const file = join(src, 'cordis.patch.yml')
   let text = readFileSync(file, 'utf8')
   const replace = (from, to, label) => {
-    if (!text.includes(from)) throw new Error(`profile template changed: ${label} not found`)
+    if (!text.includes(from)) throw new Error(`the pilot's dsh-profile changed: ${label} not found`)
     text = text.replace(from, to)
   }
-  const start = text.indexOf('    applications:\n')
-  const end = text.indexOf('    # compat:', start)
-  if (start < 0 || end < 0) throw new Error('profile template changed: bridge-apps applications block not found')
-  text = text.slice(0, start) + [
-    '    applications:',
-    `      - id: ${APP_ID}`,
-    `        name: ${APP_NAME}`,
-    '        namespace: leave',
-    '        default: true',
-    '        paths: v1',
-    '        apiUrlEnv: LEAVE_API_URL',
-    '        serviceTokenEnv: LEAVE_SERVICE_TOKEN',
-    '        manifestUrl: /bridge/v1/manifest',
-    `        manifestFile: ${JSON.stringify(slash(join(REPO, 'examples', 'leave-requests-knowledge', 'bridge.manifest.yaml')))}`,
-    '        generateTools: false                # bridge-tools generates the read tools AFTER the hand-written ones (no name clash)',
-    '        bots: []',
-    '',
-  ].join('\n') + text.slice(end)
-  text = text.split('<アプリ名>').join(APP_NAME).split('<namespace>').join('leave')
-  replace('    # linkGuard:\n    #   webUrl: <business web URL of the default application>          # e.g. https://app.example.com\n',
-    `    linkGuard:\n      webUrl: ${WEB}\n`, 'bridge-identity linkGuard')
-  const knowledgeModule = pathToFileURL(join(HOME, 'profiles', PROFILE, 'node_modules', '@dsh-bridge', 'plugin-knowledge', 'src', 'index.js')).href
+  replace('        manifestUrl: /bridge/v1/manifest\n',
+    `        manifestUrl: /bridge/v1/manifest\n        manifestFile: ${JSON.stringify(slash(join(REPO, 'examples', 'leave-requests-knowledge', 'bridge.manifest.yaml')))}\n`, 'bridge-apps manifestUrl')
   const graphModule = pathToFileURL(join(REPO, 'plugins', 'graph', 'src', 'index.js')).href
-  replace("    # toolModules:\n    #   - { module: '@dsh-bridge/plugin-tools/examples/equipment-inspection', application: equipment-inspection }\n",
-    `    toolModules:\n      - { module: '${knowledgeModule}', application: ${APP_ID} }\n      - { module: '${graphModule}', application: ${APP_ID} }\n`, 'bridge-tools toolModules')
+  replace("      # - { module: 'file:///<absolute path of this repository>/plugins/graph/src/index.js', application: leave-requests }\n",
+    `      - { module: '${graphModule}', application: ${APP_ID} }\n`, 'bridge-tools graph module')
   if (/^ {4}digestMinutes: 30 .*$/m.test(text)) text = text.replace(/^ {4}digestMinutes: 30 .*$/m, '    digestMinutes: 0\n    honorQuietHours: false')
   const presetAt = text.indexOf('- insert:\n    - id: preset-business-assistant')
-  if (presetAt < 0) throw new Error('profile template changed: preset-business-assistant not found')
+  if (presetAt < 0) throw new Error("the pilot's dsh-profile changed: preset-business-assistant not found")
   text = `${text.slice(0, presetAt)}- id: bridge-events\n  config:\n    pollIntervalSeconds: 1\n    maxBackoffSeconds: 5\n\n${text.slice(presetAt)}`
-  if (/:\s*<[^>]+>/.test(text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n'))) throw new Error('placeholders left in the e2e product profile')
   writeFileSync(file, text, 'utf8')
-  const pkgFile = join(src, 'package.json')
-  const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'))
-  pkg.dependencies['@dsh-bridge/plugin-knowledge'] = `file:${slash(join(REPO, 'plugins', 'knowledge'))}`
-  // its bundle inserts the citation guard (after bridge-identity, so the link guard's filter is registered first)
-  pkg.dsh.profile.bundles.push('@dsh-bridge/plugin-knowledge')
-  writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
   return src
 }
 
@@ -306,8 +283,9 @@ async function main() {
   cleanups.push(() => (KEEP ? console.log(`kept ${HOME}`) : rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })))
   runInstall(src)
   const patch = readFileSync(join(HOME, 'profiles', PROFILE, 'cordis.patch.yml'), 'utf8')
-  record('setup', 'install.mjs: the profile has the knowledge + graph tool modules, the citation guard and the link guard URL',
-    /plugin-knowledge\/src\/index\.js/.test(patch) && /plugins\/graph\/src\/index\.js/.test(patch) && /plugin-knowledge/.test(readFileSync(join(HOME, 'profiles', PROFILE, 'package.json'), 'utf8')) && patch.includes(`webUrl: ${WEB}`)
+  record('setup', 'install.mjs: the pilot dsh-profile — the knowledge module (package name) + graph module, the citation guard and the link guard URL (BRIDGE_WEB_PUBLIC_URL)',
+    /module: '@dsh-bridge\/plugin-knowledge'/.test(patch) && /plugins\/graph\/src\/index\.js/.test(patch) && /plugin-knowledge/.test(readFileSync(join(HOME, 'profiles', PROFILE, 'package.json'), 'utf8'))
+      && /linkGuard:\s+webUrl: !!js process\.env\.BRIDGE_WEB_PUBLIC_URL/.test(patch)
       && existsSync(join(HOME, 'profiles', PROFILE, 'node_modules', '@dsh-bridge', 'plugin-knowledge', 'src', 'guard.js')), {})
   const exposedBefore = dshImExposesAnswerFilter().exposed
   record('upstream', 'the installed dsh-im passes setAnswerFilter on in its dshIm service (else no link guard and no citation guard run)', exposedBefore || PATCH_DSH_IM, {
@@ -353,14 +331,15 @@ async function main() {
     }
   }
 
-  // link the three employees' LINE accounts (each one on their own login: link code → 「連携 123456」)
+  // link the employees' LINE accounts (each one on their own login: link code → "link 123456"). The pilot's locale is en-US, so
+  // bridge-identity answers in English ("Your account is linked…"; 「連携 123456」 is accepted too)
   const linked = {}
   for (const who of ['admin', 'admin2', 'manager', 'staff1', 'staff2']) {
     const code = (await call('POST', '/bridge/v1/me/link-codes', { cookie: people[who].cookie })).data?.code
-    const r = await say(who, `連携 ${code}`, /連携/, { timeoutMs: 30_000 })
+    const r = await say(who, `link ${code}`, /linked|連携/, { timeoutMs: 30_000 })
     linked[who] = r.text
   }
-  record('setup', 'admin, admin2, manager, staff1, staff2 linked their LINE accounts with their own link codes', Object.values(linked).every((t) => /連携が完了/.test(t ?? '')), linked)
+  record('setup', 'admin, admin2, manager, staff1, staff2 linked their LINE accounts with their own link codes', Object.values(linked).every((t) => /^Your account is linked/.test(t ?? '')), linked)
 
   // the settings screen's SNS page: dsh-im through the pilot's own DSH gateway (administrators only)
   {

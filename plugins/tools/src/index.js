@@ -8,6 +8,7 @@ import {
 } from '@dsh-bridge/dsh-core'
 import { args, defineProposeTool, PROPOSALS_PATH } from './propose.js'
 import { connectorTools } from './connectors.js'
+import { manifestProposeTools, proposalKindOf } from './manifest-proposals.js'
 
 /**
  * bridge-tools — 業務ツール（DSH の AI 社員が使う HTTP ツール）の汎用プラグイン。
@@ -39,6 +40,8 @@ const z = await loadSchemastery()
 const policySchema = () => (z
   ? {
       unlinkedPolicy: z.union([z.const('deny'), z.const('ai-readonly')]).description('未連携・発信元なし（DSH Web の owner 会話など）のとき'),
+      generateProposals: z.boolean().description('manifest の提案ツール（access: propose・POST /bridge/v1/proposals、平らな引数）も生成する（既定 false。手書きのツールが先）'),
+      proposalKinds: z.dict(z.string()).description('生成する提案ツールの提案の種類 { <ツール名>: <kind> }（既定は <ns>_propose_<x> → <ns>_<x>）'),
       groupChat: z.union([z.const('deny'), z.const('allow')]).description('グループ会話（1:1 でない IM 会話）で業務ツールを使わせるか（既定 deny：答えが他のメンバーに見えるため）'),
       unattendedPolicy: z.union([z.const('deny'), z.const('delegate')]).description('自動タスクの会話（IM 発信者なし・auto-tasks に登録された会話だけ）のとき'),
       unattendedOnBehalfOf: z.object({
@@ -375,6 +378,26 @@ export function apply(ctx, config = {}) {
         if (n) logger.info('bridge-tools: %s: %d external tool(s) from the connector catalog', id, n)
         for (const x of extSkipped) if (x.reason !== 'already registered') logger.debug('bridge-tools: external tool %s not generated (%s)', x.name, x.reason)
       }
+      // propose tools from the manifest (opt in: generateProposals; applications.<id> overrides). After the hand-written ones.
+      const own = optionsFor(id)
+      if ((typeof own.generateProposals === 'boolean' ? own.generateProposals : cfg(config, 'generateProposals', false)) === true) {
+        try { await app.ensureManifest?.() } catch { /* lastError is in the manifest info */ }
+        const kinds = { ...(cfg(config, 'proposalKinds', null) ?? {}), ...(own.proposalKinds ?? {}) }
+        const { tools: proposals, skipped: notProposed } = manifestProposeTools(app, { requestJson: kit.requestJson, skip: kit.names, kinds })
+        let n = 0
+        for (const tool of proposals) {
+          try { if (registerOne(kit, tool, { generated: true })) n += 1 } catch (error) {
+            logger.warn('bridge-tools: %s: generated propose tool %s not registered: %s', id, tool.name, error?.message ?? error)
+          }
+        }
+        if (n) logger.info('bridge-tools: %s: %d propose tool(s) generated from the manifest', id, n)
+        kit.notProposed ??= new Set() // warn once per tool, not on every refresh
+        for (const x of notProposed) {
+          if (x.reason === 'already registered' || kit.notProposed.has(x.name)) continue
+          kit.notProposed.add(x.name)
+          logger.warn('bridge-tools: %s: propose tool %s not generated (%s)', id, x.name, x.reason)
+        }
+      }
       if (cfg(config, 'generate', true) === false || app.generateTools) continue
       try { await app.ensureManifest?.() } catch { /* lastError is in the manifest info */ }
       const { tools, skipped } = manifestTools(app, { requestJson: kit.requestJson, skip: kit.names })
@@ -440,4 +463,5 @@ export function apply(ctx, config = {}) {
 }
 
 export { args, defineProposeTool, PROPOSALS_PATH }
+export { manifestProposeTools, proposalKindOf }
 export { defineTool, sessionIdOf }

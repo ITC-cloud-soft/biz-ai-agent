@@ -12,6 +12,10 @@ DSH の AI 社員が使う業務ツールを、委託 gate 付きで載せる汎
    manifest の `help.tool` に挙げた読み取りツールは、マニュアルの検索として作る（dsh-core の help-tool：【ご案内】の描き方・URL を渡す引数の拒否・
    開けない画面の URL を省く。`@dsh-bridge/help`、`docs/GUIDELINE.md` b.8）。
 2. **手書きのツール**（主に提案ツール）：`toolModules`（パッケージ名・パス）か、別のプラグインから `ctx.bridgeTools.register(appId, factory)`。
+   **manifest からの提案ツール**（`generateProposals: true` で有効）：`POST /bridge/v1/proposals` の `access: propose` のツールで、引数が平ら
+   （string / integer / number / boolean / enum、`format: date`、`maxLength`、`pattern`）なら、モジュールを書かなくてよい。提案の種類は
+   `proposalKinds.<ツール名>`、無ければ名前の決まり `<ns>_propose_<x>` → `<ns>_<x>`（table-bridge の `request_propose_status` → `request_status`）。
+   同じ名前の手書きのツールが優先。入れ子の引数は生成しない（理由をログに出す）。提案は業務システムが確かめ、人が採択する。
 3. 見本：`@dsh-bridge/plugin-tools/examples/equipment-inspection` — 設備点検の `facility_propose_reschedule`（次回点検日の変更の提案。
    `POST /bridge/v1/proposals {kind: inspection_reschedule, payload: {equipmentId, dueOn, reason?}}`）。
    設備点検の読み取り（`facility_list_equipment` / `facility_list_overdue`）は manifest から生成される。
@@ -51,6 +55,8 @@ DSH の AI 社員が使う業務ツールを、委託 gate 付きで載せる汎
 | `apiUrl` / `serviceToken` / `applicationName` / `namespace` | — | レジストリが無いときの 1 件 |
 | `only` | 全部 | ツールを載せるアプリケーション ID |
 | `generate` | true | manifest の読み取りツールを生成する |
+| `generateProposals` | false | manifest の提案ツールも生成する（平らな引数だけ。`applications.<id>.generateProposals` で上書き） |
+| `proposalKinds` | {} | 名前が `<ns>_propose_<x>` でない提案ツールの種類 `{ <ツール名>: <kind> }` |
 | `unlinkedPolicy` | deny | `deny` / `ai-readonly` |
 | `groupChat` | deny | グループ会話のターンで業務ツールを使わせるか（`deny` / `allow`） |
 | `unattendedPolicy` / `unattendedOnBehalfOf` | deny | 既定のアプリケーションの自動タスクの委託（他は `applications.<id>` かレジストリの `delegation`） |

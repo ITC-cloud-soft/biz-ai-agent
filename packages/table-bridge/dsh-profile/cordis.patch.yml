@@ -216,6 +216,9 @@
   name: '@dsh-bridge/plugin-tools'
   config:
     groupChat: deny
+    # request_propose_status (manifest access: propose) becomes a propose tool without a module: proposal kind request_status
+    # (<ns>_propose_<x> → <ns>_<x>). A reviewer accepts every proposal in the business web; the AI changes nothing itself.
+    generateProposals: true
     # toolModules:
     #   - { module: '@dsh-bridge/plugin-tools/examples/equipment-inspection', application: equipment-inspection }
 

@@ -190,7 +190,9 @@ npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点�
 **不想在本机准备环境：** [在 GitHub Codespaces 里打开](https://codespaces.new/ITC-cloud-soft/biz-ai-agent)，dev container 会装好 Node 24 和 pnpm，并执行 `npm install` 和 `npm run vendor:install`；之后运行 `npm test` 和 `npm run e2e`。
 
 第一次 `npm run e2e` 会把固定版本的 DSH CLI 装进 `.dsh-cli/`（从公共 npm 仓库下载，约 900 MB，git 忽略），不会碰你全局安装的 DSH。
-`npm run e2e -- --serve` 跑完后不退出：打开 `http://127.0.0.1:19751/login`（密码在 `e2e/.work/serve.txt`）。
+`npm run e2e -- --serve` 跑完后不退出：打开 `http://127.0.0.1:19751/login`（密码在 `e2e/.work/serve.txt`）。它安装的 DSH profile 就是
+[`examples/leave-requests-knowledge/dsh-profile/`](examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml)，接自己的 DSH 时照抄这一份
+（知识工具和引用检查、按 manifest 生成的提议工具、对外发送的设置默认关闭）。
 
 **不用 DSH 试用画面**（开两个终端；虚构的员工 `admin`、`admin2`、`manager`、`staff1`、`staff2`，密码 `leave-dev`）：
 

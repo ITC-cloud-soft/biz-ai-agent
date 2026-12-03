@@ -197,7 +197,9 @@ npm run e2e                 # 本物の DSH + 模擬モデル + 模擬 LINE で�
 
 最初の `npm run e2e` は固定版の DSH CLI を `.dsh-cli/` に入れます（公開 npm レジストリから約 900 MB、git 対象外）。グローバルに
 入れた DSH には触れません。`npm run e2e -- --serve` は終わった後も動かし続けます：`http://127.0.0.1:19751/login` を開きます
-（パスワードは `e2e/.work/serve.txt`）。
+（パスワードは `e2e/.work/serve.txt`）。ここで入れる DSH のプロファイルは
+[`examples/leave-requests-knowledge/dsh-profile/`](examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml) です。自分の DSH につなぐときは
+これを写して使います（ナレッジのツールと引用のチェック、manifest からの提案ツール、外への送信は閉じた設定）。
 
 **DSH なしで画面を試す**（ターミナル 2 つ。架空の社員 `admin`、`admin2`、`manager`、`staff1`、`staff2`、パスワード `leave-dev`）：
 

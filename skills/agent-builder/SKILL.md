@@ -296,8 +296,10 @@ Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `crea
 
 ## 7. Write the AI plane (DSH product profile)
 
-There is **no ready-made product profile to copy**: `e2e/run.mjs` → `makeProductProfile()` generates one for the pilot at run time.
-Write yours in `examples/<system-id>/dsh-profile/` (GUIDELINE b.5, `profile/README.md`, `plugins/knowledge/README.md`):
+**A ready profile to copy**: the pilot's `examples/leave-requests-knowledge/dsh-profile/` (the e2e installs exactly that one on a
+real DSH, `e2e/run.mjs` → `makeProductProfile()` changes only test settings; `test/dsh-profile.test.mjs` keeps it matched to the
+manifest). Copy it to `examples/<system-id>/dsh-profile/` and change the values below — or start from `profile/template/` (GUIDELINE
+b.5, `profile/README.md`, `plugins/knowledge/README.md`):
 
 1. Copy `profile/template/` there. Fill every `<placeholder>` of `cordis.patch.yml` (`check.mjs` does not report the `<…>` inside
    the persona text after a full-width `：`, nor `proactive.config.json`'s `<namespace>`, step 5); delete the template's example auto
@@ -326,7 +328,9 @@ Write yours in `examples/<system-id>/dsh-profile/` (GUIDELINE b.5, `profile/READ
 5. `bridge-approvals` → `webUrl: <business web URL>/<your approval screen>?id={id}` (the template's default points at port 3010).
    The references have no approval web screen (they decide through `/api/*` and the chat card): if yours has none either, leave a
    "to confirm" comment. Also fill `proactive.config.json` (it has a `<namespace>` placeholder `check.mjs` does not report).
-6. **Propose tools**: bridge-tools generates READ tools only. A manifest tool with `access: propose` reaches the AI only through a
+6. **Propose tools**: with `generateProposals: true` in `bridge-tools` (the pilot's profile has it), a manifest tool with
+   `access: propose` on `POST /bridge/v1/proposals` and flat arguments becomes a propose tool; the proposal kind is
+   `<ns>_propose_<x>` → `<ns>_<x>` (or `proposalKinds`), so register that kind in the app. Anything else reaches the AI only through a
    hand-written tool module (`kit.proposeTool(...)`; model: `plugins/tools/src/examples/equipment-inspection.js` and the README of
    `plugins/tools`). Write it in `examples/<system-id>/dsh-tools/` and add it to `toolModules`, or record "propose tools on DSH: not
    verified".

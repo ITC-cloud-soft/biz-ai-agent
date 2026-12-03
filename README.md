@@ -204,7 +204,9 @@ npm run e2e                 # the pilot on a REAL DSH with a mock model and a mo
 
 The first `npm run e2e` installs the pinned DSH CLI into `.dsh-cli/` (about 900 MB from the public npm registry, git-ignored); a
 DSH you installed globally is not touched. `npm run e2e -- --serve` keeps everything running afterwards: open
-`http://127.0.0.1:19751/login` (the password is in `e2e/.work/serve.txt`).
+`http://127.0.0.1:19751/login` (the password is in `e2e/.work/serve.txt`). The DSH profile it installs is
+[`examples/leave-requests-knowledge/dsh-profile/`](examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml): the one to copy
+for your own DSH (knowledge tool and citation guard, propose tools from the manifest, closed outbound settings).
 
 **Try the screens without DSH** (two terminals; fictional employees `admin`, `admin2`, `manager`, `staff1`, `staff2`, password `leave-dev`):
 

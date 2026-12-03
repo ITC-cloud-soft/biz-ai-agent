@@ -12,6 +12,10 @@
    manifest 的 `help.tool` 中列出的只读工具会作为手册检索生成（dsh-core 的 help-tool：【ご案内】的呈现方式、拒绝传入 URL 的参数、
    省略提问者打不开的画面的 URL。见 `@dsh-bridge/help`、`docs/GUIDELINE.md` b.8）。
 2. **手写工具**（主要是提案工具）：`toolModules`（包名或路径），或由其他插件调用 `ctx.bridgeTools.register(appId, factory)`。
+   **从 manifest 生成提案工具**（设 `generateProposals: true` 开启）：`POST /bridge/v1/proposals` 上 `access: propose` 的工具，只要参数是平的
+   （string / integer / number / boolean / enum、`format: date`、`maxLength`、`pattern`），就不用写模块。提案的种类取 `proposalKinds.<工具名>`，
+   没有就按命名规则 `<ns>_propose_<x>` → `<ns>_<x>`（table-bridge 的 `request_propose_status` → `request_status`）。
+   同名的手写工具优先；嵌套参数不生成（日志里写明原因）。提案仍由业务系统校验，由人采纳。
 3. 示例：`@dsh-bridge/plugin-tools/examples/equipment-inspection` —— 设备点检的 `facility_propose_reschedule`（提议修改下次点检日期：
    `POST /bridge/v1/proposals {kind: inspection_reschedule, payload: {equipmentId, dueOn, reason?}}`）。
    设备点检的只读工具（`facility_list_equipment` / `facility_list_overdue`）由 manifest 生成。
@@ -51,6 +55,8 @@
 | `apiUrl` / `serviceToken` / `applicationName` / `namespace` | — | 没有注册表时使用的单个应用 |
 | `only` | 全部 | 要加载工具的应用 ID |
 | `generate` | true | 生成 manifest 的只读工具 |
+| `generateProposals` | false | 同时生成 manifest 的提案工具（只限平的参数；`applications.<id>.generateProposals` 可覆盖） |
+| `proposalKinds` | {} | 名字不符合 `<ns>_propose_<x>` 的提案工具的种类 `{ <工具名>: <kind> }` |
 | `unlinkedPolicy` | deny | `deny` / `ai-readonly` |
 | `groupChat` | deny | 群聊轮次中是否允许使用业务工具（`deny` / `allow`） |
 | `unattendedPolicy` / `unattendedOnBehalfOf` | deny | 默认应用的自动任务委托（其他应用用 `applications.<id>` 或注册表的 `delegation`） |

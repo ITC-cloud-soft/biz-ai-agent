@@ -13,6 +13,11 @@ amounts and audit stay with the business system.
    Read tools listed in the manifest's `help.tool` are generated as manual search (dsh-core's help-tool: how 【ご案内】 is rendered, refusing arguments that pass URLs,
    leaving out URLs of screens the asker cannot open. See `@dsh-bridge/help` and `docs/GUIDELINE.md` b.8).
 2. **Hand-written tools** (mainly propose tools): `toolModules` (package name or path), or `ctx.bridgeTools.register(appId, factory)` from another plugin.
+   **Propose tools from the manifest** (opt in, `generateProposals: true`): an `access: propose` tool on `POST /bridge/v1/proposals` with flat
+   arguments (string / integer / number / boolean / enum, `format: date`, `maxLength`, `pattern`) needs no module. The proposal kind is
+   `proposalKinds.<tool>` or the naming rule `<ns>_propose_<x>` → `<ns>_<x>` (table-bridge `request_propose_status` → `request_status`).
+   A hand-written tool of the same name wins; nested arguments are not generated (bridge-tools logs why). The business system still
+   validates every proposal, and a person accepts it.
 3. Example: `@dsh-bridge/plugin-tools/examples/equipment-inspection` — equipment inspection's `facility_propose_reschedule` (proposes a new next-inspection date:
    `POST /bridge/v1/proposals {kind: inspection_reschedule, payload: {equipmentId, dueOn, reason?}}`).
    The equipment-inspection read tools (`facility_list_equipment` / `facility_list_overdue`) are generated from the manifest.
@@ -52,6 +57,8 @@ application's own repository and load them with `toolModules`.
 | `apiUrl` / `serviceToken` / `applicationName` / `namespace` | — | The single application used when there is no registry |
 | `only` | all | IDs of the applications to load tools for |
 | `generate` | true | Generate the manifest's read tools |
+| `generateProposals` | false | Also generate the manifest's propose tools (flat arguments; `applications.<id>.generateProposals` overrides) |
+| `proposalKinds` | {} | `{ <tool name>: <proposal kind> }` for generated propose tools whose name does not follow `<ns>_propose_<x>` |
 | `unlinkedPolicy` | deny | `deny` / `ai-readonly` |
 | `groupChat` | deny | Whether business tools may be used in group-conversation turns (`deny` / `allow`) |
 | `unattendedPolicy` / `unattendedOnBehalfOf` | deny | Delegation for automatic tasks of the default application (others: `applications.<id>` or the registry's `delegation`) |

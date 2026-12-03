@@ -1,8 +1,8 @@
 {
   "note": "Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.",
-  "commit": "8799b650c6efc808dc3fca0f0f40eed4085ed359",
-  "subject": "fix(demo): purchase-requests step 3b reads the plain not-found sentence; README samples and plugin wording match the real run",
-  "syncedAt": "2026-12-03T05:17:18.281Z",
+  "commit": "d682bf5f14864e375153204ec3495b1c6dbc70cf",
+  "subject": "bridge-tools: generateProposals — propose tools from the manifest (flat arguments, kind <ns>_propose_<x> → <ns>_<x> or proposalKinds); table-bridge's profile proposes over chat without a module",
+  "syncedAt": "2026-12-03T07:45:33.661Z",
   "dirs": [
     "packages",
     "plugins",
@@ -524,6 +524,7 @@
     "plugins/tools/src/connectors.js",
     "plugins/tools/src/examples/equipment-inspection.js",
     "plugins/tools/src/index.js",
+    "plugins/tools/src/manifest-proposals.js",
     "plugins/tools/src/propose.js",
     "plugins/tools/test/assistant.test.mjs",
     "plugins/tools/test/auto-proposals.test.mjs",
@@ -534,6 +535,7 @@
     "plugins/tools/test/fixtures/equipment-inspection.manifest.yaml",
     "plugins/tools/test/group-chat.test.mjs",
     "plugins/tools/test/helpers.mjs",
+    "plugins/tools/test/manifest-proposals.test.mjs",
     "plugins/tools/test/multi-app.test.mjs",
     "plugins/tools/test/tools.test.mjs",
     "profile/README.md",
