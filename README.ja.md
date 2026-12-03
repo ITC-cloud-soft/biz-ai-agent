@@ -213,8 +213,28 @@ node examples/leave-requests-knowledge/src/server.mjs        # パイロット h
 で承認します。`staff1` でサインインすると自分の SNS 連携ページ（`/me/sns`）に移り、同じ検索欄が使えます。ここでは管理者の SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
 [マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。 RAG には Embedding モデル、ナレッジグラフには基本モデルが要ります。先に「モデル」で、OpenAI 互換・URL `http://127.0.0.1:19760/v1`・モデル `mock`・キーの環境変数 `MOCK_MODEL_KEY`（1 つ目のターミナルの偽モデル。Embedding モデルは「Embedding モデルを使う」もオン）を入れて保存してから、検索方式を切り替えます。
 
-**本物の DSH をパイロットにつなぐ**（リポジトリの直下でターミナル 3 つ。手順は Biz AI の
-[QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.ja.md) と同じで、このパイロットと既製のプロファイルを使います）：
+**本物の DSH をパイロットにつなぎ、Slack から使う**——リポジトリの直下でコマンド 1 つ：
+
+```sh
+npm run try:chat
+```
+
+固定版の DSH CLI を `.dsh-cli/` にローカルのコピーとして入れ（初回は約 900 MB。`npm run e2e` を実行済みならもうある）、パイロットの
+既製のプロファイルを `.dsh-home-pilot` に入れ（初回だけ）、`http://127.0.0.1:19750` でパイロットを、その後ろで DSH を起動します
+（パイロットの `/dsh` 経由、管理者だけ。パイロットの開発用 service token を使う）。そのあと：
+
+1. `admin` でサインイン → 設定 → **SNS** → **Slack** → **Start setup** → **Copy manifest** → **Open Slack app creation**：
+   **From a manifest** でアプリを作り、ワークスペースに入れ、Bot Token（`xoxb-`）と App Token（`xapp-`、`connections:write`）を貼り付けます
+   ——Biz AI の [QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.ja.md) の手順 4 と同じです。
+   Telegram・飛書・Discord なども同じ画面にあります。
+2. `staff1` でサインイン → **Issue a link code**（連携コードを発行）→ Slack のダイレクトメッセージでボットに `link 123456`（自分のコード）を送ります。
+3. 「how many days can I carry over?」と聞くと、出典つきの答えが返ります。モデルのキーが必要です——`npm run try:chat` の前に
+   `DEEPSEEK_API_KEY` を設定します（QUICKSTART_DSH の手順 3）。
+
+Ctrl+C で両方が止まります。ログは `.dsh-home-pilot/dsh.log` と `.dsh-home-pilot/pilot.log`（`.dsh-home*` は git の対象外）。
+
+<details>
+<summary>1 つずつ手で起動する（<code>npm run try:chat</code> がしていること。ターミナル 3 つ）</summary>
 
 ```sh
 # 1. 固定版の DSH CLI をローカルのコピーとして入れる（`npm run e2e` で .dsh-cli/ がもうあれば npm の行は飛ばす）。グローバルには入れない
@@ -232,10 +252,9 @@ LEAVE_SERVICE_TOKEN=leave-dev-service-token-000000000000 BRIDGE_WEB_PUBLIC_URL=h
 node "$DSH_BIN" --profile leave --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:19750/dsh/ 2>&1 | tee dsh.log
 ```
 
-そのあと `admin` でサインインすると、設定画面の SNS タブから DSH を通して組織の IM ボットを管理できます（パイロットの `/dsh` 経由、
-管理者だけ）。モデルのキー、ボットの作成、アカウントの連携は QUICKSTART_DSH の手順 5・7・8 です（このパイロットでは、各社員が
-`/me/sns` で自分の連携コードを発行します）。チャットで「how many days can I carry over?」と聞くと、出典つきの答えが返ります。
-PowerShell では `$env:NAME = "value"` で変数を設定し、DSH の行の最後を `2>&1 | Tee-Object dsh.log` にします。`.dsh-home*` は git の対象外です。
+PowerShell では `$env:NAME = "value"` で変数を設定し、DSH の行の最後を `2>&1 | Tee-Object dsh.log` にします。
+
+</details>
 
 ## しくみ
 

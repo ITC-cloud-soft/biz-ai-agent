@@ -1,8 +1,8 @@
 {
   "note": "Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.",
-  "commit": "eb28d643e1b9289bba4b0a9d845677443960d121",
-  "subject": "newcomer retest 3: table-bridge proposals decided with demo/try.mjs (proposals / accept / reject) and documented; QUICKSTART step 2 skip after pnpm demo, step 9 propose → accept; demo story shows the system time zone; 'days' and 您 in the purchase demo; DSH download prints progress; --keep says what it removed",
-  "syncedAt": "2026-12-03T08:40:44.129Z",
+  "commit": "96b9be2ca62beb5fd4e47ba841b5a389fa986c51",
+  "subject": "quickstart: one command (pnpm try:chat) starts the table-bridge demo and DSH together; Slack is the first chat platform",
+  "syncedAt": "2026-12-03T13:13:36.302Z",
   "dirs": [
     "packages",
     "plugins",
@@ -302,6 +302,7 @@
     "packages/table-bridge/README.md",
     "packages/table-bridge/README.zh-CN.md",
     "packages/table-bridge/bin/table-bridge.mjs",
+    "packages/table-bridge/demo/chat.mjs",
     "packages/table-bridge/demo/run.mjs",
     "packages/table-bridge/demo/try.mjs",
     "packages/table-bridge/dsh-profile/cordis.patch.yml",
@@ -324,6 +325,7 @@
     "packages/table-bridge/test/conformance-postgres.test.mjs",
     "packages/table-bridge/test/conformance-run.mjs",
     "packages/table-bridge/test/conformance-sqlite.test.mjs",
+    "packages/table-bridge/test/demo-chat.test.mjs",
     "packages/table-bridge/test/demo-try.test.mjs",
     "packages/table-bridge/test/demo.test.mjs",
     "packages/table-bridge/test/dsh-profile.test.mjs",

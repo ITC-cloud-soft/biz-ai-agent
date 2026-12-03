@@ -592,7 +592,7 @@ keywords: [loan, borrow, return]
 | `AGENT_VECTOR_DB_URL` | pgvector 连接（或由业务系统传入自己的连接池 `vectorDb`） |
 | 模型 key 的变量（名字自定，如 `AZURE_OPENAI_KEY`） | 画面上只填变量名 |
 
-试点的 `src/server.mjs` 用 `DSH_URL` 加 `DSH_LAUNCH_LOG`（或 `DSH_LAUNCH_TOKEN`）挂上网关；README 的「把真实的 DSH 接到试点上」里有那三条命令。挂 DSH 网关时（`gatewayOptionsFromEnv`）：`DSH_URL`，`DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1`（三选一），`DSH_MOUNT_PATH`，`DSH_PUBLIC_URL`，`DSH_PUBLIC_HOOK_PATHS`（IM webhook 的公开路径，如 `/dsh-hooks/line`）等，详见 [`packages/gateway/README.md`](../packages/gateway/README.md)。
+试点的 `src/server.mjs` 用 `DSH_URL` 加 `DSH_LAUNCH_LOG`（或 `DSH_LAUNCH_TOKEN`）挂上网关；`npm run try:chat` 就是这样同时启动试点和 DSH 的（README 的「把真实的 DSH 接到试点上」里也有手动的三条命令）。挂 DSH 网关时（`gatewayOptionsFromEnv`）：`DSH_URL`，`DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1`（三选一），`DSH_MOUNT_PATH`，`DSH_PUBLIC_URL`，`DSH_PUBLIC_HOOK_PATHS`（IM webhook 的公开路径，如 `/dsh-hooks/line`）等，详见 [`packages/gateway/README.md`](../packages/gateway/README.md)。
 
 ### 10.2 AI 面（DSH）
 

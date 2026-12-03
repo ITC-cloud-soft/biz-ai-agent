@@ -1,4 +1,4 @@
-// demo/try.mjs (docs/QUICKSTART_DSH, terminal C): the token line, a link code, a new row and an approval wait — with nothing copied by hand.
+// demo/try.mjs (docs/QUICKSTART_DSH, a second terminal): the token line, a link code, a new row and an approval wait — with nothing copied by hand.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'

@@ -592,7 +592,7 @@ All three methods are **permission first**: vectors and the graph are compared o
 | `AGENT_VECTOR_DB_URL` | The pgvector connection (or the business system passes its own pool as `vectorDb`) |
 | Model key variables (any name, e.g. `AZURE_OPENAI_KEY`) | Only the variable name is entered on the screen |
 
-The pilot's `src/server.mjs` mounts it with `DSH_URL` plus `DSH_LAUNCH_LOG` (or `DSH_LAUNCH_TOKEN`); the README's "Connect a real DSH to the pilot" has the three commands. When the DSH gateway is mounted (`gatewayOptionsFromEnv`): `DSH_URL`, `DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1` (one of the three), `DSH_MOUNT_PATH`, `DSH_PUBLIC_URL`, `DSH_PUBLIC_HOOK_PATHS` (public paths for IM webhooks, such as `/dsh-hooks/line`) and others; see [`packages/gateway/README.md`](../packages/gateway/README.md).
+The pilot's `src/server.mjs` mounts it with `DSH_URL` plus `DSH_LAUNCH_LOG` (or `DSH_LAUNCH_TOKEN`); `npm run try:chat` starts the pilot and DSH together this way (the README's "Connect a real DSH to the pilot" also has the three commands by hand). When the DSH gateway is mounted (`gatewayOptionsFromEnv`): `DSH_URL`, `DSH_LAUNCH_TOKEN` / `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1` (one of the three), `DSH_MOUNT_PATH`, `DSH_PUBLIC_URL`, `DSH_PUBLIC_HOOK_PATHS` (public paths for IM webhooks, such as `/dsh-hooks/line`) and others; see [`packages/gateway/README.md`](../packages/gateway/README.md).
 
 ### 10.2 The AI plane (DSH)
 

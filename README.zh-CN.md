@@ -205,8 +205,28 @@ node examples/leave-requests-knowledge/src/server.mjs        # 试点 http://127
 用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档，点「按角色对比」可以看到同一个问题 admin / manager / staff 各自得到的结果并排显示；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。用 `staff1` 登录会直接进入自己的 SNS 连携页（`/me/sns`），那里也有同样的搜索框。这里管理员的 SNS 页会显示
 「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。 RAG 需要 Embedding 模型，知识图谱需要基础模型，都要先在「模型」里设好：提供方选 OpenAI 兼容，填 URL `http://127.0.0.1:19760/v1`、模型 `mock`、key 的环境变量 `MOCK_MODEL_KEY`（第一个终端里的假模型；Embedding 模型还要勾选「使用 Embedding 模型」），保存后再切换检索方式。
 
-**把真实的 DSH 接到试点上**（在仓库根目录开三个终端；步骤和 Biz AI 的
-[QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.zh-CN.md) 相同，只是换成这个试点和它的现成 profile）：
+**把真实的 DSH 接到试点上，在 Slack 里使用**——在仓库根目录执行一条命令：
+
+```sh
+npm run try:chat
+```
+
+它把固定版本的 DSH CLI 作为本地副本放进 `.dsh-cli/`（第一次约 900 MB；跑过 `npm run e2e` 就已经有了），把试点的现成 profile
+装进 `.dsh-home-pilot`（只在第一次），然后在 `http://127.0.0.1:19750` 启动试点，并在它后面启动 DSH（经过试点的 `/dsh`，只有管理员能用），
+使用试点的开发用 service token。之后：
+
+1. 用 `admin` 登录 → 设置 → **SNS** → **Slack** → **Start setup** → **Copy manifest** → **Open Slack app creation**：用
+   **From a manifest** 创建应用，安装到你的 workspace，再粘贴 Bot Token（`xoxb-`）和 App Token（`xapp-`，`connections:write`）
+   ——就是 Biz AI [QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.zh-CN.md) 的第 4 步。
+   飞书、钉钉、Telegram 等也在同一个页面。
+2. 用 `staff1` 登录 → **Issue a link code**（签发绑定码）→ 在 Slack 里私信机器人 `link 123456`（换成你的码）。
+3. 问 "how many days can I carry over?"：回答会带出处。这一步需要模型密钥——在 `npm run try:chat` 之前设置 `DEEPSEEK_API_KEY`
+   （QUICKSTART_DSH 第 3 步）。
+
+Ctrl+C 同时停掉两者。日志：`.dsh-home-pilot/dsh.log` 和 `.dsh-home-pilot/pilot.log`（`.dsh-home*` 已被 git 忽略）。
+
+<details>
+<summary>手动分别启动（<code>npm run try:chat</code> 做的事，三个终端）</summary>
 
 ```sh
 # 1. 固定版本的 DSH CLI，装成本地副本（跑过 `npm run e2e`、已有 .dsh-cli/ 就跳过 npm 这一行）；不要全局安装
@@ -224,10 +244,9 @@ LEAVE_SERVICE_TOKEN=leave-dev-service-token-000000000000 BRIDGE_WEB_PUBLIC_URL=h
 node "$DSH_BIN" --profile leave --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:19750/dsh/ 2>&1 | tee dsh.log
 ```
 
-之后用 `admin` 登录，设置画面的 SNS 页就能通过 DSH 管理组织的 IM 机器人（经过试点的 `/dsh`，只有管理员能用）。模型密钥、创建机器人、
-绑定账号分别是 QUICKSTART_DSH 的第 5、7、8 步（在这个试点里，每个员工在 `/me/sns` 发行自己的绑定码）；然后在聊天里问
-"how many days can I carry over?"，就能看到带出处的回答。PowerShell 里用 `$env:NAME = "value"` 设变量，DSH 那一行末尾换成
-`2>&1 | Tee-Object dsh.log`。`.dsh-home*` 已被 git 忽略。
+PowerShell 里用 `$env:NAME = "value"` 设变量，DSH 那一行末尾换成 `2>&1 | Tee-Object dsh.log`。
+
+</details>
 
 ## 工作原理
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The demo's helper for docs/QUICKSTART_DSH (terminal C): reads what `node packages/table-bridge/demo/run.mjs --keep` left in
+// The demo's helper for docs/QUICKSTART_DSH (a second terminal): reads what `pnpm try:chat` (demo/run.mjs --keep) left in
 // demo/.work/keep.json (its URL, service token and SQLite file — git-ignored, deleted on Ctrl+C), so nothing is copied by hand.
 // Run it from the repository root (or give its full path).
 //
@@ -23,7 +23,7 @@ const REVIEWER = 'morgan'
 const USAGE = 'usage: try.mjs env [--ps] | link <alex|morgan|amy|sam> | add <alex|morgan|amy|sam> | pending <request id> | proposals | accept <proposal id> | reject <proposal id>'
 
 export function readState(file = STATE_FILE) {
-  if (!existsSync(file)) throw new Error('the demo is not running: start it first (terminal A): node packages/table-bridge/demo/run.mjs --keep')
+  if (!existsSync(file)) throw new Error('the demo is not running: start it first: pnpm try:chat (or node packages/table-bridge/demo/run.mjs --keep)')
   const s = JSON.parse(readFileSync(file, 'utf8'))
   if (!s?.base || !s?.serviceToken || !s?.file) throw new Error(`${file} is incomplete: start the demo again`)
   return s

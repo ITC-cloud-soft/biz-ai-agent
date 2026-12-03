@@ -133,7 +133,8 @@ installed into an isolated DSH home by `profile/scripts/install.mjs`):
 
 A ready profile for this example is in [`dsh-profile/`](dsh-profile) (the template with this entry filled in; check it with
 `node profile/scripts/check.mjs packages/table-bridge/dsh-profile/cordis.patch.yml`). Step by step, from installing DSH to the first
-message in your chat: [docs/QUICKSTART_DSH.md](../../docs/QUICKSTART_DSH.md).
+message in your chat: [docs/QUICKSTART_DSH.md](../../docs/QUICKSTART_DSH.md) — `pnpm try:chat` at the repository root starts this example
+and DSH together.
 
 The read tools (`request_list`, `request_get`) are generated, and so is the propose tool (`request_propose_status` → proposal kind
 `request_status`): the ready profile turns on `generateProposals: true` in `bridge-tools` ([plugins/tools](../../plugins/tools/README.md)).

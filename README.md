@@ -219,8 +219,28 @@ node examples/leave-requests-knowledge/src/server.mjs        # the pilot on http
 Sign in as `admin` → `/agent-settings`: on Knowledge, "Ask as yourself" searches the documents with your own rights, and "Compare by role" puts what admin / manager / staff get for the same question side by side; switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
 `admin2`. `staff1` signing in lands on their own SNS link page (`/me/sns`), with the same ask box. The administrator's SNS tab says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally). RAG needs an embedding model and the knowledge graph needs the base model, both set first under Models: OpenAI-compatible, URL `http://127.0.0.1:19760/v1`, model `mock`, key variable `MOCK_MODEL_KEY` (the fake model of the first terminal; for the embedding model also tick "Use an embedding model"), Save, then switch the method.
 
-**Connect a real DSH to the pilot** (three terminals at the repository root; the same steps as Biz AI's
-[QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.md), with this pilot and its ready profile):
+**Connect a real DSH to the pilot and use it from Slack** — one command at the repository root:
+
+```sh
+npm run try:chat
+```
+
+It puts the pinned DSH CLI in `.dsh-cli/` as a local copy (about 900 MB on the first run; already there after `npm run e2e`), installs
+the pilot's ready profile into `.dsh-home-pilot` (first run only), and starts the pilot on `http://127.0.0.1:19750` with DSH behind it
+(the pilot's `/dsh`, administrators only) and the pilot's development service token. Then:
+
+1. Sign in as `admin` → settings → **SNS** → **Slack** → **Start setup** → **Copy manifest** → **Open Slack app creation**: create the
+   app **From a manifest**, install it to your workspace, and paste its Bot Token (`xoxb-`) and App Token (`xapp-`, `connections:write`)
+   — step 4 of Biz AI's [QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.md). Telegram,
+   Feishu / Lark, Discord … are on the same page.
+2. Sign in as `staff1` → **Issue a link code** → send `link 123456` (your code) to the bot in a Slack direct message.
+3. Ask "how many days can I carry over?": the answer quotes its source. This needs a model key — set `DEEPSEEK_API_KEY` before
+   `npm run try:chat` (QUICKSTART_DSH step 3).
+
+Ctrl+C stops both. Logs: `.dsh-home-pilot/dsh.log` and `.dsh-home-pilot/pilot.log` (`.dsh-home*` is git-ignored).
+
+<details>
+<summary>Starting the pieces by hand (what <code>npm run try:chat</code> does, in three terminals)</summary>
 
 ```sh
 # 1. the pinned DSH CLI, as a local copy (skip the npm line if `npm run e2e` already made .dsh-cli/); never a global install
@@ -238,10 +258,9 @@ LEAVE_SERVICE_TOKEN=leave-dev-service-token-000000000000 BRIDGE_WEB_PUBLIC_URL=h
 node "$DSH_BIN" --profile leave --no-open --host 127.0.0.1 --port 3280 --public-url http://127.0.0.1:19750/dsh/ 2>&1 | tee dsh.log
 ```
 
-Then, signed in as `admin`, the settings screen's SNS tab manages the organisation's IM bots through DSH (the pilot's `/dsh`, for
-administrators only). The model key, creating a bot and linking an account are QUICKSTART_DSH steps 5, 7 and 8 (in this pilot each
-employee issues their link code on `/me/sns`); then ask "how many days can I carry over?" in chat for the cited answer. In PowerShell,
-set the variables with `$env:NAME = "value"` and end the DSH line with `2>&1 | Tee-Object dsh.log`. `.dsh-home*` is git-ignored.
+In PowerShell, set the variables with `$env:NAME = "value"` and end the DSH line with `2>&1 | Tee-Object dsh.log`.
+
+</details>
 
 ## How it works
 

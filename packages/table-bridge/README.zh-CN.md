@@ -127,7 +127,7 @@ demo 会建一个带 `requests` 表的 SQLite 文件，在上面启动 table-bri
 
 这个示例的现成 profile 在 [`dsh-profile/`](dsh-profile)（就是填好了上面条目的模板；用
 `node profile/scripts/check.mjs packages/table-bridge/dsh-profile/cordis.patch.yml` 检查）。从安装 DSH 到聊天里收到第一条消息的完整步骤：
-[docs/QUICKSTART_DSH.zh-CN.md](../../docs/QUICKSTART_DSH.zh-CN.md)。
+[docs/QUICKSTART_DSH.zh-CN.md](../../docs/QUICKSTART_DSH.zh-CN.md)——在仓库根目录执行 `pnpm try:chat`，会同时启动这个示例和 DSH。
 
 读工具（`request_list`、`request_get`）会自动生成，提议工具（`request_propose_status` → 提案种类 `request_status`）也会：现成的 profile
 在 `bridge-tools` 里打开了 `generateProposals: true`（[plugins/tools](../../plugins/tools/README.zh-CN.md)）。

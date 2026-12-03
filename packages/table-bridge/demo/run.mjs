@@ -113,7 +113,7 @@ if (keep) {
   console.log(`\nStill running on ${base}. The service token for a DSH / curl: ${serviceToken}`)
   console.log(`  curl -H "x-service-token: ${serviceToken}" ${base}/bridge/v1/events`)
   console.log(`Change rows in ${file} with any SQLite client and watch the events. Ctrl+C to stop.`)
-  console.log(`Saved for demo/try.mjs (terminal C: env, link, add, pending): ${state}`)
+  console.log(`Saved for demo/try.mjs (another terminal: link, add, pending, proposals): ${state}`)
   process.on('SIGINT', async () => {
     await server.stop()
     yours.close()
