@@ -207,8 +207,8 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # ポート 19760 �
 node examples/leave-requests-knowledge/src/server.mjs        # パイロット http://127.0.0.1:19750/login
 ```
 
-`admin` でサインイン → `/agent-settings`：ナレッジの「自分の権限で聞いてみる」で、自分の権限のまま文書を検索。検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
-で承認します。ここでは SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
+`admin` でサインイン → `/agent-settings`：ナレッジの「自分の権限で聞いてみる」で、自分の権限のまま文書を検索。「役割ごとに比べる」で、同じ質問への admin / manager / staff の結果が横に並びます。検索方式（BM25F / RAG / ナレッジグラフ）を切り替え、文書をアップロードし、`admin2`
+で承認します。`staff1` でサインインすると自分の SNS 連携ページ（`/me/sns`）に移り、同じ検索欄が使えます。ここでは SNS ページに「DSH に接続していません」と出ますが、DSH がないので正常です。詳しくは
 [マニュアル第 4 章（英語）](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally)。 RAG とナレッジグラフを使うときは、先に「Embedding モデル」で「Embedding モデルを使う」をオンにし、OpenAI 互換で URL `http://127.0.0.1:19760/v1`、モデル `mock`、キーの環境変数 `MOCK_MODEL_KEY`（1 つ目のターミナルの偽モデル）を入れて保存してから、検索方式を切り替えます。
 
 ## しくみ

@@ -1,0 +1,58 @@
+// The settings screen's error codes as sentences a person can act on (ja / en / zh). The API keeps its codes (embedding_required,
+// insufficient_role …) for programs; the screen shows these sentences instead of the bare code.
+// No Node APIs here: the web app (web/App.tsx) bundles this file, and the server tests use the same function.
+
+const M = {
+  embedding_required: {
+    ja: 'RAG を使うには、先に「モデル」で Embedding モデルをオンにして保存してください。',
+    en: 'RAG needs an embedding model. Turn on the embedding model under Models and save it first.',
+    zh: '要用 RAG，请先在「模型」里打开 Embedding 模型并保存。',
+  },
+  vector_db_unavailable: {
+    ja: 'ベクトルデータベースがつながっていません（環境変数 AGENT_VECTOR_DB_URL）。「ファイル」を選んでください。',
+    en: 'No vector database is connected (environment variable AGENT_VECTOR_DB_URL). Choose "File" instead.',
+    zh: '没有连接向量数据库（环境变量 AGENT_VECTOR_DB_URL）。请改选「文件」。',
+  },
+  key_storage_disabled: {
+    ja: 'ここではキーを保存できません（環境変数 AGENT_SETTINGS_KEY が未設定）。環境変数の名前で指定してください。',
+    en: 'Keys cannot be stored here (AGENT_SETTINGS_KEY is not set). Give the name of an environment variable instead.',
+    zh: '这里不能保存 key（没有设置环境变量 AGENT_SETTINGS_KEY）。请改为填写环境变量的名字。',
+  },
+  invalid_env_name: {
+    ja: '環境変数の名前は、英大文字・数字・_ だけで書いてください（例：AZURE_OPENAI_KEY）。',
+    en: 'An environment variable name uses only A–Z, 0–9 and _ (e.g. AZURE_OPENAI_KEY).',
+    zh: '环境变量名只能用大写字母、数字和 _（例如 AZURE_OPENAI_KEY）。',
+  },
+  invalid_key: { ja: 'API キーの形式が正しくありません（空白なし、400 文字まで）。', en: 'The API key is not valid (no spaces, up to 400 characters).', zh: 'API key 格式不对（不能有空格，最多 400 个字符）。' },
+  invalid_url: { ja: 'URL は http(s):// で始め、ユーザー名やパスワードを含めないでください。', en: 'The URL must start with http(s):// and carry no user name or password.', zh: 'URL 要以 http(s):// 开头，不能包含用户名或密码。' },
+  invalid_model: { ja: 'モデル名に使えない文字があります。', en: 'The model name has characters that are not allowed.', zh: '模型名里有不允许的字符。' },
+  invalid_kind: { ja: 'プロバイダーを選び直してください。', en: 'Choose the provider again.', zh: '请重新选择提供方。' },
+  invalid_mode: { ja: '検索方式を選び直してください。', en: 'Choose the search method again.', zh: '请重新选择检索方式。' },
+  invalid_vector_store: { ja: 'ベクトルの保存先を選び直してください。', en: 'Choose where the vectors are kept again.', zh: '请重新选择向量的保存位置。' },
+  invalid_settings: { ja: '設定の値が正しくありません。画面を読み込み直してから、もう一度保存してください。', en: 'A setting is not valid. Reload the screen and save again.', zh: '设置的值不对。请重新加载画面后再保存。' },
+  invalid_roles: { ja: '役割を 1 つ以上選んでください。', en: 'Choose at least one role.', zh: '请至少选择一个角色。' },
+  invalid_title: { ja: 'タイトルを入れてください（120 文字まで）。', en: 'Give a title (up to 120 characters).', zh: '请填写标题（最多 120 个字符）。' },
+  invalid_keywords: { ja: 'キーワードが多すぎるか、長すぎます。', en: 'Too many or too long keywords.', zh: '关键词太多或太长。' },
+  invalid_document: { ja: '文書の内容を読み取れませんでした。', en: 'The document could not be read.', zh: '无法读取文档内容。' },
+  text_required: { ja: '本文が空です。ファイルを選ぶか、本文を貼り付けてください。', en: 'The text is empty. Choose a file or paste the text.', zh: '正文是空的。请选择文件或粘贴正文。' },
+  document_too_large: { ja: '文書が 200 KB を超えています。分けてアップロードしてください。', en: 'The document is over 200 KB. Upload it in parts.', zh: '文档超过 200 KB，请拆开上传。' },
+  role_not_permitted: { ja: 'この承認はできません（承認できる役割ではないか、自分でアップロードした文書です）。', en: 'You cannot decide this one (your role does not approve documents, or you uploaded it yourself).', zh: '你不能审批这一项（你的角色不能审批，或者这是你自己上传的文档）。' },
+  already_decided: { ja: 'ほかの人がすでに判断しました。画面を読み込み直してください。', en: 'Someone has already decided this. Reload the screen.', zh: '已经有人处理过了，请重新加载画面。' },
+  approval_expired: { ja: '承認の期限（7 日）が切れました。もう一度アップロードしてください。', en: 'The approval expired (7 days). Upload the document again.', zh: '审批已过期（7 天），请重新上传文档。' },
+  not_found: { ja: '見つかりませんでした。画面を読み込み直してください。', en: 'Not found. Reload the screen.', zh: '没有找到，请重新加载画面。' },
+  invalid_target: { ja: 'テストする対象を選び直してください。', en: 'Choose what to test again.', zh: '请重新选择要测试的对象。' },
+  invalid_action: { ja: '操作を選び直してください。', en: 'Choose the action again.', zh: '请重新选择操作。' },
+  invalid_role: { ja: '比べる役割を選び直してください。', en: 'Choose the role to compare again.', zh: '请重新选择要对比的角色。' },
+  insufficient_role: { ja: 'この操作は管理者だけができます。', en: 'Only an administrator can do this.', zh: '只有管理员可以做这个操作。' },
+  authentication_required: { ja: 'ログインが切れました。もう一度ログインしてください。', en: 'You are signed out. Sign in again.', zh: '登录已失效，请重新登录。' },
+  q_required: { ja: '質問を入れてください（200 文字まで）。', en: 'Type a question (up to 200 characters).', zh: '请输入问题（最多 200 个字符）。' },
+}
+
+/** The sentence for an error code in the language (ja / en / zh), or null when the code has none. */
+export function errorMessage(code, lang = 'ja') {
+  const m = M[String(code)]
+  if (!m) return null
+  return m[lang] ?? m.ja
+}
+
+export const ERROR_CODES = Object.freeze(Object.keys(M))

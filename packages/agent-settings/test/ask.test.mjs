@@ -48,3 +48,23 @@ test('ask box: the built screen has it on the knowledge page (web-kit DataTable 
   assert.match(source, /<AskAsMe t=\{t\} cfg=\{cfg\} \/>/, 'on the knowledge (documents) page')
   assert.match(source, /<ui\.DataTable[\s\S]*<ui\.Empty/, 'the hits are web-kit\'s table and empty state')
 })
+
+test('compare by role: the admin preview URL — question and role encoded, top 3 by default, nothing without both', async () => {
+  const { PREVIEW_PATH, previewUrl } = await import('../src/index.mjs')
+  assert.equal(PREVIEW_PATH, '/api/agent/knowledge/preview')
+  assert.equal(previewUrl(' carry over ', 'staff'), '/api/agent/knowledge/preview?q=carry%20over&role=staff&limit=3')
+  assert.equal(previewUrl('x', 'a&b', 9), '/api/agent/knowledge/preview?q=x&role=a%26b&limit=5')
+  for (const [q, r] of [['', 'staff'], ['x', ''], [null, 'staff'], ['x', null]]) assert.equal(previewUrl(q, r), null)
+})
+
+test('error sentences: every code the settings API returns has a sentence in ja / en / zh; unknown codes give null', async () => {
+  const { ERROR_CODES, errorMessage } = await import('../src/index.mjs')
+  const src = readFileSync(new URL('../src/settings.mjs', import.meta.url), 'utf8') + readFileSync(new URL('../src/index.mjs', import.meta.url), 'utf8')
+  const used = new Set([...src.matchAll(/SettingsError\('([a-z_]+)'/g), ...src.matchAll(/fail\(4\d\d, '([a-z_]+)'/g)].map((m) => m[1]))
+  for (const code of used) assert.ok(ERROR_CODES.includes(code), `a sentence for ${code}`)
+  for (const code of ERROR_CODES) for (const lang of ['ja', 'en', 'zh']) assert.ok(errorMessage(code, lang)?.length > 5, `${code} ${lang}`)
+  assert.match(errorMessage('embedding_required', 'en'), /embedding model/i)
+  assert.match(errorMessage('embedding_required', 'zh'), /Embedding/)
+  assert.equal(errorMessage('embedding_required', 'fr'), errorMessage('embedding_required', 'ja'), 'unknown language: Japanese')
+  assert.equal(errorMessage('no_such_code', 'en'), null)
+})

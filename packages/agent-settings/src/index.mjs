@@ -264,7 +264,15 @@ export function createAgentSettings({
       const remember = langCookie(lang)
       return { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'content-security-policy': CSP, ...(remember ? { 'set-cookie': remember } : {}) }
     }
-    router.add('GET', '/agent-settings', ADMIN, async ({ req, res, query, principal }) => {
+    // any signed-in employee may open it: a non-administrator (e.g. staff right after sign-in) goes on to their own /me/sns page
+    // instead of reading a JSON 403; the settings themselves (/api/agent/*) stay admin only
+    router.add('GET', '/agent-settings', PEOPLE, async ({ req, res, query, principal }) => {
+      if (!adminRoles.includes(principal.user.role)) {
+        const lang = query.get('lang')
+        res.writeHead(302, { location: `/me/sns${lang && /^[a-z]{2}$/.test(lang) ? `?lang=${lang}` : ''}`, 'cache-control': 'no-store' })
+        res.end()
+        return null
+      }
       res.writeHead(200, screenHeaders(query.get('lang')))
       res.end(settingsShell({ lang: query.get('lang'), acceptLanguage: req.headers['accept-language'], cookie: req.headers.cookie, roles: kit.declaredRoles, system: kit.manifest.system ?? {}, user: principal.user, gateway: gw }))
       return null
@@ -288,6 +296,19 @@ export function createAgentSettings({
       return null
     })
     router.add('GET', '/api/agent/settings', ADMIN, async () => ({ status: 200, body: { ok: true, settings: pub(), roles: kit.declaredRoles, knowledge: status } }))
+    // "compare by role" on the settings screen: the same knowledge search, asked as a role (no particular employee, so documents
+    // shared with named people only are not included). Admins only — they manage every document here anyway. Not logged as a question.
+    router.add('GET', '/api/agent/knowledge/preview', ADMIN, async ({ query }) => {
+      const q = String(query.get('q') ?? '').trim().slice(0, 200)
+      if (!q) fail(400, 'q_required')
+      const role = String(query.get('role') ?? '')
+      if (!kit.declaredRoles.includes(role)) fail(400, 'invalid_role')
+      const n = Number(query.get('limit') ?? 5)
+      const limit = Number.isInteger(n) && n >= 1 && n <= 5 ? n : 5
+      const result = await knowledge.search(q, { asker: { id: '\u0000preview', role }, limit })
+      const results = Array.isArray(result?.results) ? result.results : []
+      return { status: 200, body: { ok: true, query: q, role, found: results.length > 0, results } }
+    })
     router.add('PUT', '/api/agent/settings', ADMIN, async ({ body }) => {
       let next
       try {
@@ -366,5 +387,6 @@ export { MODES, KINDS, SettingsError, applySettingsPatch, defaultSettings, publi
 export { createFileVectorStore, createDocumentStore } from './stores.mjs'
 export { signInPage, safeNext, redirectToSignIn } from './sign-in.mjs'
 export { LANG_COOKIE, langCookie, langFromCookie, pickLang } from './screen.mjs'
-export { ASK_LIMIT, ASK_MAX, KNOWLEDGE_SEARCH_PATH, askUrl, hitRows } from './ask.mjs'
+export { ASK_LIMIT, ASK_MAX, KNOWLEDGE_SEARCH_PATH, PREVIEW_PATH, askUrl, hitRows, previewUrl } from './ask.mjs'
+export { ERROR_CODES, errorMessage } from './errors.mjs'
 export { createPgVectorStore, digestOf } from './pgvector.mjs'

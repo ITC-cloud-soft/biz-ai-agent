@@ -16,6 +16,17 @@ export function askUrl(question, limit = ASK_LIMIT) {
   return `${KNOWLEDGE_SEARCH_PATH}?q=${encodeURIComponent(q)}&limit=${n}`
 }
 
+export const PREVIEW_PATH = '/api/agent/knowledge/preview'
+
+/** The admin's "compare by role" URL: the same search asked as a role (src/index.mjs), or null for an empty question / no role. */
+export function previewUrl(question, role, limit = 3) {
+  const q = String(question ?? '').trim().slice(0, ASK_MAX)
+  const r = String(role ?? '').trim()
+  if (!q || !r) return null
+  const n = Math.min(ASK_LIMIT, Math.max(1, Math.trunc(Number(limit)) || 3))
+  return `${PREVIEW_PATH}?q=${encodeURIComponent(q)}&role=${encodeURIComponent(r)}&limit=${n}`
+}
+
 /** A link the screen may open: a path on this site or an http(s) URL (the sources are screen links), else null. */
 const safeLink = (s) => {
   const v = String(s ?? '')

@@ -200,7 +200,7 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # 端口 19760 的�
 node examples/leave-requests-knowledge/src/server.mjs        # 试点 http://127.0.0.1:19750/login
 ```
 
-用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。这里 SNS 页会显示
+用 `admin` 登录 → `/agent-settings`：在「知识」页的「用自己的权限问一问」里，按你自己的权限检索文档，点「按角色对比」可以看到同一个问题 admin / manager / staff 各自得到的结果并排显示；切换检索方式（BM25F / RAG / 知识图谱），上传文档，用 `admin2` 批准。用 `staff1` 登录会直接进入自己的 SNS 连携页（`/me/sns`），那里也有同样的搜索框。这里 SNS 页会显示
 「未连接 DSH」，没有 DSH 时这是正常的。详见[手册第 4 章](docs/MANUAL.md#4-第一次运行安装测试本地试用)。 要用 RAG 或知识图谱，先在「Embedding 模型」里勾选使用、提供方选 OpenAI 兼容，填 URL `http://127.0.0.1:19760/v1`、模型 `mock`、key 的环境变量 `MOCK_MODEL_KEY`（第一个终端里的假模型），保存后再切换检索方式。
 
 ## 工作原理

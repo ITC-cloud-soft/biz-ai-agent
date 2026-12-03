@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import {
   createAdminRpc, createMeImClient, ImBotsShell, LinkCodeBox, probeChannel, SnsLinkPage, useLinkCode, useWebKit, WebKitProvider, type ChannelStatus, type Column,
 } from '@dsh-bridge/web-kit'
-import { ASK_MAX, askUrl, hitRows } from '../src/ask.mjs'
+import { ASK_MAX, askUrl, hitRows, previewUrl } from '../src/ask.mjs'
+import { errorMessage } from '../src/errors.mjs'
 import { SNS_PAGE_STRINGS } from './i18n-sns.ts'
 import { Icon } from './icons.tsx'
 import { LANGS, translator, WEBKIT_STRINGS, CHANNEL_LABELS, type Key, type Lang } from './i18n.ts'
@@ -29,7 +30,10 @@ const PAGES: { id: Page; icon: string; key: Key }[] = [
 ]
 
 /* ---------------------------------------------------------------- data */
-class ApiError extends Error { constructor(public code: string, public status: number) { super(code) } }
+// the language the error sentences use (src/errors.mjs): set by App / MeApp from the page's configuration
+let errLang: Lang = 'ja'
+/** code: the API's error code (kept for logic); message: a sentence the person can act on, or the code when there is none */
+class ApiError extends Error { constructor(public code: string, public status: number) { super(errorMessage(code, errLang) ?? code) } }
 async function api<R = any>(method: string, path: string, body?: unknown): Promise<R> {
   const res = await fetch(path, { method, credentials: 'same-origin', headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined })
   const text = await res.text()
@@ -392,12 +396,29 @@ function AskAsMe({ t, cfg }: { t: T; cfg: AppConfig }) {
     { key: 'section', header: t('askColSection'), render: (r) => <div className="as-doc">{r.link ? <a href={r.link}>{r.section}</a> : <span>{r.section}</span>}</div> },
     { key: 'snippet', header: t('askColSnippet'), render: (r) => r.snippet },
   ]
+  // the administrator's "compare by role": the same question asked as each declared role, side by side
+  const canCompare = cfg.mode !== 'me' && cfg.roles.length > 1
+  const [compare, setCompare] = useState<{ q: string; cols: { role: string; rows: HitRow[] }[] } | null>(null)
+  const [comparing, setComparing] = useState(false)
+  const runCompare = async () => {
+    const question = q.trim()
+    if (!question) return
+    setComparing(true); setError(null)
+    try {
+      const cols = await Promise.all(cfg.roles.map(async (role) => {
+        const r = await api<{ results?: unknown }>('GET', previewUrl(question, role)!)
+        return { role, rows: hitRows(r.results) as HitRow[] }
+      }))
+      setCompare({ q: question, cols })
+    } catch (err) { setCompare(null); setError(err as Error) } finally { setComparing(false) }
+  }
   const missing = error instanceof ApiError && (error.status === 404 || error.status === 405)
   return (
     <Section icon="search" title={t('askTitle')} desc={t('askDesc', { role: cfg.user.role })}>
       <form className="as-ask" onSubmit={ask} role="search">
         <input className="as-input" type="search" value={q} maxLength={ASK_MAX} onChange={(e) => setQ(e.target.value)} placeholder={t('askPh')} aria-label={t('askTitle')} />
         <Btn kind="primary" type="submit" icon="search" busy={busy} disabled={!q.trim()}>{busy ? t('asking') : t('ask')}</Btn>
+        {canCompare ? <Btn icon="users" busy={comparing} disabled={!q.trim()} onClick={() => void runCompare()}>{comparing ? t('asking') : t('askCompare')}</Btn> : null}
       </form>
       {error ? (
         missing
@@ -408,6 +429,20 @@ function AskAsMe({ t, cfg }: { t: T; cfg: AppConfig }) {
         <div className="as-table-wrap as-ask__hits" aria-live="polite">
           <ui.DataTable caption={t('askCaption', { q: answer.q })} columns={columns} rows={answer.rows} rowKey={(r) => r.id}
             empty={<ui.Empty title={t('askEmpty')} description={t('askEmptyHint')} />} />
+        </div>
+      ) : null}
+      {compare ? (
+        <div className="as-compare" aria-live="polite">
+          <p className="as-muted">{t('askCompareCaption', { q: compare.q })}</p>
+          <div className="as-compare__grid">
+            {compare.cols.map((c) => (
+              <div key={c.role} className="as-compare__col">
+                <div className="as-compare__head"><span className="as-tag">{c.role}</span><span className="as-muted">{t('askCompareCount', { count: c.rows.length })}</span></div>
+                {c.rows.length ? <ol>{c.rows.map((r) => <li key={r.id}><strong>{r.section}</strong><span>{r.snippet}</span></li>)}</ol> : <p className="as-muted">{t('askCompareNone')}</p>}
+              </div>
+            ))}
+          </div>
+          <p className="as-muted">{t('askCompareNote')}</p>
         </div>
       ) : null}
     </Section>
@@ -459,6 +494,7 @@ function Sns({ t, cfg, lang, dark, settings, saveSettings, notify }: { t: T; cfg
 /* ---------------------------------------------------------------- shell */
 export function App({ cfg }: { cfg: AppConfig }) {
   const lang = cfg.lang
+  errLang = lang
   const t = useMemo(() => translator(lang), [lang])
   const pageOf = (): Page => { const h = location.hash.slice(1) as Page; return PAGES.some((p) => p.id === h) ? h : 'overview' }
   const [page, setPage] = useState<Page>(pageOf)
@@ -566,6 +602,7 @@ export function App({ cfg }: { cfg: AppConfig }) {
 /* ---------------------------------------------------------------- the employee's own SNS link page (/me/sns) */
 export function MeApp({ cfg }: { cfg: AppConfig }) {
   const lang = cfg.lang
+  errLang = lang
   const t = useMemo(() => translator(lang), [lang])
   const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => { const m = matchMedia('(prefers-color-scheme: dark)'); const f = () => setDark(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
@@ -611,6 +648,7 @@ export function MeApp({ cfg }: { cfg: AppConfig }) {
           <div className="as-me">
             <SnsLinkPage header={<></>} dark={dark} weixin={false} isAdmin={Boolean(cfg.isAdmin)} notify={{ role: cfg.user?.role, types: cfg.notifyTypes ?? [], labels: Object.fromEntries((cfg.notifyTypes ?? []).map((x) => [x.id, x.label])) }}
               imBotsLink={cfg.isAdmin ? <a href="/agent-settings#sns">{t('imBotsLink')}</a> : undefined} />
+            {cfg.user ? <AskAsMe t={t} cfg={cfg} /> : null}
           </div>
         </main>
         <Toasts items={toasts} />

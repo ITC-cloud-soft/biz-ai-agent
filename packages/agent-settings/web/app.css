@@ -208,6 +208,14 @@ body { font-family: var(--dbw-font); font-size: 14px; line-height: 1.55; color: 
 .as-ask__hits .dbw-table td:first-child { width: 32%; min-width: 180px; color: var(--dbw-text); }
 .as-ask__hits .dbw-empty { padding: 22px 20px; color: var(--dbw-text-3); border-top: 1px solid var(--dbw-border); }
 .as-ask__hits .dbw-empty strong { display: block; color: var(--dbw-text-2); }
+.as-compare { margin-top: 14px; display: grid; gap: 10px; }
+.as-compare__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.as-compare__col { border: 1px solid var(--dbw-border); border-radius: 10px; padding: 12px; min-width: 0; }
+.as-compare__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.as-compare__col ol { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; }
+.as-compare__col li strong { display: block; color: var(--dbw-text); }
+.as-compare__col li span { color: var(--dbw-text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.as-me > .as-card { margin-top: 16px; }
 @media (max-width: 860px) { .as-ask { flex-wrap: wrap; } .as-ask .as-btn { width: 100%; } .as-ask__hits .dbw-table td:first-child { min-width: 120px; } }
 .as-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .as-tag { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--dbw-surface-2); color: var(--dbw-text-2); border: 1px solid var(--dbw-border); }

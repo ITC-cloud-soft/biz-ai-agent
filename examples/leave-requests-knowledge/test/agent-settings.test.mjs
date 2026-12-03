@@ -102,8 +102,14 @@ after(async () => {
 
 test('only administrators reach the settings; no delegation does; the screen is the plugin\'s', async () => {
   for (const who of ['manager', 'staff1']) {
-    assert.equal((await env.call('GET', '/agent-settings', { headers: env.people[who].web })).status, 403, who)
+    // the screen: a non-administrator goes on to their own SNS page (no JSON 403 in the browser); the settings API stays 403
+    const r = await fetch(`${env.srv.base}/agent-settings?lang=en`, { headers: { ...env.people[who].web, accept: 'text/html' }, redirect: 'manual' })
+    assert.equal(r.status, 302, who)
+    assert.equal(r.headers.get('location'), '/me/sns?lang=en', who)
+    const r2 = await fetch(`${env.srv.base}/agent-settings?lang=x"y`, { headers: env.people[who].web, redirect: 'manual' })
+    assert.equal(r2.headers.get('location'), '/me/sns', 'only a plain language code is carried over')
     assert.equal((await env.call('GET', '/api/agent/settings', { headers: env.people[who].web })).status, 403, who)
+    assert.equal((await env.call('GET', '/api/agent/knowledge/preview?q=leave&role=admin', { headers: env.people[who].web })).status, 403, `${who}: no "as a role" search`)
   }
   const ai = await env.delegated(env.people.admin)
   assert.ok([401, 403].includes((await env.call('GET', '/api/agent/settings', { headers: ai })).status), 'the AI acting as the admin gets nothing')
@@ -121,6 +127,27 @@ test('only administrators reach the settings; no delegation does; the screen is 
   assert.match(me.body, /<title>SNS link<\/title>[\s\S]*"mode":"me","isAdmin":false/)
   assert.match((await env.call('GET', '/me/sns', { headers: admin() })).body, /"isAdmin":true/)
   assert.equal((await env.call('GET', '/api/agent/settings', { headers: admin() })).body.settings.knowledge.mode, 'bm25f')
+})
+
+test('compare by role (admins): the same question as each role — each role gets only what its people get', async () => {
+  const q = 'approval limits'
+  const as = async (role) => {
+    const r = await env.call('GET', `/api/agent/knowledge/preview?q=${encodeURIComponent(q)}&role=${role}&limit=5`, { headers: admin() })
+    assert.equal(r.status, 200, role)
+    assert.equal(r.body.role, role)
+    return r.body.results.map((x) => x.id)
+  }
+  const byRole = { admin: await as('admin'), manager: await as('manager'), staff: await as('staff') }
+  assert.deepEqual(byRole.staff, (await search(env.people.staff1, q)).results.map((x) => x.id), 'as the role = what a staff member gets')
+  assert.deepEqual(byRole.manager, (await search(env.people.manager, q)).results.map((x) => x.id))
+  const index = env.srv.app.knowledge.index()
+  const byId = new Map(index.chunks.map((c) => [c.id, c]))
+  for (const id of byRole.staff) assert.ok(byId.get(id).visibility.roles.includes('staff'), `${id} is readable by staff`)
+  assert.notDeepEqual(byRole.staff, byRole.manager, 'the roles really differ for this question')
+  assert.equal((await env.call('GET', '/api/agent/knowledge/preview?q=leave&role=boss', { headers: admin() })).body.error, 'invalid_role')
+  assert.equal((await env.call('GET', '/api/agent/knowledge/preview?role=staff', { headers: admin() })).body.error, 'q_required')
+  const ai = await env.delegated(env.people.admin)
+  assert.ok([401, 403].includes((await env.call('GET', '/api/agent/knowledge/preview?q=leave&role=staff', { headers: ai })).status), 'not for the AI')
 })
 
 test('the sign-in page in the screen look; a browser without a session goes there and comes back', async () => {

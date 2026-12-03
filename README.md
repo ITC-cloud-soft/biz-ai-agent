@@ -214,8 +214,8 @@ node examples/leave-requests-knowledge/dev/mock-model.mjs    # a fake model on p
 node examples/leave-requests-knowledge/src/server.mjs        # the pilot on http://127.0.0.1:19750/login
 ```
 
-Sign in as `admin` → `/agent-settings`: on Knowledge, "Ask as yourself" searches the documents with your own rights; switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
-`admin2`. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally). RAG and the knowledge graph need an embedding model first: in "Embedding model" (Use embedding model, OpenAI-compatible) enter URL `http://127.0.0.1:19760/v1`, model `mock`, key variable `MOCK_MODEL_KEY` (the fake model of the first terminal), Save, then switch the method.
+Sign in as `admin` → `/agent-settings`: on Knowledge, "Ask as yourself" searches the documents with your own rights, and "Compare by role" puts what admin / manager / staff get for the same question side by side; switch the search method (BM25F / RAG / knowledge graph), upload a document, approve it as
+`admin2`. `staff1` signing in lands on their own SNS link page (`/me/sns`), with the same ask box. The SNS page says "DSH is not connected" here — that is expected without DSH. Details: [manual §4](docs/MANUAL.en.md#4-first-run-install-test-try-it-locally). RAG and the knowledge graph need an embedding model first: in "Embedding model" (Use embedding model, OpenAI-compatible) enter URL `http://127.0.0.1:19760/v1`, model `mock`, key variable `MOCK_MODEL_KEY` (the fake model of the first terminal), Save, then switch the method.
 
 ## How it works
 
