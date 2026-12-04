@@ -2,7 +2,7 @@
   "name": "@dsh-bridge/dsh-core",
   "version": "0.2.0",
   "license": "Apache-2.0",
-  "description": "Biz AI — DSH side core: application registry, manifest holder, per-application business API client, delegation cache, session keys, tools-sdk, app-switch, secretary framing, delivery classification (and the bridge-apps DSH plugin)",
+  "description": "Biz AI for DeepSeek Harness: connect your business system so the DSH agent tells the right person in chat (Slack, LINE, Feishu, Teams…), answers with each employee's own permissions, and only proposes changes that people approve. Core: application registry, manifest, business API client, delegation, tools SDK.",
   "keywords": [
     "biz-assistant",
     "ai-employee",
