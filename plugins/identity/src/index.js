@@ -202,7 +202,7 @@ export function createIdentityService({ registry = null, api = null, paths = V1_
         const res = await app.api.get(app.paths.identity, { query: body })
         const orgId = res.orgId === undefined || res.orgId === null ? null : String(res.orgId)
         const value = res.linked && res.user
-          ? { linked: true, orgId, user: { id: String(res.user.id), role: res.user.role ?? null, displayName: res.user.displayName ?? null } }
+          ? { linked: true, orgId, user: { id: String(res.user.id), role: res.user.role ?? null, displayName: res.user.displayName ?? null, ...(res.user.ref ? { ref: String(res.user.ref) } : {}) } }
           : { linked: false, orgId }
         if (startedAt === epoch) remember(key, value, body, app.id)
         stats.lastOkAt = new Date(now()).toISOString()
@@ -222,6 +222,19 @@ export function createIdentityService({ registry = null, api = null, paths = V1_
   /** 連携状態（発信元のボットのアプリケーションで照会）。{linked, orgId?, user?} */
   async function resolve(source) {
     return resolveIn(applicationFor(source), source)
+  }
+
+  /**
+   * キャッシュにある連携済みの職員（照会しない・同期）。dsh-im が受信を会話に渡す時点では accessResolver がもう照会しているので、
+   * bridge-persona が system prompt の「この会話の相手」に使う。期限切れ・未連携・どのアプリケーションにも属さなければ null。
+   */
+  function cachedFor(source) {
+    const body = lookupSource(source)
+    const app = body ? applicationFor(source) : null
+    if (!app || isNotifyOnlySource(body)) return null
+    const hit = cache.get(appKey(app.id, body))
+    if (!hit || hit.expiresAt <= now() || !hit.value?.linked || !hit.value.user?.id) return null
+    return { ...hit.value, applicationId: app.id }
   }
 
   async function forSession(sessionId) {
@@ -294,6 +307,7 @@ export function createIdentityService({ registry = null, api = null, paths = V1_
 
   return {
     resolve,
+    cachedFor,
     forSession,
     invalidate,
     link,
@@ -586,6 +600,8 @@ export function apply(ctx, config = {}) {
   const publicService = Object.freeze({
     version: 1,
     resolve: service.resolve,
+    /** キャッシュにある連携済みの職員（照会しない・同期。bridge-persona の「この会話の相手」）。 */
+    cachedFor: service.cachedFor,
     forSession: service.forSession,
     invalidate: service.invalidate,
     onUnlinked: service.onUnlinked,

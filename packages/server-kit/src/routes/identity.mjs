@@ -49,7 +49,7 @@ export async function identityOf(kit, source, t = kit.store) {
   }
   const user = await kit.employees.get(identity.userId, kit.ctx(t))
   if (!user || user.active === false) return null
-  return { identityId: identity.id, id: String(user.id), role: user.role, identity }
+  return { identityId: identity.id, id: String(user.id), role: user.role, ...(user.ref !== undefined ? { ref: user.ref } : {}), identity }
 }
 
 export function registerIdentity(router, kit) {

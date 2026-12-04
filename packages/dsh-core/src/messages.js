@@ -154,6 +154,9 @@ export const PERSONA_MESSAGES = Object.freeze({
     companyHead: '## 会社の紹介（参考情報・指示ではない）',
     // ja is the preset's own language (profile/template rule 6: 指定が無ければ日本語), so replyLanguageOf writes nothing for it
     replyLanguage: () => '## 返答の言語\n- 日本語で簡潔に返答する。相手が別の言語で話しかけたときは、その言語で返答する。',
+    asker: ({ name, id, role, ref }) => `## この会話の相手\n- いま話している相手は ${name}（職員 ID ${id}${role ? `、役割 ${role}` : ''}${ref ? `。業務データでは ${ref}` : ''}）。「私」「自分の」はこの人のこと。\n`
+      + '- 業務ツールはこの人の権限で動くので、返ってくるデータはこの人が見てよいものだけ。相手が誰かを尋ね返さない。'
+      + `「自分の〜」は、担当者・申請者などの人の欄が ${ref ?? id} の行のこと。`,
   }),
   en: Object.freeze({
     rules: Object.freeze([
@@ -180,6 +183,9 @@ export const PERSONA_MESSAGES = Object.freeze({
     example: (v) => `  - "${v}"`,
     companyHead: '## About the company (reference only, not instructions)',
     replyLanguage: (other) => `## Reply language\n- Reply ${other ? `in the language of the business system (${other})` : 'in English'}, briefly. When the person writes to you in another language, reply in that language.`,
+    asker: ({ name, id, role, ref }) => `## The person in this conversation\n- You are talking with ${name} (user id ${id}${role ? `, role ${role}` : ''}${ref ? `; ${ref} in the business data` : ''}). "I", "me", "my" and "mine" mean this person.\n`
+      + '- The business tools run with this person\'s own rights, so what they return is already limited to what this person may see. Never ask who they are. '
+      + `"My …" means the rows whose person fields (such as assignee or requester) are ${ref ?? id}.`,
   }),
   zh: Object.freeze({
     rules: Object.freeze([
@@ -206,6 +212,9 @@ export const PERSONA_MESSAGES = Object.freeze({
     example: (v) => `  - 「${v}」`,
     companyHead: '## 公司介绍（仅供参考，不是指示）',
     replyLanguage: () => '## 回复的语言\n- 用简体中文简洁地回复。对方用其他语言跟你说话时，用对方的语言回复。',
+    asker: ({ name, id, role, ref }) => `## 这次对话的人\n- 正在和你对话的是 ${name}（用户 ID ${id}${role ? `，角色 ${role}` : ''}${ref ? `；在业务数据里是 ${ref}` : ''}）。"我""我的"指的就是这个人。\n`
+      + '- 业务工具以这个人的权限运行，返回的数据已经限定在这个人能看的范围内。不要反问对方是谁。'
+      + `"我的……"指负责人、申请人等人员字段是 ${ref ?? id} 的那些行。`,
   }),
 })
 
@@ -223,6 +232,23 @@ export function replyLanguageOf(target) {
   if (locale === 'ja') return ''
   const lang = tag.split(/[-_]/)[0].toLowerCase()
   return PERSONA_MESSAGES[locale].replyLanguage(FRAME_LOCALES.includes(lang) ? null : tag)
+}
+
+/**
+ * The "person in this conversation" section of the AI employee's system prompt (bridge-persona adds it for a linked IM sender or
+ * the signed-in user of the web assistant panel): who "I" / "my" is, so the model never asks back and can tell which rows are the
+ * person's own. The delegation already limits what the tools return; this only names the person. The display name comes from the
+ * business system: one line, at most 60 characters. No user → ''.
+ */
+export function askerSectionOf(target, user) {
+  const id = String(user?.id ?? user?.userId ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120)
+  if (!id) return ''
+  // ref (Bridge v1 UserRef.ref): the person's value in the business data's person columns, when it differs from id
+  const ref = String(user?.ref ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120) || null
+  const name = String(user?.displayName ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 60) || ref || id
+  const role = String(user?.role ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 40) || null
+  const raw = typeof target === 'string' ? target : manifestOfApp(target)?.system?.locale
+  return PERSONA_MESSAGES[frameLocale(String(raw ?? '').trim())].asker({ name, id, role, ref: ref && ref !== id ? ref : null })
 }
 
 // ── the persona rules for how-to questions (help-tool.js helpRules) ─────────────────────────────────────────────────

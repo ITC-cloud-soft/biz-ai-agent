@@ -230,7 +230,7 @@ the pilot's ready profile into `.dsh-home-pilot` (first run only), and starts th
 (the pilot's `/dsh`, administrators only) and the pilot's development service token. Then:
 
 1. Sign in as `admin` → settings → **SNS** → **Slack** → **Start setup** → **Copy manifest** → **Open Slack app creation**: create the
-   app **From a manifest**, install it to your workspace, and paste its Bot Token (`xoxb-`) and App Token (`xapp-`, `connections:write`)
+   app with **Create New App → Paste a manifest** (YAML tab), install it to your workspace, and paste its Bot Token (`xoxb-`) and App Token (`xapp-`, `connections:write`)
    — step 4 of Biz AI's [QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.md). Telegram,
    Feishu / Lark, Discord … are on the same page.
 2. Sign in as `staff1` → **Issue a link code** → send `link 123456` (your code) to the bot in a Slack direct message.

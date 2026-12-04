@@ -1750,6 +1750,9 @@ components:
         id: { type: string, minLength: 1, maxLength: 128 }
         role: { type: string }
         displayName: { type: [string, 'null'] }
+        # optional: how this person appears in the business data (the value of person columns such as assignee or requester),
+        # when it differs from id. The AI is told so it can tell which rows are the asker's own; it widens no rights.
+        ref: { type: string, minLength: 1, maxLength: 200 }
       additionalProperties: false
     IdentityLookup:
       type: object

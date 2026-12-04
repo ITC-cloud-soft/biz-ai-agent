@@ -43,7 +43,7 @@ export function nextSteps({ pilot, home, modelKey, root = repo }) {
     '',
     'The pilot and DSH are ready.',
     `  1. Open ${pilot}/login and sign in as admin (password leave-dev) → Settings → SNS: connect Slack there`,
-    '     (Start setup → Copy manifest → Open Slack app creation → From a manifest → install → paste the xoxb- and xapp- tokens).',
+    '     (Start setup → Copy manifest → Open Slack app creation → Create New App → Paste a manifest (YAML tab) → install → paste the xoxb- and xapp- tokens).',
     '     Telegram, Feishu / Lark, Discord, DingTalk … are on the same page.',
     `  2. Sign in as staff1 (${pilot}/login) → Issue a link code → send "link <code>" to the bot in Slack (a direct message).`,
     modelKey
@@ -100,7 +100,9 @@ async function main() {
   let stopping = false
   const startChild = (args, { cwd, env, log }) => {
     const out = createWriteStream(log)
-    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    // Not windowsHide: on Windows that detaches the child from this console and Ctrl+C never reaches it (the pilot and DSH were
+    // only killed after the timeout). Sharing the console, both get Ctrl+C and stop by themselves.
+    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
     child.stdout.pipe(out, { end: false })
     child.stderr.pipe(out, { end: false })
     child.exited = new Promise((done) => child.once('exit', (code) => { out.end(); done(code) }))

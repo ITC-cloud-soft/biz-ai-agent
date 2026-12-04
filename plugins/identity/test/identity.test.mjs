@@ -321,3 +321,25 @@ test('unlinked only clears the matching employee and platform; lookups in flight
   await pending
   assert.equal(svc.stats().cacheSize, 1)
 })
+
+test('cachedFor: the linked person from the cache only (no lookup), null before the first lookup, after the TTL or when not linked', async () => {
+  let t = 1_000
+  let calls = 0
+  const linked = { linked: true, orgId: 'o', user: { id: 'amy', role: 'staff', displayName: 'Amy' } }
+  const svc = createIdentityService({
+    api: { get: async (path, { query }) => { calls += 1; return query.userId === 'U1' ? linked : { linked: false } } },
+    dshIm: null, ttlMs: 5_000, now: () => t,
+  })
+  const amy = { platform: 'slack', botId: 'B1', teamId: 'T1', userId: 'U1' }
+  assert.equal(svc.cachedFor(amy), null, 'nothing before the access check looked it up')
+  assert.equal(calls, 0)
+  await svc.resolve(amy)
+  assert.deepEqual(svc.cachedFor(amy).user, { id: 'amy', role: 'staff', displayName: 'Amy' })
+  assert.equal(calls, 1, 'cachedFor never calls the business system')
+  const stranger = { platform: 'slack', botId: 'B1', teamId: 'T1', userId: 'U2' }
+  await svc.resolve(stranger)
+  assert.equal(svc.cachedFor(stranger), null, 'not linked')
+  t += 6_000
+  assert.equal(svc.cachedFor(amy), null, 'expired')
+  assert.equal(svc.cachedFor({ platform: 'email', userId: 'a@example.test' }), null, 'notify-only platform')
+})

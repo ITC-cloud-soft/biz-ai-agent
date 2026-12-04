@@ -1,5 +1,5 @@
 import {
-  DEFAULT_APPLICATION_ID, cfg, fallbackRegistry, loadSchemastery, localeOf, makeLogger, nicknameOf, onDispose, renderPersona, replyLanguageOf, signatureOf, watchRegistry, whenServices,
+  DEFAULT_APPLICATION_ID, askerSectionOf, cfg, fallbackRegistry, loadSchemastery, localeOf, makeLogger, nicknameOf, onDispose, renderPersona, replyLanguageOf, signatureOf, watchRegistry, whenServices,
 } from '@dsh-bridge/dsh-core'
 
 /**
@@ -74,6 +74,8 @@ export function apply(ctx, config = {}) {
 
   // IM：会話 → アプリケーション（受信の発信元から。ボット → アプリケーションは設定だけで決まる）
   const sessionApps = new Map()
+  // IM：会話 → その会話の相手（連携済みの 1:1 の発信者。identity のキャッシュから。「私」「自分の」が誰かをモデルに渡す）
+  const sessionAskers = new Map()
   const disposers = []
   if (typeof ctx.on === 'function') {
     try {
@@ -85,6 +87,10 @@ export function apply(ctx, config = {}) {
           try { id = registry()?.resolveApplication?.(e.source)?.id ?? null } catch { id = null }
         }
         if (id) remember(sessionApps, String(e.sessionId), String(typeof id === 'string' ? id : id.id))
+        // グループ会話では「私」が人によって違うので書かない（bridge-identity は既定でグループを断る）
+        let who = null
+        try { who = e.source.conversationKind === 'group' ? null : identity?.cachedFor?.(e.source) ?? null } catch { who = null }
+        if (who?.user?.id) remember(sessionAskers, String(e.sessionId), who.user)
       })
       if (typeof off === 'function') disposers.push(off)
     } catch { /* event not declared in this host */ }
@@ -112,14 +118,23 @@ export function apply(ctx, config = {}) {
 
   const selections = new Map() // sessionId -> rendered（会話ごとに固定）
 
-  function render(app, agentId) {
+  /** その会話の相手（IM の連携済みの発信者、または業務 Web のパネルの職員）。分からなければ null。 */
+  function askerOf(sessionId) {
+    if (!sessionId) return null
+    const im = sessionAskers.get(String(sessionId))
+    if (im) return im
+    const u = assistant?.userForSession?.(sessionId) ?? null
+    return u?.userId ? { id: u.userId, role: u.role ?? null, displayName: u.displayName ?? null } : null
+  }
+
+  function render(app, agentId, asker = null) {
     let profile = null
     try { profile = app?.aiProfile?.() ?? null } catch { profile = null }
     // 節の言語はそのアプリケーションの manifest の system.locale（ja / en / zh。manifest が無ければ日本語）
     const persona = renderPersona({ profile, agentId, appName: app?.name ?? '', rules: withRules(), locale: localeOf(app) })
     // 返答の言語（en / zh / その他の言語の業務システムだけ。ja は preset の規則 6 のまま＝節は従来どおり）。preset の persona が日本語でも、
-    // 業務システムの言語で答える（プロフィールが無くても出す）
-    return [persona, replyLanguageOf(app)].filter(Boolean).join('\n\n')
+    // 業務システムの言語で答える（プロフィールが無くても出す）。最後に「この会話の相手」（分かるときだけ）
+    return [persona, replyLanguageOf(app), askerSectionOf(app, asker)].filter(Boolean).join('\n\n')
   }
 
   function promptFor(assembly) {
@@ -130,9 +145,14 @@ export function apply(ctx, config = {}) {
       if (!app) return ''
       const settled = typeof app.aiProfileSettled === 'function' ? app.aiProfileSettled() : true
       if (!settled) app.ensureAiProfile?.()?.catch?.(() => {})
-      const text = render(app, agentId)
-      // 固定するのは、アプリケーションが分かり、プロフィールを一度は取りに行った後（取れるまでの会話に空の節を固定しない）
-      if (sessionId && known && settled) remember(selections, sessionId, text)
+      const asker = askerOf(sessionId)
+      const text = render(app, agentId, asker)
+      // 固定するのは、アプリケーションが分かり、プロフィールを一度は取りに行った後（取れるまでの会話に空の節を固定しない）。
+      // さらに「この会話の相手」が分かった後か、IM の受信をもう見た会話（それでも相手が分からない＝連携の仕組みが無い）だけ。
+      // DSH は受信（dsh-im/inbound）より前に system prompt を組み立てることがあり、そこで固定すると相手の節が二度と入らない
+      // （実際の Slack の試用で判明：「自分の依頼は？」に AI が「あなたが誰か分からない」と答えた）。
+      const settledAsker = Boolean(asker) || sessionApps.has(String(sessionId)) || Boolean(assistant?.agentForSession?.(sessionId))
+      if (sessionId && known && settled && settledAsker) remember(selections, sessionId, text)
       return text
     } catch (error) {
       logger.warn('%s: prompt context failed: %s', name, error?.message ?? error)

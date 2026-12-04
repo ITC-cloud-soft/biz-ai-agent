@@ -44,8 +44,9 @@ export function nextSteps({ url, home, modelKey, repo = framework }) {
     `  ${url}`,
     '',
     'Next (docs/QUICKSTART_DSH.md):',
-    '  4. Connect Slack: in that page, IM bots → Slack → Start setup → Copy manifest → Open Slack app creation,',
-    '     create it From a manifest, install it to your workspace, then paste its Bot Token (xoxb-) and App Token (xapp-, connections:write).',
+    '  4. Connect Slack: in that page, IM bots → Slack → Start setup → Copy manifest → Open Slack app creation;',
+    '     then in Slack: Create New App → Paste a manifest (YAML tab) → Create → Install App, and paste its Bot Token (xoxb-)',
+    '     and App Token (xapp-, connections:write). Slack asks you to sign in first? Sign in in that browser, then open the link again.',
     '     Telegram, Feishu / Lark, Discord, DingTalk … are on the same page.',
     '  5. In a second terminal, in this folder:',
     '       node packages/table-bridge/demo/try.mjs link amy    → send "link <code>" to the bot in Slack',
@@ -104,7 +105,10 @@ async function main() {
   let stopping = false
   const startChild = (args, { cwd, env, log }) => {
     const out = createWriteStream(log)
-    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    // Not windowsHide: on Windows that detaches the child from this console, so Ctrl+C never reached it (found in a real
+    // trial: the demo and DSH were killed after the timeout and the SQLite file stayed locked). Sharing the console, both get
+    // Ctrl+C and stop by themselves.
+    const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
     child.stdout.pipe(out, { end: false })
     child.stderr.pipe(out, { end: false })
     child.exited = new Promise((done) => child.once('exit', (code) => { out.end(); done(code) }))
@@ -121,11 +125,17 @@ async function main() {
     const timeout = new Promise((done) => setTimeout(done, 8000))
     await Promise.race([Promise.all(children.map((c) => c.exited)), timeout])
     for (const c of children) if (c.exitCode === null) c.kill('SIGKILL')
-    rmSync(STATE_FILE, { force: true })
-    if (state?.file) rmSync(dirname(state.file), { recursive: true, force: true })
+    // Windows may hold the SQLite files for a moment after the process ends: retry, and say so instead of failing silently
+    const remove = (path, opts = {}) => {
+      try { rmSync(path, { force: true, maxRetries: 20, retryDelay: 250, ...opts }) } catch (error) { say(`  (could not remove ${path}: ${error.code ?? error.message}; delete it by hand)`) }
+    }
+    remove(STATE_FILE)
+    if (state?.file) remove(dirname(state.file), { recursive: true })
   }
   shutdown = stopAll
-  process.on('SIGINT', () => { void stopAll({ ctrlC: true }).then(() => { say('\nStopped the demo system and DSH.'); process.exit(0) }) })
+  process.on('SIGINT', () => {
+    void stopAll({ ctrlC: true }).finally(() => { say('\nStopped the demo system and DSH.'); process.exit(0) })
+  })
 
   say(`3/4 the demo business system (table-bridge) on http://127.0.0.1:${DEMO_PORT}`)
   rmSync(STATE_FILE, { force: true })

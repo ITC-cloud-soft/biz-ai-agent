@@ -224,7 +224,7 @@ npm run try:chat
 （パイロットの `/dsh` 経由、管理者だけ。パイロットの開発用 service token を使う）。そのあと：
 
 1. `admin` でサインイン → 設定 → **SNS** → **Slack** → **Start setup** → **Copy manifest** → **Open Slack app creation**：
-   **From a manifest** でアプリを作り、ワークスペースに入れ、Bot Token（`xoxb-`）と App Token（`xapp-`、`connections:write`）を貼り付けます
+   **Create New App → Paste a manifest**（YAML タブ）でアプリを作り、ワークスペースに入れ、Bot Token（`xoxb-`）と App Token（`xapp-`、`connections:write`）を貼り付けます
    ——Biz AI の [QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.ja.md) の手順 4 と同じです。
    Telegram・飛書・Discord なども同じ画面にあります。
 2. `staff1` でサインイン → **Issue a link code**（連携コードを発行）→ Slack のダイレクトメッセージでボットに `link 123456`（自分のコード）を送ります。

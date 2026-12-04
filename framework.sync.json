@@ -1,8 +1,8 @@
 {
   "note": "Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.",
-  "commit": "96b9be2ca62beb5fd4e47ba841b5a389fa986c51",
-  "subject": "quickstart: one command (pnpm try:chat) starts the table-bridge demo and DSH together; Slack is the first chat platform",
-  "syncedAt": "2026-12-03T13:13:36.302Z",
+  "commit": "fbfd964352c3811af883bb349e04f46bfd1d7163",
+  "subject": "real Slack trial fixes: the AI knows who is asking; DM answers in the conversation as Markdown; local time zone; Slack steps as they are today",
+  "syncedAt": "2026-12-04T00:15:19.109Z",
   "dirs": [
     "packages",
     "plugins",
@@ -497,6 +497,7 @@
     "plugins/persona/cordis.patch.yml",
     "plugins/persona/package.json",
     "plugins/persona/src/index.js",
+    "plugins/persona/test/asker.test.mjs",
     "plugins/persona/test/locale.test.mjs",
     "plugins/persona/test/persona.test.mjs",
     "plugins/persona/test/reply-language.test.mjs",

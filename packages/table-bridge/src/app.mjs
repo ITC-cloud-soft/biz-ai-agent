@@ -71,7 +71,8 @@ export async function createTableBridge(options) {
   const userRow = (r) => r && ({
     id: r.id, loginId: r.login_id, ref: r.ref, displayName: r.display_name, role: r.role, active: Boolean(Number(r.active)), passwordHash: r.password_hash,
   })
-  const employee = (u) => u && { id: u.id, role: u.role, active: u.active }
+  // ref: the person's value in the table's person columns (assignee, requester …); the identity lookup passes it on (UserRef.ref)
+  const employee = (u) => u && { id: u.id, role: u.role, active: u.active, ref: u.ref }
   const users = {
     get: (id, ctx) => withDb(ctx, async (db) => userRow((await q(db, 'select * from table_bridge_user where id = $1', [String(id)])).rows[0])),
     byLogin: (loginId, ctx) => withDb(ctx, async (db) => userRow((await q(db, 'select * from table_bridge_user where login_id = $1', [loginId])).rows[0])),

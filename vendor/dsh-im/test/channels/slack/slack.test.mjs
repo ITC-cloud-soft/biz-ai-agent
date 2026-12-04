@@ -20,8 +20,10 @@ import {
   SlackRuntime,
   isSlackToolProgress,
   normalizeSlackEvent,
+  slackMarkdownText,
 } from '../../../src/channels/slack/slack-runtime.mjs';
 import { setImHostLanguage } from '../../../src/channels/shared/i18n.mjs';
+import { createTextDeliveryBlock } from '../../../src/channels/shared/semantic/delivery.mjs';
 import { SLACK_APP_MANIFEST_YAML } from '../../../src/channels/slack/manifest.mjs';
 import {
   SLACK_ENDPOINTS,
@@ -882,7 +884,8 @@ test('Slack normalizes direct messages and addressed channel events', () => {
   assert.equal(direct.addressed, true);
   assert.equal(direct.content, 'hello & welcome');
   assert.equal(direct.conversationId, 'D12345678');
-  assert.equal(direct.replyTarget.threadTs, '1700000000.001');
+  // care fork: a top-level direct message is answered in the conversation, not in a thread under it
+  assert.equal(direct.replyTarget.threadTs, undefined);
   assert.deepEqual(direct.connectionTestTarget, { channelId: 'D12345678' });
 
   const group = normalizeSlackEvent({
@@ -1391,4 +1394,25 @@ test('slack synced approval accepts the DM recipient, never the channel id as ac
     await eventually(() => result);
     assert.equal(result.value.outcome, 'allowed-once');
   } finally { await runtime.stop(); }
+});
+
+// care fork: found in a real Slack trial — a direct message was answered in a thread ("1 reply") and **bold** / tables showed raw
+test('Slack (care fork): a top-level DM has no stream; answers go out as a markdown block with tables as lists', async () => {
+  const posted = [];
+  const client = new SlackBotClient({
+    api: { postMessage: async (payload) => { posted.push(payload); return { ts: '1700000000.900' }; } },
+    signal: new AbortController().signal,
+  });
+  assert.equal(client.openStream({ channelId: 'D12345678' }), null, 'no thread, no stream: the final answer comes whole');
+  await client.sendDelivery({ channelId: 'D12345678' }, createTextDeliveryBlock('Yours:\n\n| ID | Title |\n|---|---|\n| 4 | Try the chat |\n\n**Done**', 'markdown'));
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].threadTs, undefined);
+  assert.equal(posted[0].format, 'markdown');
+  assert.equal(posted[0].text, 'Yours:\n\n- **ID**: 4 · **Title**: Try the chat\n\n**Done**');
+});
+
+test('Slack (care fork): slackMarkdownText turns tables into lists and leaves other lines alone', () => {
+  assert.equal(slackMarkdownText('| a | b |\n| :-- | --: |\n| 1 | 2 |\n| 3 | |'), '- **a**: 1 · **b**: 2\n- **a**: 3 · **b**: ');
+  assert.equal(slackMarkdownText('a | b\nno table | here'), 'a | b\nno table | here');
+  assert.equal(slackMarkdownText(''), '');
 });

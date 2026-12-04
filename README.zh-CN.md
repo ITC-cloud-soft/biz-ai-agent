@@ -216,7 +216,7 @@ npm run try:chat
 使用试点的开发用 service token。之后：
 
 1. 用 `admin` 登录 → 设置 → **SNS** → **Slack** → **Start setup** → **Copy manifest** → **Open Slack app creation**：用
-   **From a manifest** 创建应用，安装到你的 workspace，再粘贴 Bot Token（`xoxb-`）和 App Token（`xapp-`，`connections:write`）
+   **Create New App → Paste a manifest**（YAML 标签）创建应用，安装到你的 workspace，再粘贴 Bot Token（`xoxb-`）和 App Token（`xapp-`，`connections:write`）
    ——就是 Biz AI [QUICKSTART_DSH](https://github.com/ITC-cloud-soft/biz-ai/blob/main/docs/QUICKSTART_DSH.zh-CN.md) 的第 4 步。
    飞书、钉钉、Telegram 等也在同一个页面。
 2. 用 `staff1` 登录 → **Issue a link code**（签发绑定码）→ 在 Slack 里私信机器人 `link 123456`（换成你的码）。

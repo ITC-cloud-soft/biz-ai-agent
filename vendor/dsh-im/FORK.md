@@ -96,6 +96,8 @@ node scripts/verify-package.mjs
 5. dsh-proactive などプラグイン由来のターンを IM に転送する設定 `forwardPluginSources`（既定 `[]` = 上游どおり転送しない）。
 6. 自己更新（設定画面の「更新」）は無効。npm に問い合わせない（`DSH_IM_ALLOW_SELF_UPDATE=1` でのみ有効。上游の update テスト用）。
 7. client の loader id は `@care/dsh-im`（パッケージ名）。plugin インスタンス id は互換のため `xmanrui-dsh-im` のまま。
+8. **Slack の 1:1 DM は会話そのものに返す**（2026-12-03、実際の Slack での試用で判明：返事が「1 件の返信」のスレッドに隠れて見落とされた）。トップレベルの DM の `replyTarget` に `threadTs` を付けない。Slack の streaming（`chat.startStream`）はスレッドが必須なので、その返事はストリームせず最後に一度で送る（`openStream` が null）。チャンネル・スレッド内は上游どおりスレッドに返し、ストリームする。
+9. **Slack への AI の返事は `markdown` ブロック**（同じ試用で判明：`**太字**` と表がそのまま表示された）。ストリームの後始末で `chat.update` に戻るとき・続きのチャンクも `markdown` ブロックで送り、GitHub の表は Slack が描けないので 1 行 1 項目のリストに直す（`slackMarkdownText`）。
 
 ## 設定（profile の `cordis.patch.yml`、id `xmanrui-dsh-im`）
 

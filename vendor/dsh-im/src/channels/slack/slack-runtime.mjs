@@ -20,6 +20,31 @@ const SLACK_MESSAGE_LIMIT = 38_000;
 const SLACK_STREAM_CHUNK_LIMIT = 11_000;
 const IMAGE_MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
+// care fork: Slack's `markdown` block renders bold, lists, code and links but not GitHub tables, so a model's table
+// (`| a | b |` + `|---|---|`) becomes one list item per row: "- **a**: x · **b**: y". Everything else is left as it is.
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const tableCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+export function slackMarkdownText(text) {
+  const lines = String(text ?? '').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (TABLE_ROW.test(lines[i]) && TABLE_RULE.test(lines[i + 1] ?? '')) {
+      const head = tableCells(lines[i]);
+      i += 2;
+      while (i < lines.length && TABLE_ROW.test(lines[i])) {
+        const cells = tableCells(lines[i]);
+        out.push(`- ${cells.map((cell, k) => (head[k] ? `**${head[k]}**: ${cell}` : cell)).join(' · ')}`);
+        i += 1;
+      }
+      i -= 1;
+    } else {
+      out.push(lines[i]);
+    }
+  }
+  return out.join('\n');
+}
+
 function addSocketListener(socket, event, listener) {
   if (typeof socket.addEventListener === 'function') socket.addEventListener(event, listener);
   else if (typeof socket.on === 'function') socket.on(event, listener);
@@ -214,7 +239,10 @@ export function normalizeSlackEvent(payload, botUserId, {
     },
     replyTarget: {
       channelId: String(event.channel),
-      threadTs,
+      // care fork: a direct message at the top level is answered in the conversation itself, not in a thread under it
+      // (people missed the "1 reply" link). Channels and threads keep the thread. Without a thread Slack cannot stream
+      // (chat.startStream needs thread_ts), so such answers arrive whole (openStream returns null).
+      ...(direct && !event.thread_ts ? {} : { threadTs }),
       recipientUserId: String(event.user),
       recipientTeamId: String(event.user_team ?? payload.team_id ?? ''),
     },
@@ -348,13 +376,18 @@ async function createSlackMessageStream({ api, target, signal, logger }) {
         await api.stopStream({ channelId: target.channelId, ts, signal });
       } else {
         await api.stopStream({ channelId: target.channelId, ts, signal }).catch(() => undefined);
-        await api.updateMessage({ channelId: target.channelId, ts, text: first, signal });
+        // care fork: as a markdown block (plain chat.update text is mrkdwn, where **bold** and tables show raw)
+        await api.updateMessage({
+          channelId: target.channelId, ts, text: first, signal,
+          blocks: [{ type: 'markdown', text: slackMarkdownText(first) }],
+        });
       }
       for (const chunk of chunks.slice(1)) {
         const result = await api.postMessage({
           channelId: target.channelId,
           threadTs: target.threadTs,
-          text: chunk,
+          text: slackMarkdownText(chunk),
+          format: 'markdown',
           signal,
         });
         if (typeof result?.ts === 'string' && result.ts) providerMessageIds.push(result.ts);
@@ -401,7 +434,7 @@ export class SlackBotClient {
     if (block.format === 'plain') return this.sendText(target, block.text);
     const providerMessageIds = [];
     // Standard Markdown blocks have a 12,000-character payload limit.
-    for (const chunk of chunkMarkdownParts(block.text, SLACK_STREAM_CHUNK_LIMIT)) {
+    for (const chunk of chunkMarkdownParts(slackMarkdownText(block.text), SLACK_STREAM_CHUNK_LIMIT)) {
       this.#signal?.throwIfAborted();
       try {
         const result = await this.#api.postMessage({
@@ -445,6 +478,8 @@ export class SlackBotClient {
   }
 
   openStream(target) {
+    // care fork: Slack streams only into a thread; a top-level direct message gets the final answer at once
+    if (!target?.threadTs) return null;
     return createSlackMessageStream({
       api: this.#api,
       target,

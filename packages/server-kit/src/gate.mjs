@@ -21,7 +21,11 @@ export const POLICY = Object.freeze({
 export const readToolPolicy = (allowlist, endpoint, roles) => ({ allow: ['user', 'delegated'], roles, delegatedRoles: allowlist[endpoint] ?? [] })
 
 /** The employee reference that travels to the AI plane: never a name. */
-export const userRef = (u) => ({ id: String(u.id), role: u.role, displayName: null })
+// ref (optional, Bridge v1 UserRef.ref): the value this person has in the business data's person columns, when it differs from id
+export const userRef = (u) => ({
+  id: String(u.id), role: u.role, displayName: null,
+  ...(u.ref !== undefined && u.ref !== null && String(u.ref) && String(u.ref) !== String(u.id) ? { ref: String(u.ref).slice(0, 200) } : {}),
+})
 
 /**
  * createPrincipalResolver({ store, serviceToken, employees, authenticate, isSessionLive, eventDelegationHolds })
