@@ -26,6 +26,7 @@ LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里�
 **不装 DSH，2 分钟看懂核心：** 两位员工问同一个问题，经理能看到「审批上限」那一节，普通员工看不到 —— [自己试试](#不装-dsh2-分钟看懂核心)。
 
 ⭐ 如果觉得有用，请给它所基于的框架 **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** 点个 Star —— 这能帮其他 DSH 开发者找到它。
+🍴 要做自己的 agent，请先 **[Fork 本仓库](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)**：agent 的代码、知识和设置就都在你自己的仓库里，可以直接部署。
 
 ▶ **[在浏览器里直接看 Biz AI —— 无需安装](https://biz-ai.myaiportal.net/zh/demo/speaks-first-zh.html)**
 
@@ -117,7 +118,8 @@ staff1 (staff member) gets:
 
 ### 1. skill 已经在仓库里
 
-clone 仓库、完成安装（[快速开始](#快速开始)）后，在仓库根目录打开你的工具：
+先 [Fork 本仓库](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)，clone **你自己的 fork**、完成安装（[快速开始](#快速开始)）后，在仓库根目录打开你的工具。
+这样 AI 编程工具做出来的 agent 就提交在你自己的仓库里，之后照样可以从这里取框架的更新：
 
 | 工具 | 做法 |
 |---|---|

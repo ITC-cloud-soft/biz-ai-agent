@@ -28,6 +28,7 @@ Agent builders such as LangChain or Dify give you a new agent and its tools. Her
 limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh).
 
 ⭐ If this is useful, please star **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**, the framework this builds on — it helps other DSH developers find it.
+🍴 To build your own agent, **[fork this repository](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)** first: your agent's code, knowledge and settings then live in your own repo, ready to deploy.
 
 ▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**
 
@@ -126,7 +127,8 @@ administrators after go-live. No model is chosen before development: the default
 
 ### 1. The skill is already in the repository
 
-Clone the repository, install it ([Quick start](#quick-start)), then open your tool at the repository root:
+[Fork the repository](https://github.com/ITC-cloud-soft/biz-ai-agent/fork), clone **your fork**, install it ([Quick start](#quick-start)), then open your tool at the repository root.
+The agent your tool builds is then committed to your own repository, and you can still take framework updates from here later:
 
 | tool | how |
 |---|---|
