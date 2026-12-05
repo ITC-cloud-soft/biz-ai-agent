@@ -1,8 +1,8 @@
 {
   "note": "Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.",
-  "commit": "17d610ce0b3feb5d1d6a827fdd0f96d39af6c303",
-  "subject": "dsh-core: description says what Biz AI does for a DSH developer (dsh.works and npm show it)",
-  "syncedAt": "2026-12-04T08:56:26.316Z",
+  "commit": "a2d5553970cbe744d247585aac598676a97484dc",
+  "subject": "README: lead with the manifest (the business system's spec for the AI) in en/zh/ja",
+  "syncedAt": "2026-12-05T07:09:58.267Z",
   "dirs": [
     "packages",
     "plugins",
