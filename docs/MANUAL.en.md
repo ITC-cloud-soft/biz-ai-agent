@@ -460,7 +460,7 @@ Steps: assessment (a 13-item checklist) → plan → manifest → hooks and even
 
 ### 8.2 Installing the profile
 
-**The quickest start is the pilot's ready profile** [`examples/leave-requests-knowledge/dsh-profile/`](../examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml): the e2e installs exactly that one on a real DSH (15 / 15), and `test/dsh-profile.test.mjs` keeps it matched to the manifest. Copy it and change the application's values. The steps below are what it already contains, starting from the general template `profile/template/`.
+**The quickest start is the pilot's ready profile** [`examples/leave-requests-knowledge/dsh-profile/`](../examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml): the e2e installs exactly that one on a real DSH (21 / 21), and `test/dsh-profile.test.mjs` keeps it matched to the manifest. Copy it and change the application's values. The steps below are what it already contains, starting from the general template `profile/template/`.
 
 1. Copy `profile/template/` into your product and fill in every `<placeholder>` in `cordis.patch.yml` (also fill `<namespace>` in `proactive.config.json`, and replace the `<…>` in the persona text — `check.mjs` cannot catch these two). Delete the sample automatic task `auto-tasks/example-report-overdue.json` if you do not use it.
 2. In dsh-im, create bots for the application (a Slack app, a LINE official account, a Teams bot …) and note their `botId`.

@@ -25,7 +25,7 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # once
 npm test                    # about 900 tests
-npm run e2e                 # on a real DSH with a mock model and a mock LINE: 15 / 15 PASS
+npm run e2e                 # on a real DSH with a mock model and a mock LINE: 21 / 21 PASS
 ```
 
 No local setup at all: open the repository in GitHub Codespaces (the dev container installs Node 24 and pnpm).

@@ -460,7 +460,7 @@ npx bridge-validate manifest bridge.manifest.yaml --strict    # 必须输出 ok
 
 ### 8.2 安装 profile
 
-**最快的做法是照抄试点的现成 profile** [`examples/leave-requests-knowledge/dsh-profile/`](../examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml)：e2e 在真实 DSH 上安装的就是这一份（15 / 15），`test/dsh-profile.test.mjs` 保证它和 manifest 一致。复制后改成你的应用的值即可。下面的步骤就是它从通用模板 `profile/template/` 改过来的内容。
+**最快的做法是照抄试点的现成 profile** [`examples/leave-requests-knowledge/dsh-profile/`](../examples/leave-requests-knowledge/dsh-profile/cordis.patch.yml)：e2e 在真实 DSH 上安装的就是这一份（21 / 21），`test/dsh-profile.test.mjs` 保证它和 manifest 一致。复制后改成你的应用的值即可。下面的步骤就是它从通用模板 `profile/template/` 改过来的内容。
 
 1. 把 `profile/template/` 复制到你的产品里，填写 `cordis.patch.yml` 的所有 `<placeholder>`（`proactive.config.json` 里的 `<namespace>` 也要填；persona 文本里的 `<…>` 也要换掉，`check.mjs` 查不出这两处）。不用的示例自动任务 `auto-tasks/example-report-overdue.json` 删掉。
 2. 在 dsh-im 里为应用创建机器人（Slack App、LINE 官方账号、Teams Bot …），记下 `botId`。

@@ -186,7 +186,7 @@ npm install
 npm run vendor:install      # 第一次：vendor 里 fork 的依赖
 npm run test:quick          # 约 1 分钟跑完的一小部分
 npm test                    # 全部包、插件、示例：约 1300 个测试，0 失败，约 4～9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
-npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点：15 / 15 PASS
+npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点：21 / 21 PASS
 ```
 
 **不想在本机准备环境：** [在 GitHub Codespaces 里打开](https://codespaces.new/ITC-cloud-soft/biz-ai-agent)，dev container 会装好 Node 24 和 pnpm，并执行 `npm install` 和 `npm run vendor:install`；之后运行 `npm test` 和 `npm run e2e`。

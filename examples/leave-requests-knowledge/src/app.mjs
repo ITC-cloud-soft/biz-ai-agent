@@ -43,6 +43,7 @@ const MANAGERS = ['admin', 'manager']
  * dataDir: the settings plugin's data (settings, uploaded documents, vector store, knowledge graph); default a new temp directory
  *   (like the memory store: nothing kept). agentEnv: where the plugin reads API keys, AGENT_SETTINGS_KEY and AGENT_VECTOR_DB_URL
  *   (default process.env). vectorDb: a database for the pgvector store (a pg Pool, PGlite …); a real system passes its own pool
+ *   modelRouter: options of the plugin's model router (failover; e.g. a shorter cooldownMs in a test)
  * dsh: { target, launchToken } — a running DSH: the framework's DSH gateway is mounted at /dsh (administrators only), so the
  *   settings screen's SNS page shows the organisation's IM bots with dsh-im's own settings screens. A real system mounts it in
  *   the business web's BFF instead.
@@ -50,7 +51,7 @@ const MANAGERS = ['admin', 'manager']
 export async function createLeaveApp({
   serviceToken, bffSecret, orgId = 'example-org', now = () => new Date(), log = () => {},
   manifest = { file: MANIFEST_FILE }, webBase = '', knowledgeDir = KNOWLEDGE_DIR, knowledgeOptions = {},
-  dataDir = null, agentEnv = process.env, agentFetch = globalThis.fetch, vectorDb = null, dsh = null,
+  dataDir = null, agentEnv = process.env, agentFetch = globalThis.fetch, vectorDb = null, dsh = null, modelRouter = {},
 }) {
   const store = createMemoryStore({ now })
   const data = { users: new Map(), sessions: new Map(), leave: new Map(), approvals: new Map() }
@@ -228,7 +229,7 @@ export async function createLeaveApp({
 
   // biz-ai-agent settings (@dsh-bridge/agent-settings): the approvals of uploaded documents and the knowledge.updated report go
   // first, everything else to this system's own hooks
-  const agent = createAgentSettings({ dataDir: dataDir ?? mkdtempSync(join(tmpdir(), 'leave-agent-')), env: agentEnv, fetch: agentFetch, now, log, vectorDb })
+  const agent = createAgentSettings({ dataDir: dataDir ?? mkdtempSync(join(tmpdir(), 'leave-agent-')), env: agentEnv, fetch: agentFetch, now, log, vectorDb, modelRouter })
   hooks.approvals = agent.approvals(hooks.approvals)
   hooks.recipientsFor = agent.recipientsFor(hooks.recipientsFor)
 

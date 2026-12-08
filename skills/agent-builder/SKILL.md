@@ -376,7 +376,7 @@ Run each and report the command with a summary of its output. Write **"not verif
 | settings plugin | `test/agent-settings.test.mjs`: admins only, no delegation; upload → approval card for another person (never the uploader) → published → found by its roles only → `knowledge.updated` to the report roles; `/me/sns` for every employee; `/login` and the sign-in redirect; other events still reach your own `recipientsFor` |
 | AI plane profile | from the root: `node profile/scripts/check.mjs examples/<system-id>/dsh-profile/cordis.patch.yml` passes |
 | whole repository | from the root: `npm test` — 0 fail (or exactly the baseline's failures, reported), and the counts = baseline + your tests |
-| real DSH (optional) | `npm run e2e` (from the root; Node.js 24.9+ and pnpm) still passes for the pilot, 15 / 15; your system on a real DSH needs an adapted copy of `e2e/run.mjs` — otherwise "not verified" |
+| real DSH (optional) | `npm run e2e` (from the root; Node.js 24.9+ and pnpm) still passes for the pilot, 21 / 21; your system on a real DSH needs an adapted copy of `e2e/run.mjs` — otherwise "not verified" |
 
 ## 9. Rules
 

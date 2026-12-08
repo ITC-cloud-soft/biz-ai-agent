@@ -199,7 +199,7 @@ npm install
 npm run vendor:install      # once: the vendor forks' own dependencies
 npm run test:quick          # a short subset in about a minute
 npm test                    # every package, plugin and example: about 1,300 tests, 0 fail, 4 to 9 minutes (a few skip without PostgreSQL / MySQL)
-npm run e2e                 # the pilot on a REAL DSH with a mock model and a mock LINE: 15 / 15 PASS
+npm run e2e                 # the pilot on a REAL DSH with a mock model and a mock LINE: 21 / 21 PASS
 ```
 
 **No local setup:** [open it in GitHub Codespaces](https://codespaces.new/ITC-cloud-soft/biz-ai-agent) — the dev container brings Node 24 and pnpm and runs `npm install` and `npm run vendor:install`; then `npm test` and `npm run e2e`.

@@ -65,8 +65,10 @@ request to another model. The switch therefore sits below DSH, in this plugin:
 Limits to know: a stream that breaks after its first bytes cannot be continued by another model — the caller sees a broken response
 and retries (the breaker has counted it); a request too long for the backup's context window fails there (the windows are not
 compared); request parameters are passed as they are (a parameter only one provider knows may be refused by the other); failovers
-are shown on the screen and logged, not yet reported over SNS. Not yet run against a live DSH or a real provider: the tests use mock
-OpenAI-compatible servers (`test/model-router.test.mjs`, the pilot's `test/model-failover.test.mjs`).
+are shown on the screen and logged, not yet reported over SNS. Verified on a real DSH by this repository's `npm run e2e` (DSH starts
+with the settings screen's own overlay, so every scenario runs through the gateway, streams and tool calls included; then the base
+model down, back, and both models down). The models in every test are mock OpenAI-compatible servers: **not yet run against a
+real provider**.
 
 Rules it keeps: everything is for people of the admin roles (no delegation reaches it); permissions first in every search method;
 a document with personal data is refused and its text is not kept; graph names flagged by the screen are dropped; a failing model

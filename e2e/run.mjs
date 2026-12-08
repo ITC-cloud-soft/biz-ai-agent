@@ -22,7 +22,15 @@
 //       s2 staff then get the new document as a source
 //   g1  a leave request on the web → the approval card reaches the manager on LINE; "why did this reach me?" →
 //       leave_graph_why with the manager's delegation → the manifest's reasons; g2 another staff member → not found
-// Ports (BIZ_AI_E2E_PORTS="app=19751,dsh=3251,llm=3252,line=3253,gateway=3254"); the framework e2e's and demo ports are refused.
+// Failover: DSH does NOT talk to the model. The administrator's settings turn failover on, the DSH overlay comes from the settings
+// screen's own endpoint (the product path) and points DSH at the pilot's MODEL GATEWAY; every scenario above therefore runs through
+// it (streams and tool calls). Two mock models: the base one behind a front with an outage switch, and a backup.
+//   gw  after the scenarios: only the base model was asked, with ITS key (never the gateway token); no failover yet
+//   f1  the base model's provider is down → staff still get the answer (tool call and citation) from the backup model
+//   f2  the provider is back → after the breaker's cool-down the base model answers again
+//   f3  both models down → after DSH's bounded retries the employee is told in words (a support reference, no HTTP status or
+//       stack), and when the base model is back the conversation answers again
+// Ports (BIZ_AI_E2E_PORTS="app=19751,dsh=3251,llm=3252,line=3253,gateway=3254,llm2=3255,front=3256"); the framework e2e's and demo ports are refused.
 import http from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
@@ -58,12 +66,14 @@ const HOME = resolve(REPO, '.dsh-home-e2e')
 const PROFILE = 'biz-ai-agent-e2e'
 const APP_ID = 'leave-requests'
 const APP_NAME = 'Leave Requests'
-const PORTS = { app: 19751, dsh: 3251, llm: 3252, line: 3253, gateway: 3254 }
+const PORTS = { app: 19751, dsh: 3251, llm: 3252, line: 3253, gateway: 3254, llm2: 3255, front: 3256 }
 for (const part of String(process.env.BIZ_AI_E2E_PORTS ?? '').split(',').filter(Boolean)) {
   const [k, v] = part.split('=')
   if (!(k in PORTS) || !/^\d{2,5}$/.test(v ?? '')) throw new Error(`BIZ_AI_E2E_PORTS: bad entry ${part}`)
   PORTS[k] = Number(v)
 }
+// the model router's cool-down in this run (the product default is 60 s): short, so f2 / f3 can see the base model come back
+const COOLDOWN_MS = 4000
 const FORBIDDEN_PORTS = [3080, 3180, 8790, 3010, 19720, 19730, 19741, 3241, 3242, 3243, 3244, 3245]
 const WEB = `http://127.0.0.1:${PORTS.app}`
 const GATEWAY = `http://127.0.0.1:${PORTS.gateway}`
@@ -72,6 +82,8 @@ const SECRETS = {
   bff: `e2e-bff-${randomBytes(24).toString('hex')}`,
   password: `E2e-${randomBytes(12).toString('hex')}`,
   llmKey: `e2e-mock-llm-${randomBytes(8).toString('hex')}`,
+  backupKey: `e2e-mock-backup-${randomBytes(8).toString('hex')}`,
+  modelGateway: `e2e-model-gateway-${randomBytes(24).toString('hex')}`,
   lineSecret: randomBytes(16).toString('hex'),
   lineToken: `e2eMockLineToken${randomBytes(24).toString('base64url')}`,
 }
@@ -154,29 +166,36 @@ function patchDshIm() {
   return true
 }
 
-function writeOverlay() {
+// The overlay DSH starts with is the one the settings screen gives an administrator ("Show YAML"), unchanged except for the two
+// compat lines the mock model needs (the e2e overlay always had them).
+function writeOverlay(yaml) {
   const file = join(WORK, 'overlay.yml')
-  writeFileSync(file, `# e2e overlay: the mock model
-- id: llm-pi-ai
-  config:
-    providers:
-      e2e-mock:
-        displayName: e2e mock (OpenAI compatible)
-        apiKeyEnv: BIZ_AI_E2E_MOCK_LLM_KEY
-        api: openai-completions
-        baseURL: http://127.0.0.1:${PORTS.llm}/v1
-        compat:
-          supportsDeveloperRole: false
-          maxTokensField: max_tokens
-        models:
-          - id: mock-bridge
-            name: mock-bridge
-- id: agent-default-model
-  config:
-    provider: e2e-mock
-    model: mock-bridge
-`, 'utf8')
+  const at = /^( *)baseURL: .*$/m.exec(yaml)
+  if (!at) throw new Error('the settings overlay has no baseURL line')
+  const compat = `${at[1]}compat:\n${at[1]}  supportsDeveloperRole: false\n${at[1]}  maxTokensField: max_tokens`
+  writeFileSync(file, yaml.replace(at[0], `${at[0]}\n${compat}`), 'utf8')
   return file
+}
+
+/** The base model's provider as the pilot sees it: the mock model behind a front that can be switched to an outage (503). */
+async function startFront() {
+  const front = { down: false, refused: 0 }
+  const server = http.createServer((req, res) => {
+    const chunks = []
+    req.on('data', (d) => chunks.push(d))
+    req.on('end', async () => {
+      if (front.down) { front.refused += 1; res.writeHead(503, { 'content-type': 'application/json' }); res.end('{"error":{"message":"e2e outage"}}'); return }
+      try {
+        const up = await fetch(`http://127.0.0.1:${PORTS.llm}${req.url}`, { method: req.method, headers: { 'content-type': 'application/json', authorization: String(req.headers.authorization ?? '') }, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) })
+        res.writeHead(up.status, { 'content-type': up.headers.get('content-type') ?? 'application/json' })
+        for await (const c of up.body) res.write(c)
+        res.end()
+      } catch { res.destroy() }
+    })
+  })
+  await new Promise((r) => server.listen(PORTS.front, '127.0.0.1', r))
+  cleanups.push(() => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()) }))
+  return front
 }
 
 async function startGateway(token) {
@@ -257,7 +276,9 @@ async function main() {
   rmSync(join(WORK, 'agent-data'), { recursive: true, force: true })
   let dshToken = null // the DSH launch token, known once DSH runs (the pilot's DSH gateway asks for it per exchange)
   const srv = await startServer({
-    port: PORTS.app, serviceToken: SECRETS.service, bffSecret: SECRETS.bff, webBase: WEB, dataDir: join(WORK, 'agent-data'), agentEnv: {},
+    port: PORTS.app, serviceToken: SECRETS.service, bffSecret: SECRETS.bff, webBase: WEB, dataDir: join(WORK, 'agent-data'),
+    agentEnv: { E2E_BASE_KEY: SECRETS.llmKey, E2E_BACKUP_KEY: SECRETS.backupKey, AGENT_MODEL_GATEWAY_TOKEN: SECRETS.modelGateway },
+    modelRouter: { cooldownMs: COOLDOWN_MS },
     dsh: { target: `http://127.0.0.1:${PORTS.dsh}`, launchToken: async () => { if (!dshToken) throw new Error('DSH not started'); return dshToken } },
   })
   cleanups.push(() => srv.stop())
@@ -275,6 +296,23 @@ async function main() {
 
   const llm = await startMockLlm({ port: PORTS.llm, script: llmScript, expectKey: SECRETS.llmKey, model: 'mock-bridge' })
   cleanups.push(() => llm.close())
+  const backup = await startMockLlm({ port: PORTS.llm2, script: llmScript, expectKey: SECRETS.backupKey, model: 'mock-backup' })
+  cleanups.push(() => backup.close())
+  const front = await startFront()
+  // the administrator's settings, as on the Models page: the base model, the backup model, failover with the consent
+  const health = async () => (await call('GET', '/api/agent/models/health', { cookie: people.admin.cookie })).data?.health
+  {
+    const base = await call('PUT', '/api/agent/settings', { cookie: people.admin.cookie, body: { llm: { base: { kind: 'openai', baseUrl: `http://127.0.0.1:${PORTS.front}/v1`, model: 'mock-bridge', apiKeyEnv: 'E2E_BASE_KEY' } } } })
+    const noConsent = await call('PUT', '/api/agent/settings', { cookie: people.admin.cookie, body: { llm: { backup: { kind: 'openai', baseUrl: `http://127.0.0.1:${PORTS.llm2}/v1`, model: 'mock-backup', apiKeyEnv: 'E2E_BACKUP_KEY' }, failover: { enabled: true } } } })
+    const on = await call('PUT', '/api/agent/settings', { cookie: people.admin.cookie, body: { llm: { backup: { kind: 'openai', baseUrl: `http://127.0.0.1:${PORTS.llm2}/v1`, model: 'mock-backup', apiKeyEnv: 'E2E_BACKUP_KEY' }, failover: { enabled: true, consent: true } } } })
+    record('failover', 'the administrator sets the base and the backup model and turns failover on: refused without the consent, accepted with it',
+      base.status === 200 && noConsent.status === 400 && noConsent.data?.error === 'failover_consent_required' && on.status === 200 && on.data?.settings?.llm?.failover?.enabled === true,
+      { base: base.status, noConsent: [noConsent.status, noConsent.data?.error], on: on.status })
+  }
+  const overlayYaml = await (await fetch(`${WEB}/api/agent/settings/dsh-overlay`, { headers: { cookie: people.admin.cookie } })).text()
+  record('failover', 'the settings screen\'s DSH overlay points DSH at the model gateway and names the gateway token variable only (no provider URL, no provider key variable)',
+    overlayYaml.includes(`baseURL: ${WEB}/agent-gateway/v1`) && /apiKeyEnv: AGENT_MODEL_GATEWAY_TOKEN/.test(overlayYaml) && /maxRetries: 3/.test(overlayYaml) && !overlayYaml.includes(String(PORTS.front)) && !/E2E_BASE_KEY/.test(overlayYaml),
+    { lines: overlayYaml.split('\n').filter((l) => /baseURL|apiKeyEnv|maxRetries|model:/.test(l)).map((l) => l.trim()) })
   const line = await startMockLine({ port: PORTS.line, channelAccessToken: SECRETS.lineToken, botUserId: LINE_BOT_USER })
   cleanups.push(() => line.close())
 
@@ -293,11 +331,12 @@ async function main() {
   })
 
   const { proc, token } = await startDsh({
-    bin: DSH, home: HOME, profile: PROFILE, port: PORTS.dsh, patch: writeOverlay(), publicUrl: `${GATEWAY}/dsh/`,
+    bin: DSH, home: HOME, profile: PROFILE, port: PORTS.dsh, patch: writeOverlay(overlayYaml), publicUrl: `${GATEWAY}/dsh/`,
     logFile: join(WORK, 'dsh.log'), secrets: Object.values(SECRETS),
     env: {
       LEAVE_API_URL: WEB, LEAVE_SERVICE_TOKEN: SECRETS.service, BRIDGE_WEB_PUBLIC_URL: WEB,
-      CARE_DSH_IM_LINE_API_BASE: `http://127.0.0.1:${PORTS.line}`, BIZ_AI_E2E_MOCK_LLM_KEY: SECRETS.llmKey,
+      // DSH holds the gateway token only: the providers' keys live in the business system's environment (agentEnv above)
+      CARE_DSH_IM_LINE_API_BASE: `http://127.0.0.1:${PORTS.line}`, AGENT_MODEL_GATEWAY_TOKEN: SECRETS.modelGateway,
     },
   })
   cleanups.push(() => proc.stop())
@@ -318,9 +357,11 @@ async function main() {
   const say = async (who, text, pattern, { timeoutMs = 90_000 } = {}) => {
     const at = Date.now()
     const reqBefore = llm.requests.length
+    const backupBefore = backup.requests.length
     const sent = await webhook.text(LINE_USERS[who], text)
     const reply = await line.waitForMessage((e) => toUser(sent.event, LINE_USERS[who])(e) && (!pattern || pattern.test(messageText(e))), { since: at, timeoutMs })
-    const reqs = llm.requests.slice(reqBefore)
+    // the model that answered this turn: the base model, or the backup during an outage
+    const reqs = [...llm.requests.slice(reqBefore), ...backup.requests.slice(backupBefore)]
     await sleep(3000)
     const all = line.log.filter((e) => e.at >= at && toUser(sent.event, LINE_USERS[who])(e)).map((e) => ({ kind: e.kind, text: messageText(e).slice(0, 400) }))
     return {
@@ -424,6 +465,58 @@ async function main() {
     const o = await say('staff2', `Why did approval ${approvalId} reach me?`, /reached you|could not find/i)
     record('g2', 'another staff member asks about the same approval → not found (the same as an approval that does not exist)',
       /found=false/.test(o.toolResult) && /could not find/.test(o.text ?? ''), { reply: o.text, toolResultExcerpt: o.toolResult.slice(0, 300) })
+  }
+  // gw: everything above went DSH → model gateway → base model
+  {
+    const h = await health()
+    const streams = llm.requests.filter((q) => q.stream).length
+    record('gw', 'all scenarios ran through the model gateway: only the base model was asked, with its own key (never the gateway token), streams and tool calls included; no failover',
+      llm.requests.length > 0 && llm.requests.every((q) => q.authorized) && backup.requests.length === 0 && streams > 0 && llm.requests.some((q) => q.decision?.toolCall)
+        && h?.requests >= llm.requests.length && h.failovers === 0 && h.failed === 0 && h.breaker?.state === 'closed',
+      { baseRequests: llm.requests.length, streams, unauthorized: llm.requests.filter((q) => !q.authorized).length, backupRequests: backup.requests.length, health: h && { requests: h.requests, ok: h.ok, failed: h.failed, failovers: h.failovers, successRate: h.successRate, breaker: h.breaker?.state } })
+  }
+  // f1: the base model's provider is down — the employee still gets the answer, from the backup model
+  {
+    front.down = true
+    const baseBefore = llm.requests.length
+    const r = await say('staff1', 'Can I carry over unused leave?', /carry over|nothing/i)
+    const source = `${WEB}/handbook/leave-policy#carry-over`
+    const h = await health()
+    record('f1', 'the base model is down (503) → staff1 still gets the answer on LINE: the tool call, the citation guard and the link guard as before, answered by the backup model with its own key',
+      r.toolCall?.name?.endsWith('leave_knowledge_search') && /Sources:/.test(r.text ?? '') && (r.text ?? '').includes(source) && !(r.text ?? '').includes('evil.example')
+        && llm.requests.length === baseBefore && backup.requests.length > 0 && backup.requests.every((q) => q.authorized) && front.refused > 0 && h?.failovers > 0 && h.failed === 0,
+      { reply: r.text, baseRefused: front.refused, backupRequests: backup.requests.length, backupUnauthorized: backup.requests.filter((q) => !q.authorized).length, health: h && { failovers: h.failovers, failed: h.failed, breaker: h.breaker?.state, primaryErrors: h.primaryErrors } })
+  }
+  // f2: the provider is back — after the cool-down the base model answers again
+  {
+    front.down = false
+    await sleep(COOLDOWN_MS + 1500)
+    const baseBefore = llm.requests.length
+    const backupBefore = backup.requests.length
+    const r = await say('manager', 'What is the year-end blackout rule?', /blackout|nothing/i)
+    const h = await health()
+    record('f2', 'the provider is back → after the cool-down the base model answers again (the breaker is closed, the backup is not asked)',
+      (r.text ?? '').includes(`${WEB}/handbook/leave-policy#approval-rules`) && llm.requests.length > baseBefore && backup.requests.length === backupBefore && h?.breaker?.state === 'closed',
+      { reply: r.text, baseNew: llm.requests.length - baseBefore, backupNew: backup.requests.length - backupBefore, breaker: h?.breaker })
+  }
+  // f3: both models down — the employee is told in words; afterwards everything works again
+  {
+    front.down = true
+    await backup.close()
+    const at = Date.now()
+    const sent = await webhook.text(LINE_USERS.staff2, 'Can I carry over unused leave?')
+    const reply = await line.waitForMessage(toUser(sent.event, LINE_USERS.staff2), { since: at, timeoutMs: 120_000 }).catch(() => null)
+    const text = reply ? messageText(reply) : null
+    const h = await health()
+    front.down = false
+    await sleep(COOLDOWN_MS + 1500)
+    // the failed turn left the first question unanswered in the conversation, so the mock model sees both questions here and answers
+    // the first one (its script matches "carry over" first): any normal answer shows that the conversation works again
+    const after = await say('staff2', 'What is the year-end blackout rule?', /carry over|blackout|nothing/i)
+    record('f3', 'both models down → after DSH\'s bounded retries the employee gets a sentence with a support reference (no HTTP status, no stack, no provider address); when the base model is back the conversation answers again',
+      Boolean(text) && /temporarily unavailable|try again/i.test(text) && !/http_\d|\b5\d\d\b|ECONN|stack|127\.0\.0\.1|model_unavailable/i.test(text)
+        && h?.failed >= 2 && h.failed <= 4 && Boolean(after.text) && !/MODEL_SERVICE|unavailable/i.test(after.text),
+      { reply: text, gatewayFailures: h?.failed, recent: h?.recent?.[0], after: after.text, afterAll: after.all })
   }
   await sleep(300)
   if (SERVE) {
