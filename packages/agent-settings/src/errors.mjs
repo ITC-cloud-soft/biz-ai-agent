@@ -28,6 +28,21 @@ const M = {
     en: 'An environment variable name uses only A–Z, 0–9 and _ (e.g. AZURE_OPENAI_KEY).',
     zh: '环境变量名只能用大写字母、数字和 _（例如 AZURE_OPENAI_KEY）。',
   },
+  backup_model_required: {
+    ja: '自動切り替えを使うには、先に予備モデル（URL・モデル・キー）を設定して保存してください。',
+    en: 'Failover needs the backup model. Set it (URL, model, key) and save it first.',
+    zh: '要用自动切换，请先设好备用模型（URL、模型、key）并保存。',
+  },
+  failover_consent_required: {
+    ja: '自動切り替えをオンにするには、「障害のとき、会話と文書が予備モデルの送信先に送られる」ことへの同意にチェックを入れてください。',
+    en: 'To turn failover on, tick the confirmation that conversations and documents go to the endpoint of the backup model when the base model fails.',
+    zh: '要打开自动切换，请先勾选同意「故障时，对话和文档会发送到备用模型的地址」。',
+  },
+  gateway_token_required: {
+    ja: '自動切り替えにはモデルゲートウェイが必要です。環境変数 AGENT_MODEL_GATEWAY_TOKEN（32 文字以上）を設定して、業務システムを再起動してください。',
+    en: 'Failover needs the model gateway. Set the environment variable AGENT_MODEL_GATEWAY_TOKEN (32 characters or more) and restart the business system.',
+    zh: '自动切换需要模型网关。请设置环境变量 AGENT_MODEL_GATEWAY_TOKEN（32 个字符以上），然后重启业务系统。',
+  },
   invalid_key: { ja: 'API キーの形式が正しくありません（空白なし、400 文字まで）。', en: 'The API key is not valid (no spaces, up to 400 characters).', zh: 'API key 格式不对（不能有空格，最多 400 个字符）。' },
   invalid_url: { ja: 'URL は http(s):// で始め、ユーザー名やパスワードを含めないでください。', en: 'The URL must start with http(s):// and carry no user name or password.', zh: 'URL 要以 http(s):// 开头，不能包含用户名或密码。' },
   invalid_model: { ja: 'モデル名に使えない文字があります。', en: 'The model name has characters that are not allowed.', zh: '模型名里有不允许的字符。' },

@@ -3,6 +3,14 @@
 计划见 [`GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md)：§5 设计，§7 按周的路线图。接口见 [`KNOWLEDGE_API.md`](KNOWLEDGE_API.md)、[`GRAPH_API.md`](GRAPH_API.md)。下一步（草案，等 review）：[`MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md)，管理公司全部 agent 的控制面 Agent Hub。
 仓库：私有 [ITC-cloud-soft/biz-ai-agent](https://github.com/ITC-cloud-soft/biz-ai-agent)（main）。**framework 没有改动**，新包都是 `private`，没有发布到 npm。
 
+## 备用模型和故障时自动切换（2026-12-08，设置插件）
+
+- **为什么放在插件里：** DSH 0.2.2-rc.1 只有同一个模型的重试（`dsh-llm-retry`），一个步骤的模型在开始时定死，不能中途换。所以切换做在 DSH 的下面。
+- **做了什么：** 模型路由（基础模型失败时转备用模型、熔断、只记数字和代码的运行记录）、模型网关（`POST /agent-gateway/v1/chat/completions`，自己的 token）、设置项（备用模型、自动切换的开关和同意）、「模型」页的画面、给 DSH 的 overlay（打开后指向网关，并写明有上限的重试）。知识图谱的抽取也走同一个路由。说明见 `packages/agent-settings/README.md`「Failover」。
+- **验证了什么：** `packages/agent-settings/test/model-router.test.mjs`（14 个）和试点的 `test/model-failover.test.mjs`（6 个，HTTP，两个假模型）。故意改坏 4 条规则（400 也切换、网关不验 token、不要求同意、熔断不打开），每次都有测试失败。在内置浏览器里看过「模型」页（中文、日文，手机宽度 375 px 没有横向滚动，深色）。
+- **没有验证的：** 真实 DSH 经网关的流式输出和工具调用；真实提供方；加了网关以后的延迟。
+- **还没做的：** 切换时通过 SNS 报告管理员；主、副模型的参数差异和上下文长度的对应；副模型也要过评测的闸门（评测本身还没做）。
+
 ## 路线图的判据，逐项对照
 
 | 周 | 判据（§7） | 结果 |

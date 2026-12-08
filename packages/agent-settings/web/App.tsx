@@ -45,11 +45,18 @@ async function api<R = any>(method: string, path: string, body?: unknown): Promi
   return data as R
 }
 interface Settings {
-  llm: { base: ModelCfg; embedding: ModelCfg & { enabled: boolean; dimensions: number | null } }
+  llm: { base: ModelCfg; backup: ModelCfg; failover: { enabled: boolean; consent: boolean }; embedding: ModelCfg & { enabled: boolean; dimensions: number | null } }
   knowledge: { mode: 'bm25f' | 'rag' | 'graph'; vectorStore: 'file' | 'pgvector' }
   sns: { requireApproval: boolean; approverRoles: string[]; reportRoles: string[]; reportOn: { rebuilt: boolean; failures: boolean } }
   keyStorage: boolean
   vectorDb: { available: boolean; source: string | null }
+  gateway: { available: boolean; tokenEnv: string; path: string }
+}
+/** GET /api/agent/models/health: the last 24 hours in numbers, the breaker, the alerts, the recent failovers (metadata only). */
+interface Health {
+  requests: number; ok: number; rejected: number; failed: number; failovers: number; successRate: number | null; avgMs: number | null
+  primaryErrors: Record<string, number>; breaker: { state: 'closed' | 'open' | 'probing'; failures: number; until: string | null }
+  backup: boolean; alerts: { primaryAuthAt: string | null; backupAuthAt: string | null }; recent: { at: string; slot: string; outcome: string; code: string; ms?: number }[]
 }
 interface ModelCfg { kind: 'openai' | 'azure-openai'; baseUrl: string; model: string; apiKeyEnv: string; key: { set: boolean; source: string | null; hint: string | null } }
 interface Status { state: string; service?: string; mode?: string; documents?: number; chunks?: number; rejected?: number; failed?: string[]; at?: string; stats?: Record<string, unknown> }
@@ -156,7 +163,7 @@ function Overview({ t, lang, settings, status, docs, sns, baseDocs, myLinks, go 
   )
 }
 
-function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which: 'base' | 'embedding'; cfg: Settings['llm']['embedding'] | ModelCfg; keyStorage: boolean; onSave: (patch: Record<string, unknown>) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
+function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which: 'base' | 'backup' | 'embedding'; cfg: Settings['llm']['embedding'] | ModelCfg; keyStorage: boolean; onSave: (patch: Record<string, unknown>) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
   const emb = which === 'embedding'
   const [draft, setDraft] = useState(() => ({ kind: cfg.kind, baseUrl: cfg.baseUrl, model: cfg.model, apiKeyEnv: cfg.apiKeyEnv, apiKey: '', enabled: emb ? (cfg as Settings['llm']['embedding']).enabled : true, dimensions: emb ? (cfg as Settings['llm']['embedding']).dimensions : null, source: cfg.key.source === 'stored' ? 'stored' : 'env' }))
   const [busy, setBusy] = useState<'' | 'save' | 'test'>('')
@@ -182,7 +189,7 @@ function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which:
   }
   const disabled = emb && !draft.enabled
   return (
-    <Section icon={emb ? 'vector' : 'sparkle'} title={emb ? t('emb') : t('base')} desc={emb ? t('embDesc') : t('baseDesc')}
+    <Section icon={emb ? 'vector' : which === 'backup' ? 'shield' : 'sparkle'} title={emb ? t('emb') : which === 'backup' ? t('backup') : t('base')} desc={emb ? t('embDesc') : which === 'backup' ? t('backupDesc') : t('baseDesc')}
       actions={<Pill tone={cfg.key.set ? 'ok' : 'neutral'}><Icon name="key" size={13} />{cfg.key.set ? `${t('keySet')} · ${cfg.key.source === 'env' ? t('keyFromEnv') : t('keyFromStore')}${cfg.key.hint ? ` ${cfg.key.hint}` : ''}` : t('keyUnset')}</Pill>}>
       {emb ? <Toggle checked={draft.enabled} onChange={(v) => set('enabled', v)} label={t('useEmb')} /> : null}
       <fieldset className="as-fieldset" disabled={disabled}>
@@ -210,18 +217,112 @@ function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which:
   )
 }
 
-function Models({ t, settings, saveSettings, notify }: { t: T; settings: Settings; saveSettings: (patch: unknown) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
+/** The words for a failure code of the router (http_503, timeout, breaker_open …): a sentence, with the code kept in the title. */
+const reasonText = (t: T, code: string) => {
+  const first = code.split(' ')[0].replace(/^(primary|backup):/, '')
+  if (first === 'breaker_open') return t('whyBreaker')
+  if (first === 'timeout') return t('whyTimeout')
+  if (first === 'unreachable') return t('whyUnreachable')
+  if (first === 'empty_response') return t('whyEmpty')
+  if (first === 'stream_broken') return t('whyStream')
+  if (first === 'http_401' || first === 'http_403') return t('whyAuth')
+  if (first === 'http_429') return t('whyRate')
+  if (/^http_5\d\d$/.test(first)) return t('whyServer', { status: first.slice(5) })
+  return code
+}
+const hostOf = (url: string) => { try { return new URL(url).host } catch { return '' } }
+
+function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lang; settings: Settings; saveSettings: (patch: unknown) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
+  const { backup, failover } = settings.llm
+  const [consent, setConsent] = useState(failover.consent)
+  const [enabled, setEnabled] = useState(failover.enabled)
+  const [busy, setBusy] = useState(false)
+  const [health, setHealth] = useState<Health | null>(null)
+  // the saved state decides what the switches show (another endpoint for the backup resets both on the server)
+  useEffect(() => { setConsent(failover.consent); setEnabled(failover.enabled) }, [failover.consent, failover.enabled])
+  const loadHealth = useCallback(async () => {
+    try { setHealth((await api<{ health: Health }>('GET', '/api/agent/models/health')).health) } catch { setHealth(null) }
+  }, [])
+  // on entry, after a change of the switch, and every 30 s while the page is open (an outage shows without a reload)
+  useEffect(() => { void loadHealth(); const id = setInterval(() => void loadHealth(), 30_000); return () => clearInterval(id) }, [loadHealth, failover.enabled])
+  const backupReady = Boolean(backup.baseUrl && backup.model && backup.key.set)
+  const host = hostOf(backup.baseUrl)
+  const save = async () => {
+    setBusy(true)
+    try {
+      await saveSettings({ llm: { failover: { enabled, consent } } })
+      notify(t('saved'))
+    } catch (e) { notify(`${t('failed')}: ${(e as Error).message}`, 'bad') } finally { setBusy(false) }
+  }
+  const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 1000) / 10}%`)
+  const state = health?.breaker.state ?? 'closed'
+  return (
+    <Section icon="refresh" title={t('foTitle')} desc={t('foDesc')}
+      actions={<Pill tone={failover.enabled ? 'ok' : 'neutral'}>{failover.enabled ? t('foOn') : t('foOff')}</Pill>}>
+      {!settings.gateway.available ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div>{t('foNoGateway', { env: settings.gateway.tokenEnv })}</div></div> : null}
+      {!backupReady ? <div className="as-alert as-alert--info"><Icon name="alert" /><div>{t('foNeedBackup')}</div></div> : null}
+      {failover.enabled && health?.alerts.primaryAuthAt ? <div className="as-alert as-alert--bad"><Icon name="key" /><div><strong>{t('foAuthAlert')}</strong><div>{t('foAuthAlertHint', { at: fmtTime(health.alerts.primaryAuthAt, lang) })}</div></div></div> : null}
+      {failover.enabled && state !== 'closed' ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('foBreakerOpen')}</strong><div>{state === 'open' ? t('foBreakerUntil', { at: fmtTime(health?.breaker.until ?? undefined, lang) }) : t('foBreakerProbing')}</div></div></div> : null}
+      <ol className="as-fo-how">
+        <li>{t('foHow1')}</li><li>{t('foHow2')}</li><li>{t('foHow3')}</li><li>{t('foHow4')}</li>
+      </ol>
+      <fieldset className="as-fieldset" disabled={!backupReady}>
+        <label className="as-consent">
+          <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); if (!e.target.checked) setEnabled(false) }} />
+          <span><strong>{t('foConsent')}</strong><span>{host ? t('foConsentTo', { host }) : t('foConsentNoHost')}</span></span>
+        </label>
+        <Toggle checked={enabled} onChange={(v) => setEnabled(v)} label={t('foEnable')} hint={t('foEnableHint')} />
+      </fieldset>
+      <div className="as-actions">
+        <span />
+        <div className="as-actions__buttons"><Btn kind="primary" busy={busy} onClick={save} disabled={!backupReady || (enabled && !consent)}>{busy ? t('saving') : t('save')}</Btn></div>
+      </div>
+      <div className="as-fo-health">
+        <div className="as-fo-health__head"><strong>{t('foHealth')}</strong><Btn kind="ghost" icon="refresh" onClick={() => void loadHealth()}>{t('foRefresh')}</Btn></div>
+        <dl className="as-stats">
+          <div><dt>{t('foRequests')}</dt><dd>{health?.requests ?? '—'}</dd></div>
+          <div><dt>{t('foSuccess')}</dt><dd>{pct(health?.successRate ?? null)}</dd></div>
+          <div><dt>{t('foFailovers')}</dt><dd>{health?.failovers ?? '—'}</dd></div>
+          <div><dt>{t('foFailed')}</dt><dd>{health?.failed ?? '—'}</dd></div>
+          <div><dt>{t('foAvgMs')}</dt><dd>{health?.avgMs ?? '—'}</dd></div>
+        </dl>
+        {health?.recent.length ? (
+          <div className="as-table-wrap">
+            <table className="as-table">
+              <thead><tr><th>{t('foWhen')}</th><th>{t('foWhat')}</th><th>{t('foWhy')}</th></tr></thead>
+              <tbody>
+                {health.recent.slice(0, 8).map((r, i) => (
+                  <tr key={`${r.at}-${i}`}>
+                    <td className="as-nowrap">{fmtTime(r.at, lang)}</td>
+                    <td>{r.outcome === 'failed' ? <Pill tone="bad">{t('foOutFailed')}</Pill> : r.outcome === 'stream_broken' ? <Pill tone="warn">{t('foOutBroken')}</Pill> : <Pill tone="info">{t('foOutBackup')}</Pill>}</td>
+                    <td title={r.code}>{reasonText(t, r.code)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="as-muted">{t('foNoEvents')}</p>}
+      </div>
+    </Section>
+  )
+}
+
+function Models({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lang; settings: Settings; saveSettings: (patch: unknown) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
   const [yaml, setYaml] = useState<string | null>(null)
   const showYaml = async () => {
     if (yaml !== null) { setYaml(null); return }
     const res = await fetch('/api/agent/settings/dsh-overlay', { credentials: 'same-origin' })
     setYaml(await res.text())
   }
+  // the YAML changes with the failover switch (the provider directly, or this system's gateway): never show a stale one
+  useEffect(() => { setYaml(null) }, [settings.llm.failover.enabled, settings.llm.base.baseUrl, settings.llm.base.model])
   return (
     <>
       <ModelCard t={t} which="base" cfg={settings.llm.base} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { base: p } })} />
+      <ModelCard t={t} which="backup" cfg={settings.llm.backup} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { backup: p } })} />
+      <Failover t={t} lang={lang} settings={settings} saveSettings={saveSettings} notify={notify} />
       <ModelCard t={t} which="embedding" cfg={settings.llm.embedding} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { embedding: p } })} />
-      <Section icon="chat" title={t('dshTitle')} desc={t('dshDesc')} actions={<Btn kind="ghost" onClick={showYaml}>{yaml === null ? t('showYaml') : t('hideYaml')}</Btn>}>
+      <Section icon="chat" title={t('dshTitle')} desc={settings.llm.failover.enabled ? t('dshDescGateway') : t('dshDesc')} actions={<Btn kind="ghost" onClick={showYaml}>{yaml === null ? t('showYaml') : t('hideYaml')}</Btn>}>
         {yaml !== null ? (
           <div className="as-code">
             <Btn kind="ghost" icon="copy" onClick={() => { void navigator.clipboard?.writeText(yaml); notify(t('copied')) }}>{t('copy')}</Btn>
@@ -603,7 +704,7 @@ export function App({ cfg }: { cfg: AppConfig }) {
           {data ? (
             <div className="as-pages" key={current.id}>
               {page === 'overview' ? <Overview t={t} lang={lang} settings={data.settings} status={data.status} docs={data.docs} sns={sns} baseDocs={Math.max(0, (data.status.documents ?? 0) - data.docs.filter((d) => d.status === 'published').length)} myLinks={data.myLinks} go={go} /> : null}
-              {page === 'models' ? <Models t={t} settings={data.settings} saveSettings={saveSettings} notify={notify} /> : null}
+              {page === 'models' ? <Models t={t} lang={lang} settings={data.settings} saveSettings={saveSettings} notify={notify} /> : null}
               {page === 'knowledge' ? <Knowledge t={t} lang={lang} cfg={cfg} settings={data.settings} status={data.status} docs={data.docs} saveSettings={saveSettings} reload={reload} notify={notify} /> : null}
               {page === 'sns' ? <Sns t={t} cfg={cfg} lang={lang} dark={dark} settings={data.settings} saveSettings={saveSettings} notify={notify} /> : null}
             </div>

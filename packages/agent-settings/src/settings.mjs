@@ -17,7 +17,9 @@ export function defaultSettings({ adminRoles = ['admin'], vectorStore = 'file' }
   const model = () => ({ kind: 'openai', baseUrl: '', model: '', apiKeyEnv: '', apiKey: null })
   return {
     version: 1,
-    llm: { base: model(), embedding: { enabled: false, ...model(), dimensions: null } },
+    // backup: the model that answers when the base model's provider is failing; failover.consent = an administrator confirmed that
+    // conversations and documents may then go to the backup's endpoint (asked again whenever that endpoint changes)
+    llm: { base: model(), backup: model(), failover: { enabled: false, consent: false }, embedding: { enabled: false, ...model(), dimensions: null } },
     knowledge: { mode: 'bm25f', vectorStore },
     sns: { requireApproval: true, approverRoles: [...adminRoles], reportRoles: [...adminRoles], reportOn: { rebuilt: true, failures: true } },
   }
@@ -67,12 +69,23 @@ function applyModel(cur, patch, where, { masterKey, embedding = false }) {
 }
 
 /** current + a change (PUT body) → the new settings. Throws SettingsError (400). */
-export function applySettingsPatch(current, patch, { roles, masterKey = null, vectorDbAvailable = false } = {}) {
+export function applySettingsPatch(current, patch, { roles, masterKey = null, vectorDbAvailable = false, gatewayAvailable = false } = {}) {
   keys(patch, ['llm', 'knowledge', 'sns'], 'settings')
   const next = structuredClone(current)
   if (patch.llm !== undefined) {
-    keys(patch.llm, ['base', 'embedding'], 'llm')
+    keys(patch.llm, ['base', 'backup', 'failover', 'embedding'], 'llm')
     if (patch.llm.base !== undefined) next.llm.base = applyModel(next.llm.base, patch.llm.base, 'llm.base', { masterKey })
+    if (patch.llm.backup !== undefined) {
+      const before = next.llm.backup
+      next.llm.backup = applyModel(before, patch.llm.backup, 'llm.backup', { masterKey })
+      // the consent was given for ONE destination: another endpoint or provider kind needs it again (and failover is off until then)
+      if ((next.llm.backup.baseUrl !== before.baseUrl || next.llm.backup.kind !== before.kind) && patch.llm.failover?.consent !== true) next.llm.failover = { enabled: false, consent: false }
+    }
+    if (patch.llm.failover !== undefined) {
+      keys(patch.llm.failover, ['enabled', 'consent'], 'llm.failover')
+      for (const [k, v] of Object.entries(patch.llm.failover)) { if (typeof v !== 'boolean') throw new SettingsError('invalid_settings', `llm.failover.${k}`); next.llm.failover[k] = v }
+      if (!next.llm.failover.consent) next.llm.failover.enabled = patch.llm.failover.enabled === true // refused below with a clear code
+    }
     if (patch.llm.embedding !== undefined) next.llm.embedding = applyModel(next.llm.embedding, patch.llm.embedding, 'llm.embedding', { masterKey, embedding: true })
   }
   if (patch.knowledge !== undefined) {
@@ -98,6 +111,13 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
   // the knowledge graph is built by the base model: refuse it, like RAG, until that model is set (URL, model and a key or its variable)
   const base = next.llm.base
   if (next.knowledge.mode === 'graph' && patch.knowledge?.mode === 'graph' && !(base.baseUrl && base.model && (base.apiKeyEnv || base.apiKey))) throw new SettingsError('base_model_required', 'knowledge.mode graph needs the base model (llm.base: baseUrl, model, a key)')
+  // failover: a complete backup model, the administrator's consent to its destination, and (for the AI plane) the gateway token
+  if (next.llm.failover.enabled && (patch.llm?.failover !== undefined || patch.llm?.backup !== undefined)) {
+    const b = next.llm.backup
+    if (!(b.baseUrl && b.model && (b.apiKeyEnv || b.apiKey))) throw new SettingsError('backup_model_required', 'llm.failover needs the backup model (llm.backup: baseUrl, model, a key)')
+    if (!next.llm.failover.consent) throw new SettingsError('failover_consent_required', 'llm.failover.consent: confirm that conversations and documents may be sent to the backup model when the base model fails')
+    if (!gatewayAvailable) throw new SettingsError('gateway_token_required', 'llm.failover needs the model gateway: set AGENT_MODEL_GATEWAY_TOKEN (32 characters or more) in the environment')
+  }
   return next
 }
 
@@ -107,13 +127,13 @@ export function publicSettings(s, { env, masterKey } = {}) {
     const { apiKey: _hidden, ...rest } = m
     return { ...rest, key: keyStatus(m, { env, masterKey }) }
   }
-  return { ...s, llm: { base: model(s.llm.base), embedding: model(s.llm.embedding) }, keyStorage: Boolean(masterKey) }
+  return { ...s, llm: { base: model(s.llm.base), backup: model(s.llm.backup), failover: { ...s.llm.failover }, embedding: model(s.llm.embedding) }, keyStorage: Boolean(masterKey) }
 }
 
 export function loadSettings(file, defaults) {
   if (!existsSync(file)) return structuredClone(defaults)
   const s = JSON.parse(readFileSync(file, 'utf8'))
-  return { ...structuredClone(defaults), ...s, llm: { ...defaults.llm, ...s.llm }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns } }
+  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns } }
 }
 
 /** Atomic write (temp file + rename). */

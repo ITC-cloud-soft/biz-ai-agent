@@ -16,7 +16,9 @@ import { join } from 'node:path'
 import { createKnowledgeService, embeddingTextOf } from '@dsh-bridge/knowledge'
 import { fail, strictKeys } from '@dsh-bridge/server-kit'
 import { buildKnowledgeGraph } from './graph-build.mjs'
-import { createChat, createEmbedder, dshOverlay, testConnection } from './llm.mjs'
+import { createEmbedder, dshOverlay, testConnection } from './llm.mjs'
+import { GATEWAY_MAX_BODY_BYTES, GATEWAY_PATH, GATEWAY_TOKEN_ENV, createModelGatewayHandler, gatewayTokenFrom } from './model-gateway.mjs'
+import { createModelRouter, routedChat } from './model-router.mjs'
 import { masterKeyFrom, resolveKey } from './secrets.mjs'
 import { SettingsError, applySettingsPatch, defaultSettings, loadSettings, publicSettings, writeJson } from './settings.mjs'
 import { createDocumentStore, createFileVectorStore } from './stores.mjs'
@@ -31,7 +33,7 @@ const APPROVAL_TTL_DAYS = 7
 
 export function createAgentSettings({
   dataDir, env = process.env, adminRoles = ['admin'], linkPrefix = '/handbook/', fetch = globalThis.fetch, now = () => new Date(), log = () => {},
-  vectorDb = null, vectorTable = 'agent_vectors',
+  vectorDb = null, vectorTable = 'agent_vectors', modelRouter: routerOptions = {},
 } = {}) {
   if (!dataDir) throw new TypeError('createAgentSettings: dataDir is required')
   const masterKey = masterKeyFrom(env)
@@ -71,6 +73,17 @@ export function createAgentSettings({
     mode: () => current.mode(),
   }
   const keyOf = (m) => resolveKey(m, { env, masterKey })
+  // ── models: the base model, and the backup when failover is on (model-router.mjs). The knowledge-graph build and the AI plane
+  // (through the gateway route) use the same router, so one breaker and one set of numbers describe the provider ──────────────
+  const failoverOn = () => Boolean(settings.llm.failover?.enabled && settings.llm.failover?.consent)
+  const modelRouter = createModelRouter({
+    fetch, now: () => now().getTime(), log, ...routerOptions,
+    targets: () => ({
+      primary: { cfg: settings.llm.base, key: keyOf(settings.llm.base) },
+      backup: failoverOn() ? { cfg: settings.llm.backup, key: keyOf(settings.llm.backup) } : null,
+    }),
+  })
+  const gatewayToken = () => gatewayTokenFrom(env)
   const toKnowledgeDoc = (meta, text) => ({ id: meta.id, title: meta.title, link: `${linkPrefix}${meta.id}`, visibility: { roles: meta.roles }, keywords: meta.keywords ?? [], body: text })
   const publishedDocs = () => docs.list().filter((d) => d.status === 'published').map((d) => toKnowledgeDoc(d, docs.text(d.id) ?? '')).filter((d) => d.body)
 
@@ -110,7 +123,8 @@ export function createAgentSettings({
       }
     } else if (mode === 'graph') {
       try {
-        const chat = createChat(settings.llm.base, keyOf(settings.llm.base), { fetch })
+        if (!keyOf(settings.llm.base)) throw Object.assign(new Error('no key'), { code: 'no_key' })
+        const chat = routedChat(modelRouter, { model: settings.llm.base.model, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
         const previous = existsSync(files.graph) ? JSON.parse(readFileSync(files.graph, 'utf8')) : null
         const { kg, stats: s } = await buildKnowledgeGraph(index, { chat, screen: ctx.screen, previous, now })
         writeJson(files.graph, kg)
@@ -257,7 +271,8 @@ export function createAgentSettings({
     const ADMIN = { allow: ['user'], roles: adminRoles }
     const PEOPLE = { allow: ['user'] }
     const { router } = bridge
-    const pub = () => ({ ...publicSettings(settings, { env, masterKey }), vectorDb: { available: Boolean(vectorDbSource), source: vectorDbSource, table: vectorTable } })
+    const gatewayUrl = () => `${String(webBase || '').replace(/\/+$/, '') || '<this system\'s URL as DSH reaches it>'}${GATEWAY_PATH}`
+    const pub = () => ({ ...publicSettings(settings, { env, masterKey }), vectorDb: { available: Boolean(vectorDbSource), source: vectorDbSource, table: vectorTable }, gateway: { available: Boolean(gatewayToken()), tokenEnv: GATEWAY_TOKEN_ENV, path: GATEWAY_PATH } })
 
     const gw = gateway ? { rpcBase: String(gateway.rpcBase ?? '/dsh/api/dsh-im') } : null
     // the screens' headers; a language chosen with ?lang= is remembered (agent_lang), so the next screen keeps it
@@ -313,12 +328,14 @@ export function createAgentSettings({
     router.add('PUT', '/api/agent/settings', ADMIN, async ({ body }) => {
       let next
       try {
-        next = applySettingsPatch(settings, body ?? {}, { roles: kit.declaredRoles, masterKey, vectorDbAvailable: Boolean(vectorDbSource) })
+        next = applySettingsPatch(settings, body ?? {}, { roles: kit.declaredRoles, masterKey, vectorDbAvailable: Boolean(vectorDbSource), gatewayAvailable: Boolean(gatewayToken()) })
       } catch (error) {
         if (error instanceof SettingsError) fail(400, error.code, error.message)
         throw error
       }
-      const rebuildNeeded = JSON.stringify([next.knowledge, next.llm]) !== JSON.stringify([settings.knowledge, settings.llm])
+      // the backup model and the failover switch change who answers, not the index: no rebuild (and no report) for them
+      const indexed = (s) => JSON.stringify([s.knowledge, s.llm.base, s.llm.embedding])
+      const rebuildNeeded = indexed(next) !== indexed(settings)
       settings = next
       writeJson(files.settings, settings)
       if (rebuildNeeded) await rebuild('settings')
@@ -327,15 +344,19 @@ export function createAgentSettings({
     router.add('POST', '/api/agent/settings/test', ADMIN, async ({ body }) => {
       const b = body ?? {}
       strictKeys(b, ['target'])
-      if (!['base', 'embedding'].includes(b.target)) fail(400, 'invalid_target')
+      if (!['base', 'backup', 'embedding'].includes(b.target)) fail(400, 'invalid_target')
       const cfg = settings.llm[b.target]
-      return { status: 200, body: { ok: true, result: await testConnection(b.target, cfg, keyOf(cfg), { fetch }) } }
+      return { status: 200, body: { ok: true, result: await testConnection(b.target === 'embedding' ? 'embedding' : 'base', cfg, keyOf(cfg), { fetch }) } }
     })
     router.add('GET', '/api/agent/settings/dsh-overlay', ADMIN, async ({ res }) => {
       res.writeHead(200, { 'content-type': 'text/yaml; charset=utf-8', 'cache-control': 'no-store' })
-      res.end(dshOverlay(settings.llm.base))
+      res.end(dshOverlay(settings.llm.base, { gateway: failoverOn() && gatewayToken() ? { url: gatewayUrl(), tokenEnv: GATEWAY_TOKEN_ENV } : null }))
       return null
     })
+    // the last 24 hours of the models in numbers (requests, success rate, failovers, the breaker): metadata only
+    router.add('GET', '/api/agent/models/health', ADMIN, async () => ({ status: 200, body: { ok: true, health: modelRouter.health(), failover: failoverOn(), gateway: Boolean(gatewayToken()) } }))
+    // the model gateway for the AI plane (DSH): its own bearer token, checked by the handler — not a person, not a delegation
+    router.add('POST', `${GATEWAY_PATH}/chat/completions`, { public: true }, createModelGatewayHandler({ router: modelRouter, token: gatewayToken }), { maxBodyBytes: GATEWAY_MAX_BODY_BYTES })
     router.add('GET', '/api/agent/documents', ADMIN, async ({ principal }) => {
       const viewer = await kit.hooks.employees.get(principal.user.id)
       return { status: 200, body: { ok: true, documents: docs.list().map((d) => docJson(d, viewer)) } }
@@ -368,11 +389,13 @@ export function createAgentSettings({
     }, { patterns: { docId: '[a-z0-9][a-z0-9-]{0,62}' } })
     router.add('POST', '/api/agent/knowledge/rebuild', ADMIN, async () => ({ status: 200, body: { ok: true, knowledge: await rebuild('manual') } }))
     router.add('GET', '/api/agent/knowledge/status', ADMIN, async () => ({ status: 200, body: { ok: true, knowledge: status } }))
-    return { routes: ['/agent-settings', '/me/sns', '/api/agent/*'] }
+    return { routes: ['/agent-settings', '/me/sns', '/api/agent/*', `${GATEWAY_PATH}/chat/completions`] }
   }
 
   return {
     knowledge, approvals, recipientsFor, register, rebuild,
+    /** The model router (base model, backup on failure): health() for scripts and tests. */
+    models: modelRouter,
     /** Resolves when the queued rebuilds are done (tests, scripts). */
     idle: async () => { await new Promise((r) => setImmediate(r)); await chain },
     settings: () => structuredClone(settings),
@@ -382,7 +405,9 @@ export function createAgentSettings({
 }
 
 export { buildKnowledgeGraph, cleanExtraction, EXTRACTION_PROMPT } from './graph-build.mjs'
-export { createChat, createEmbedder, dshOverlay, testConnection, endpointOf, LlmError } from './llm.mjs'
+export { createChat, createEmbedder, dshOverlay, testConnection, endpointOf, LlmError, DSH_RETRY_POLICY } from './llm.mjs'
+export { createModelRouter, routedChat, classifyStatus, retryAfterMs, FAILOVER_STATUS } from './model-router.mjs'
+export { createModelGatewayHandler, gatewayTokenFrom, GATEWAY_TOKEN_ENV, GATEWAY_PATH } from './model-gateway.mjs'
 export { MASTER_KEY_ENV, masterKeyFrom, seal, unseal, resolveKey, keyStatus } from './secrets.mjs'
 export { MODES, KINDS, SettingsError, applySettingsPatch, defaultSettings, publicSettings } from './settings.mjs'
 export { createFileVectorStore, createDocumentStore } from './stores.mjs'

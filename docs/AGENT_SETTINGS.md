@@ -61,6 +61,22 @@ biz-ai-agent 的设置界面。和 knowledge、graph 一样，它是**挂到任�
 | 报告 | 收报告的角色（默认 `admin`）；报告时机：重建完成 / 图谱生成完成 / 失败。报告是 manifest 的事件 `knowledge.updated`，由 bridge-notify 发送，内容只有数字（文档数、块数、被拒数、失败数） |
 | 我的 SNS 连携 | 「发行连携码」按钮（framework 的 `POST /bridge/v1/me/link-codes`），把「连携 123456」发给机器人就完成了。连携只能本人做 |
 
+### 2.4 备用模型和故障时自动切换（2026-12-08 追加）
+
+DSH 自带的是「同一个模型的重试」，而且一个步骤用哪个模型在开始时就定死，所以 DSH 自己不能把请求转给另一个模型。切换放在 DSH 的下面，由这个插件来做。接口和细节见 `packages/agent-settings/README.md` 的「Failover」一节。
+
+| 项 | 内容 |
+|---|---|
+| 备用模型 | 和基础模型一样的设置项（种类、Base URL、模型名、API key），有连接测试 |
+| 自动切换 | 开 / 关（默认关）。开之前要满足三条：备用模型设置完整；环境里有网关 token（`AGENT_MODEL_GATEWAY_TOKEN`，32 个字符以上）；管理员勾选同意「故障时，对话和交给模型的文档会发送到备用模型的地址」 |
+| 同意的范围 | 同意是针对一个地址的。备用模型换了 Base URL 或种类，同意自动作废，自动切换关闭，要重新确认 |
+| 什么时候转 | 连不上、超时、5xx、空响应、key 被拒绝；限流且要等很久。请求本身被拒绝（400 等，包括内容限制）**不转** |
+| 熔断 | 基础模型连续失败 3 次，60 秒内直接发给备用模型；之后用一次请求试探，成功就切回 |
+| 模型网关 | `POST /agent-gateway/v1/chat/completions`（OpenAI 兼容）。打开自动切换后，给 DSH 的 overlay 指向这里；DSH 只拿到网关 token，拿不到提供方的 key |
+| 看得见 | 「模型」页显示最近 24 小时的请求数、成功率、备用模型回答的次数、失败数，熔断状态，最近的切换和原因。只有数字和代码，没有对话内容 |
+
+还没做的：切换时通过 SNS 报告管理员（现在只在画面和日志里）；在真实 DSH 和真实提供方上的实测。
+
 ## 3. 存储（v0.1）
 
 | 什么 | 存在哪里 |
@@ -79,7 +95,9 @@ biz-ai-agent 的设置界面。和 knowledge、graph 一样，它是**挂到任�
 |---|---|
 | `GET /agent-settings` | 设置画面 |
 | `GET` / `PUT /api/agent/settings` | 读写设置（key 只能写；未知的键 400） |
-| `POST /api/agent/settings/test` | 连接测试 `{ target: 'base' \| 'embedding' }` |
+| `POST /api/agent/settings/test` | 连接测试 `{ target: 'base' \| 'backup' \| 'embedding' }` |
+| `GET /api/agent/models/health` | 模型的运行数字（最近 24 小时，只有数字和代码） |
+| `POST /agent-gateway/v1/chat/completions` | 模型网关（给 DSH；只认自己的 bearer token，不是给人的接口） |
 | `GET /api/agent/settings/dsh-overlay` | DSH 用的 overlay（YAML 文本） |
 | `GET` / `POST /api/agent/documents` | 文档列表 / 上传 |
 | `POST /api/agent/documents/:id/decision` | 网页上的审批（审批人角色，不能是上传的人） |

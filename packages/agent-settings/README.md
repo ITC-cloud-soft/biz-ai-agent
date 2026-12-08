@@ -16,7 +16,7 @@ sends a browser without a session from a screen to it and back. The build needs 
 
 | tab | settings |
 |---|---|
-| Models | base model (knowledge-graph extraction) and embedding model (RAG): OpenAI-compatible or Azure OpenAI, base URL, model / deployment, API key as an **environment variable name** (recommended) or stored sealed (AES-256-GCM, only with `AGENT_SETTINGS_KEY`). Keys are write-only. Connection test (codes only). The DSH overlay for the AI plane's conversation model (variable names only) |
+| Models | base model (the AI employees' conversations through the DSH overlay, and knowledge-graph extraction), **backup model + failover** (below) and embedding model (RAG): OpenAI-compatible or Azure OpenAI, base URL, model / deployment, API key as an **environment variable name** (recommended) or stored sealed (AES-256-GCM, only with `AGENT_SETTINGS_KEY`). Keys are write-only. Connection test (codes only). The DSH overlay for the AI plane's conversation model (variable names only) |
 | Knowledge | search method **BM25F** (default, no model) / **RAG** (BM25F + vectors in the vector store: **PostgreSQL + pgvector** when the system passes a database (`vectorDb`) or `AGENT_VECTOR_DB_URL` is set — the vector search runs in SQL among the asker's visible chunks only; otherwise a file, `vectors.json`) / **semantic knowledge graph** (the base model extracts entities and relations per chunk into `knowledge-graph.json`: names, types, chunk IDs — no text). Document upload (Markdown / text, roles, keywords), status, withdraw, rebuild |
 | SNS | publishing needs an approval (the framework's approval cards on SNS; the uploader never approves), approver roles, report roles (`knowledge.updated`, counts only, through bridge-notify), report triggers, the employee's own link code |
 
@@ -34,6 +34,39 @@ registerKnowledge(bridge, agent.knowledge)
 
 The manifest needs the entity `knowledge_document`, the event `knowledge.updated` (with a `notify` template of the integer params
 `documents`, `chunks`, `rejected`, `failed`) and `/agent-settings` in `web.routes` — see `examples/leave-requests-knowledge`.
+
+## Failover: a backup model when the base model's provider is failing
+
+DSH retries a failed model request on the **same** model (dsh-llm-retry) and fixes provider and model per step, so it cannot move a
+request to another model. The switch therefore sits below DSH, in this plugin:
+
+- **Model router** (`src/model-router.mjs`): every chat request goes to the base model; when that provider is failing (unreachable,
+  no first byte in time, 408 / 5xx, an empty answer, a refused key) it goes to the backup model. A 429 with a short `Retry-After`
+  is waited once on the same model; a longer one moves to the backup. **A request the provider refuses (400 …, including a
+  content-policy refusal) never moves**: the backup is not a way around a refusal, and the provider's answer goes back unchanged.
+- **Circuit breaker**: 3 consecutive failures of the base model send requests straight to the backup for 60 s; then one request
+  probes the base model, and a success puts everything back.
+- **Model gateway** (`src/model-gateway.mjs`): the router behind `POST /agent-gateway/v1/chat/completions` (OpenAI-compatible, JSON
+  and streams), for the AI plane. It has its **own** bearer token, `AGENT_MODEL_GATEWAY_TOKEN` (32 characters or more, environment
+  only): no session, service token, delegation or provider key opens it, and without the variable the endpoint answers 404. With
+  failover on, the DSH overlay points DSH at the gateway (`apiKeyEnv: AGENT_MODEL_GATEWAY_TOKEN`), so DSH never holds a provider
+  key. The overlay always writes a bounded `retryPolicy` (normal mode, 3 retries: each retry is a billed request).
+- **The knowledge-graph build** uses the same router (and retries with backoff when no model answers), so one breaker and one set
+  of numbers describe the provider.
+- **Turning it on** (`PUT /api/agent/settings` → `llm.backup`, `llm.failover: { enabled, consent }`; the Models page): it needs a
+  complete backup model, the gateway token, and the administrator's **consent** that conversations and the documents given to the
+  model go to the backup's endpoint during an outage. The consent is for one destination: another base URL or provider kind for the
+  backup clears it and turns failover off until it is given again.
+- **Embeddings never fail over** (two models' vectors cannot be mixed): a failing embedding model falls back to BM25F, as before.
+- **Health** (`GET /api/agent/models/health`, admins; shown on the Models page): the last 24 hours as numbers — requests, success
+  rate, answers by the backup, failures, the breaker, a refused-key alert, the recent failovers with their codes. Metadata only:
+  never a prompt, an answer, a key or a provider's error body. Kept in memory (a restart clears it).
+
+Limits to know: a stream that breaks after its first bytes cannot be continued by another model — the caller sees a broken response
+and retries (the breaker has counted it); a request too long for the backup's context window fails there (the windows are not
+compared); request parameters are passed as they are (a parameter only one provider knows may be refused by the other); failovers
+are shown on the screen and logged, not yet reported over SNS. Not yet run against a live DSH or a real provider: the tests use mock
+OpenAI-compatible servers (`test/model-router.test.mjs`, the pilot's `test/model-failover.test.mjs`).
 
 Rules it keeps: everything is for people of the admin roles (no delegation reaches it); permissions first in every search method;
 a document with personal data is refused and its text is not kept; graph names flagged by the screen are dropped; a failing model

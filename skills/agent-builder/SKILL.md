@@ -85,6 +85,10 @@ asked (an unattended run), take the recommended default, mark it **"to confirm"*
 3. **What a correct answer is**: the evals' expected sources are a business decision. Default: you draft them, marked "to
    confirm by the document owners".
 4. **Models**: none — BM25F. Never pick a model, an endpoint or a key yourself; administrators set them on the settings screen.
+   The same holds for the **backup model and failover** (the Models page): never turn failover on or give its consent in code or
+   in tests of the delivered system — the consent that conversations and documents may go to another provider during an outage
+   is an administrator's decision. When the owner wants failover, say in the README that `AGENT_MODEL_GATEWAY_TOKEN` (32 characters
+   or more) must be set where the system runs and, with the same value, where DSH runs.
 5. **SNS**: which events notify whom (your `recipientsFor`), who approves uploaded documents and who gets the knowledge reports.
    The plugin's default for both is its `adminRoles` option (default `['admin']`); administrators change them later on the
    `/agent-settings` SNS page (`sns.approverRoles`, `sns.reportRoles`, stored in the git-ignored data directory, not in code).
