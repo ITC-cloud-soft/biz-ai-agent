@@ -590,6 +590,13 @@ Both exist to make answers trustworthy, and neither uses a model to judge.
 - The AI employee's persona lives in the DSH profile (git), not behind this gate: run `npm run evals:agent` in CI or locally before changing it.
 - Details: [`AGENT_SETTINGS.md`](AGENT_SETTINGS.md) §2.6.
 
+### 9.7 Statistics, answer feedback, Word / Excel (week 4)
+
+- **Statistics tools** (`@dsh-bridge/aggregates`): "how many", "how many days in total", "average" are computed by the business system with the asker's rights and returned; the AI does not count. The system declares what can be computed (counts, totals, averages), how it may be cut (by status, by month) and which filters exist; anything undeclared is refused. The pilot's tool is `leave_request_stats`.
+- **Answer feedback**: when an employee says an answer was wrong, the AI records it for the administrators (reason, tools used, sources cited, role — never the employee's words or name); confirming it on the Evals page gives the draft of an eval case.
+- **Word / Excel upload**: the Knowledge page takes .docx / .xlsx directly, split into sections by heading or by sheet, with the same checks as a pasted text.
+- Details: [`AGENT_SETTINGS.md`](AGENT_SETTINGS.md) §2.7, `packages/aggregates/README.md`.
+
 ---
 
 ## 10. Deployment and configuration

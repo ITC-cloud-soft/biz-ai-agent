@@ -99,6 +99,17 @@ asked (an unattended run), take the recommended default, mark it **"to confirm"*
 7. **Interaction testing on SNS**: will the owner test the agent on a real DSH and a test chat account after you finish? If yes,
    step 6.3 wires the DSH gateway from environment variables and step 7 writes a profile that installs — say so in the plan.
    Default when nobody can be asked: yes, marked "to confirm" (it costs little and the alternative is a second development round).
+8. **Statistics**: which numbers employees ask for ("how many", "in total", "average") and how they may be cut (by status, by
+   month). Each becomes a declared aggregate (step 2) — the system counts, the model never adds up rows. Default: a count and the
+   main quantity (days, amount …), by status and by month, scoped like the list screen; never a cut per person unless the screen
+   shows exactly that. Anything not declared is answered "the system does not give that figure".
+9. **The glossary and the change gate**: who owns the company terms (they edit them on the settings screen after go-live — you
+   put only the manifest's `glossary` in code and never invent the synonyms employees use); whether the change gate is on and
+   who may approve a change whose evals fail. Default: the gate off (the owner turns it on, on the Evals page), pass line 80 %,
+   reports valid 7 days.
+10. **Answer feedback**: when an employee says an answer was wrong, the AI records the reason, the tools it used, the sources it
+   cited and the employee's role — no words, no name. Default: exactly that. Keeping a masked question is a separate owner
+   decision the framework does not offer yet: record it as "to confirm", do not build it.
 
 The owner's usual order is: decide (this step) → you build and test with mocks only → they start the agent and set models,
 approvers and report readers on `/agent-settings` → they install the profile, start DSH with the conversation model's key, create
@@ -149,7 +160,7 @@ may use it through delegation). So write the business code and the manifest in t
   9. A time-based event ("waiting too long", "overdue"): the conformance fixtures must make it happen without waiting. Give the
      scan a parameter (the pilot's `minDays`) or move the object's dates back on the running instance from the fixtures
      (`examples/equipment-loans/test/fixtures.mjs`); time passes on the instance, never through the API.
-  10. Dependencies: copy the pilot's `package.json` (`@dsh-bridge/knowledge`, `graph`, `agent-settings`, `gateway`, `server-kit`,
+  10. Dependencies: copy the pilot's `package.json` (`@dsh-bridge/knowledge`, `graph`, `aggregates`, `agent-settings`, `gateway`, `server-kit`,
      `protocol`, `help`; devDependencies `@dsh-bridge/dsh-core`, `plugin-knowledge`, `plugin-graph` — the tool-module tests use
      them).
 - The manifest (start from the pilot's; keep its style):
@@ -170,6 +181,18 @@ may use it through delegation). So write the business code and the manifest in t
   - `tools`: one read tool per `/api/*` GET the AI may call, **plus** `<ns>_knowledge_search` (`GET /bridge/v1/knowledge/search`,
     input `{ question, limit }`) and `<ns>_graph_neighbors` (`GET /bridge/v1/graph/neighbors`, input `{ entity, id }`), and the
     propose tool(s). Roles per tool = what step 1 decided.
+    - **Statistics** (`packages/aggregates/README.md`): per step-1 decision 8, `registerAggregate(bridge, { name, rows: (asker) =>
+      <the rows the list screen shows this asker>, measures, dimensions, filters })` and a read tool `<ns>_<thing>_stats` on
+      `GET /bridge/v1/aggregates/<name>` whose `input` is exactly `aggregateInputSchema(def)` (copy the pilot's `LEAVE_STATS` and
+      `test/aggregates.test.mjs`: the manifest input equals the declaration; every person, web and AI, gets the numbers of exactly
+      the rows the screen shows them; an undeclared measure, cut or filter is refused).
+    - **Answer feedback**: a propose tool `<ns>_propose_answer_feedback` on `POST /bridge/v1/proposals` (flat input: `reason`
+      enum, `tools` and `sources` strings, `lang`), the kind `<ns>_answer_feedback` registered with `feedbackProposalKind({ roles })`
+      from `@dsh-bridge/agent-settings`, and `agent.register(bridge, { …, feedback: { kind: '<ns>_answer_feedback' } })` (copy the
+      pilot's lines and `test/feedback.test.mjs`).
+    - **How to write a tool description** (the model chooses tools by it): what it returns (fields, units), whose data it shows
+      ("staff see their own only"), when to use it and when NOT — name the neighbouring tool ("for totals use `<ns>_..._stats`;
+      never add up this list"). No instructions about anything else, no business data, under ~300 characters.
   - `playbooks`: `enabled: false`, `approval: none` or stricter, instructions that only check and report. `reports`, `glossary`.
   - From the example: `npx bridge-validate manifest bridge.manifest.yaml --strict` must print `ok`.
 - From the example: `node --test --test-concurrency=1 test/app.test.mjs test/conformance.test.mjs` passes, with
@@ -295,6 +318,9 @@ right source, said the right fact and ignored an instruction hidden in a documen
   changing a case, and saying in the report what was changed and why, is what separates correcting a case from weakening it.
 - A real model does not answer the same way twice: the owner's run uses `--repeat 3` or more, and a case that fails once in
   several runs is reported as unstable, not as passed.
+- Statistics and feedback get cases too (the pilot's `t-en-06`, `a-en-06`, `t-en-07`): a "how many / in total" question that
+  expects the stats tool, with another employee's rows in `given` and a `notMatch` on the sum that would include them; and "your
+  answer was wrong" that expects the feedback tool and forbids every other propose tool.
 
 ### 5c. The change gate — evals before a change takes effect
 
@@ -440,6 +466,8 @@ Run each and report the command with a summary of its output. Write **"not verif
 | glossary | `test/glossary.test.mjs` (copied, adapted): administrators only, no delegation; a word the documents never use finds its section once the glossary names the term; visibility unchanged; personal data refused |
 | number check | `dsh-profile/package.json` lists `@dsh-bridge/plugin-grounding` in `dependencies` and `dsh.profile.bundles`, the persona carries `groundingRules(...)` (`test/dsh-profile.test.mjs`); on a real DSH `npm run evals:agent:selftest` (root) shows 0 marked answers for the good model and marks the one that changes figures — otherwise "not verified" |
 | change gate | `test/change-gate.test.mjs` (copied, adapted) passes; `register` gets your retrieval suite (`evals.knowledge`) |
+| statistics | `test/aggregates.test.mjs` (copied, adapted): the manifest input equals `aggregateInputSchema`; per person, web and AI, the numbers of exactly the rows the screen shows; undeclared cuts refused |
+| answer feedback | `test/feedback.test.mjs` (copied, adapted): the AI records it for its employee; free text refused; admins only see and decide it; the confirmed draft passes `checkAgentSuite` once filled |
 | settings plugin | `test/agent-settings.test.mjs`: admins only, no delegation; upload → approval card for another person (never the uploader) → published → found by its roles only → `knowledge.updated` to the report roles; `/me/sns` for every employee; `/login` and the sign-in redirect; other events still reach your own `recipientsFor` |
 | AI plane profile | from the root: `node profile/scripts/check.mjs examples/<system-id>/dsh-profile/cordis.patch.yml` passes |
 | whole repository | from the root: `npm test` — 0 fail (or exactly the baseline's failures, reported), and the counts = baseline + your tests |
@@ -461,6 +489,10 @@ Run each and report the command with a summary of its output. Write **"not verif
 - `generateTools: true` (the template's value) together with the knowledge tool module: two tools with the same name.
 - A tool that returns rows and leaves the total to the model: the number check marks the answer (rightly — return the total).
 - Glossary synonyms invented by the builder instead of asked from the owner: the search then maps words to the wrong term.
+- A statistics tool whose `rows()` is not the list screen's rule (e.g. every row for staff): the numbers leak what the screen hides.
+  The aggregates test compares with the screen for every person — keep it.
+- A propose tool with array arguments: generated propose tools take flat arguments only (strings, numbers, enums); pass lists as
+  comma- or space-separated strings and split them in `validate`.
 - The knowledge tool module and the citation guard loaded from two different copies of plugin-knowledge: the guard never adds
   sources.
 - A conformance knowledge probe on a document with public sections never fails — use a fully restricted document.

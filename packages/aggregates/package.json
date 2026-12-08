@@ -1,0 +1,26 @@
+{
+  "name": "@dsh-bridge/aggregates",
+  "version": "0.0.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Declared aggregate tools for a Bridge v1 business system: counts, totals and averages computed by the system under the asker's own rights (GET /bridge/v1/aggregates/<name>), so the model never adds up rows",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./pure": "./src/aggregate.mjs",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@dsh-bridge/server-kit": "^0.1.1"
+  },
+  "devDependencies": {
+    "@dsh-bridge/server-kit": "^0.1.1"
+  }
+}

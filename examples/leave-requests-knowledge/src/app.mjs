@@ -20,8 +20,9 @@ import {
   addDays, createBridgeApp, createMemoryStore, DATE_RE, DUMMY_PASSWORD_HASH, fail, hashPassword, header, listen, newToken, POLICY,
   sha256, strictKeys, todayIn, UUID_RE, verifyPassword,
 } from '@dsh-bridge/server-kit'
-import { createAgentSettings, signInPage, redirectToSignIn } from '@dsh-bridge/agent-settings'
+import { createAgentSettings, feedbackProposalKind, signInPage, redirectToSignIn } from '@dsh-bridge/agent-settings'
 import { createDshGateway } from '@dsh-bridge/gateway'
+import { registerAggregate } from '@dsh-bridge/aggregates'
 import { registerGraph } from '@dsh-bridge/graph'
 import { bridgePiiScreen, buildKnowledgeIndex, canSee, readKnowledgeDir, registerKnowledge } from '@dsh-bridge/knowledge'
 
@@ -30,6 +31,17 @@ export const KNOWLEDGE_DIR = fileURLToPath(new URL('../knowledge/', import.meta.
 /** The retrieval evals (npm run evals): the settings plugin's change gate runs the same questions on a change. */
 export const KNOWLEDGE_EVALS_FILE = fileURLToPath(new URL('../evals/knowledge.evals.json', import.meta.url))
 export const ROLES = Object.freeze(['admin', 'manager', 'staff'])
+const DAY_MS = 86_400_000
+/** Calendar days of a leave request, first and last day included. */
+export const leaveDays = (l) => Math.round((Date.parse(`${l.endsOn}T00:00:00Z`) - Date.parse(`${l.startsOn}T00:00:00Z`)) / DAY_MS) + 1
+/** The declared statistics of leave requests (rows: the requests the asker may see). Exported for the manifest test. */
+export const LEAVE_STATS = (all, visibleTo) => ({
+  name: 'leave-requests',
+  rows: (asker) => [...all()].filter(visibleTo(asker)).map((l) => ({ status: l.status, startsOn: l.startsOn, days: leaveDays(l) })),
+  measures: { count: { kind: 'count' }, days: { kind: 'sum', field: 'days', unit: 'days' }, average_days: { kind: 'avg', field: 'days', unit: 'days' } },
+  dimensions: { status: { field: 'status' }, month: { field: 'startsOn', bucket: 'month' }, year: { field: 'startsOn', bucket: 'year' } },
+  filters: { status: { field: 'status', values: ['pending', 'approved', 'rejected', 'cancelled'] }, from: { field: 'startsOn', op: 'gte', type: 'date' }, to: { field: 'startsOn', op: 'lte', type: 'date' } },
+})
 const SESSION_COOKIE = 'lr_session'
 const SESSION_TTL_MS = 12 * 3600_000
 const UNANSWERED_DAYS = 2
@@ -235,6 +247,9 @@ export async function createLeaveApp({
   const agent = createAgentSettings({ dataDir: dataDir ?? mkdtempSync(join(tmpdir(), 'leave-agent-')), env: agentEnv, fetch: agentFetch, now, log, vectorDb, modelRouter })
   hooks.approvals = agent.approvals(hooks.approvals)
   hooks.recipientsFor = agent.recipientsFor(hooks.recipientsFor)
+  // answer feedback: when an employee says an answer was wrong, the AI proposes this record (reason, tools, sources — no free
+  // text); administrators confirm or dismiss it on the settings screen's Evals page
+  hooks.proposalKinds.leave_answer_feedback = feedbackProposalKind({ roles: [...ROLES] })
 
   const bridge = await createBridgeApp({
     manifest, store, serviceToken, bffSecret, orgId, service: 'leave-requests', version: '0.1.0', hooks, now, log,
@@ -368,7 +383,7 @@ export async function createLeaveApp({
     launchToken: dsh.launchToken,
     logger: { info() {}, warn: (...m) => log('[dsh-gateway]', ...m), error: (...m) => log('[dsh-gateway]', ...m) },
   }) : null
-  await agent.register(bridge, { baseDocuments, buildIndex, webBase, knowledgeOptions, screen: bridgePiiScreen({ hooks, ctx: () => kit.ctx() }), gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout', evals: { knowledge: knowledgeEvals } })
+  await agent.register(bridge, { baseDocuments, buildIndex, webBase, knowledgeOptions, screen: bridgePiiScreen({ hooks, ctx: () => kit.ctx() }), gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout', evals: { knowledge: knowledgeEvals }, feedback: { kind: 'leave_answer_feedback' } })
   const knowledge = agent.knowledge
   registerKnowledge(bridge, knowledge)
   /** Rebuilds the index (documents added or changed; e.g. a document for one employee: visibility { users: [id] }). */
@@ -409,6 +424,11 @@ export async function createLeaveApp({
     },
   }
   registerGraph(bridge, graphHooks)
+
+  // ── statistics the AI may ask for: counts and days of leave, computed here with the asker's own rights ───────────────────
+  // (GET /bridge/v1/aggregates/leave-requests; the manifest tool leave_request_stats). Staff count their own requests only —
+  // the same rule as the list screen. The AI gets the numbers, never the rows to add up.
+  registerAggregate(bridge, LEAVE_STATS(() => data.leave.values(), visibleTo))
 
   // The handbook screen the sources link to: the sections this employee may read, nothing else (404 for a document that does
   // not exist AND for one the employee may not read: the screen does not tell them apart). People only, like every screen.

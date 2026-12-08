@@ -14,6 +14,7 @@ const SUITES = [
   ['@biz-ai-agent/example-leave-requests-knowledge', 'the pilot: business rules, conformance 52 / 52, knowledge, plugin, graph, settings'],
   ['@dsh-bridge/agent-settings', 'the settings plugin: keys, settings, model clients, screen, sign-in, ask box'],
   ['@dsh-bridge/knowledge', 'permission-aware knowledge search'],
+  ['@dsh-bridge/aggregates', 'declared statistics'],
   ['@dsh-bridge/graph', 'the graph route'],
   ['@dsh-bridge/plugin-knowledge', 'the DSH plugin for knowledge'],
   ['@dsh-bridge/plugin-graph', 'the DSH plugin for the graph'],

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { loadManifest } from '@dsh-bridge/server-kit'
 import { checkProfilePatch } from '../../../profile/scripts/check.mjs'
 import { knowledgeRules } from '../../../plugins/knowledge/src/rules.js'
-import { groundingRules } from '../../../plugins/grounding/src/rules.js'
+import { feedbackRules, groundingRules } from '../../../plugins/grounding/src/rules.js'
 import { manifestProposeTools } from '../../../plugins/tools/src/manifest-proposals.js'
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
@@ -58,17 +58,26 @@ test('dsh-profile: the propose tool comes from the manifest (generateProposals) 
     requestJson: async (_n, _p, _q, o) => { sent.push(o.body); return { proposal: { id: 'p1', kind: o.body.kind, status: 'pending' } } },
   })
   assert.deepEqual(skipped, [])
-  assert.deepEqual(tools.map((t) => t.name), ['leave_propose_new_dates'])
+  assert.deepEqual(tools.map((t) => t.name), ['leave_propose_new_dates', 'leave_propose_answer_feedback'])
   await assert.rejects(tools[0].execute({ leaveRequestId: 'lr-1', startsOn: '2026-02-30', endsOn: '2026-03-02' }), /real date/)
   await tools[0].execute({ leaveRequestId: 'lr-1', startsOn: '2026-12-21', endsOn: '2026-12-23' })
-  assert.deepEqual(sent, [{ kind: 'leave_new_dates', payload: { leaveRequestId: 'lr-1', startsOn: '2026-12-21', endsOn: '2026-12-23' } }])
+  // answer feedback: flat arguments (the tools and sources as strings); the business system checks them again
+  await tools[1].execute({ reason: 'wrong_fact', tools: 'leave_knowledge_search', sources: 'https://leave.example/handbook/leave-policy#carry-over', lang: 'en' })
+  await assert.rejects(tools[1].execute({ reason: 'angry' }))
+  assert.deepEqual(sent, [
+    { kind: 'leave_new_dates', payload: { leaveRequestId: 'lr-1', startsOn: '2026-12-21', endsOn: '2026-12-23' } },
+    { kind: 'leave_answer_feedback', payload: { reason: 'wrong_fact', tools: 'leave_knowledge_search', sources: 'https://leave.example/handbook/leave-policy#carry-over', lang: 'en' } },
+  ])
   assert.match(read('../src/app.mjs'), /proposalKinds: \{\s*leave_new_dates: \{/, 'the pilot registers that kind')
+  assert.match(read('../src/app.mjs'), /hooks\.proposalKinds\.leave_answer_feedback = feedbackProposalKind\(/, '… and the feedback kind')
 })
 
 test('dsh-profile: the presets carry the knowledge rules; every playbook agent has a preset', () => {
   for (const ruleLine of knowledgeRules('leave_knowledge_search').split('\n')) assert.ok(patch.includes(ruleLine.trim()), `rule: ${ruleLine}`)
   // … and the figure rules of the number check, in both presets
   for (const ruleLine of groundingRules('en').split('\n')) assert.equal(patch.split(ruleLine.trim()).length - 1, 2, `figure rule: ${ruleLine}`)
+  // … and the rules of the statistics tool and answer feedback
+  for (const ruleLine of feedbackRules({ stats: 'leave_request_stats', feedback: 'leave_propose_answer_feedback' }).split('\n')) assert.equal(patch.split(ruleLine.trim()).length - 1, 2, `statistics / feedback rule: ${ruleLine}`)
   const presets = [...patch.matchAll(/^ {8}id: (\S+)$/gm)].map((m) => m[1])
   for (const [id, pb] of Object.entries(manifest.playbooks ?? {})) assert.ok(presets.includes(pb.agent), `playbook ${id}: preset ${pb.agent}`)
   assert.ok(!/tool-(bash|pwsh|fs|web|subagent)/.test(patch.replace(/^\s*#.*$/gm, '')), 'business tools only')

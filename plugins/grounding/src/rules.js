@@ -23,5 +23,31 @@ export const GROUNDING_RULES_ZH = Object.freeze([
 ].join('\n'))
 
 const BY_LOCALE = { en: GROUNDING_RULES_EN, ja: GROUNDING_RULES_JA, zh: GROUNDING_RULES_ZH }
+
+/**
+ * The rules for the statistics tool and answer feedback (biz-ai-agent: @dsh-bridge/aggregates, agent-settings feedback). Pass the
+ * tool names of your system: feedbackRules({ stats: 'leave_request_stats', feedback: 'leave_propose_answer_feedback' }).
+ */
+export function feedbackRules({ stats = null, feedback }, locale = 'en') {
+  const l = String(locale).toLowerCase().slice(0, 2)
+  const t = {
+    en: [
+      'Statistics and feedback:',
+      ...(stats ? [`- For "how many", totals and averages call ${stats}; quote its value — never count or add up a list yourself.`] : []),
+      `- When the employee says your answer was wrong or not helpful, call ${feedback} once: reason, the tools you called for that answer, the source URLs you cited, their language. Put none of their words, names or business data in it. Then tell them it was passed to the administrators.`,
+    ],
+    ja: [
+      '集計とフィードバック：',
+      ...(stats ? [`- 「何件」「合計」「平均」は ${stats} を呼び、その値を伝える。一覧を自分で数えたり足したりしない。`] : []),
+      `- 職員が「答えが違う」「役に立たない」と言ったら、${feedback} を 1 回呼ぶ（理由、その回答で呼んだツール、引用した出典の URL、職員の言語）。職員の言葉・名前・業務データは入れない。そのあと、管理者に伝えたことを職員に知らせる。`,
+    ],
+    zh: [
+      '统计和反馈：',
+      ...(stats ? [`- 「多少件」「合计」「平均」要调用 ${stats}，引用它返回的值；不要自己数列表或加总。`] : []),
+      `- 员工说你的回答不对或没用时，调用一次 ${feedback}（原因、这次回答调用的工具、引用的出处 URL、员工的语言）。不要放入员工的原话、姓名或业务数据。然后告诉员工已经转给管理员。`,
+    ],
+  }
+  return (t[l] ?? t.en).join('\n')
+}
 /** groundingRules('ja') → the rules in that language (en by default). */
 export const groundingRules = (locale = 'en') => BY_LOCALE[String(locale).toLowerCase().slice(0, 2)] ?? GROUNDING_RULES_EN

@@ -364,20 +364,32 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
   const [readers, setReaders] = useState<string[]>(cfg.roles)
   const [text, setText] = useState('')
   const [fileName, setFileName] = useState('')
+  // a Word / Excel file goes to the server as it is (base64): the server reads its text into sections
+  const [office, setOffice] = useState<{ name: string; base64: string } | null>(null)
   const [drag, setDrag] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const takeFile = async (f: File | undefined) => {
     if (!f) return
-    if (f.size > 200_000) { notify(`${t('failed')}: > 200 KB`, 'bad'); return }
-    setText(await f.text()); setFileName(f.name)
+    const binary = /\.(docx|xlsx)$/i.test(f.name)
+    if (f.size > (binary ? 5 * 1024 * 1024 : 200_000)) { notify(`${t('failed')}: ${errorMessage(binary ? 'file_too_large' : 'document_too_large', errLang)}`, 'bad'); return }
+    if (binary) {
+      const bytes = new Uint8Array(await f.arrayBuffer())
+      let s = ''
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+      setOffice({ name: f.name, base64: btoa(s) }); setText('')
+    } else {
+      setOffice(null); setText(await f.text())
+    }
+    setFileName(f.name)
     if (!title) setTitle(f.name.replace(/\.[^.]+$/, ''))
   }
   const upload = async () => {
     setBusy('upload')
     try {
-      const { document: d } = await api<{ document: Doc }>('POST', '/api/agent/documents', { title: title.trim(), roles: readers, keywords: keywords.split(/[,，、]/).map((s) => s.trim()).filter(Boolean), text })
-      notify(d.status === 'personal_data' ? t('uploadedPersonal', { kinds: (d.kinds ?? []).join(', ') }) : d.status === 'published' ? t('uploadedPublished') : t('uploadedPending'), d.status === 'personal_data' ? 'bad' : 'ok')
-      if (d.status !== 'personal_data') { setTitle(''); setKeywords(''); setText(''); setFileName('') }
+      const { document: d } = await api<{ document: Doc & { from?: { kind: string; headings?: number; sheets?: number; rows?: number } } }>('POST', '/api/agent/documents', { title: title.trim(), roles: readers, keywords: keywords.split(/[,，、]/).map((s) => s.trim()).filter(Boolean), ...(office ? { file: office } : { text }) })
+      const read = d.from ? ` ${d.from.kind === 'docx' ? t('fromDocx', { n: String(d.from.headings ?? 0) }) : t('fromXlsx', { sheets: String(d.from.sheets ?? 0), rows: String(d.from.rows ?? 0) })}` : ''
+      notify((d.status === 'personal_data' ? t('uploadedPersonal', { kinds: (d.kinds ?? []).join(', ') }) : d.status === 'published' ? t('uploadedPublished') : t('uploadedPending')) + read, d.status === 'personal_data' ? 'bad' : 'ok')
+      if (d.status !== 'personal_data') { setTitle(''); setKeywords(''); setText(''); setFileName(''); setOffice(null) }
       await reload()
     } catch (e) { notify(`${t('failed')}: ${(e as Error).message}`, 'bad') } finally { setBusy('') }
   }
@@ -436,20 +448,21 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
           onDrop={(e) => { e.preventDefault(); setDrag(false); void takeFile(e.dataTransfer.files[0]) }}>
           <span className="as-drop__icon"><Icon name={fileName ? 'file' : 'upload'} size={22} /></span>
           {fileName ? <strong>{fileName}</strong> : <span>{t('drop')} {t('or')} <button type="button" className="as-link" onClick={() => fileRef.current?.click()}>{t('choose')}</button></span>}
-          <span className="as-muted">.md · .txt · ≤ 200 KB</span>
-          <input ref={fileRef} type="file" hidden accept=".md,.txt,text/markdown,text/plain" onChange={(e) => void takeFile(e.target.files?.[0])} />
+          <span className="as-muted">.docx · .xlsx (≤ 5 MB) · .md · .txt (≤ 200 KB)</span>
+          <input ref={fileRef} type="file" hidden accept=".docx,.xlsx,.md,.txt,text/markdown,text/plain" onChange={(e) => void takeFile(e.target.files?.[0])} />
         </div>
         <div className="as-grid">
           <Field label={t('docTitle')}><input className="as-input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></Field>
           <Field label={t('keywords')}><input className="as-input" value={keywords} placeholder={t('keywordsPh')} onChange={(e) => setKeywords(e.target.value)} /></Field>
         </div>
         <Field label={t('readers')}><RoleChips roles={cfg.roles} value={readers} onChange={setReaders} label={t('readers')} /></Field>
+        {office ? <div className="as-muted">{t('officeNote')}</div> : null}
         <details className="as-details" open={Boolean(text) && !fileName}>
           <summary>{t('pasteText')}</summary>
-          <textarea className="as-input as-textarea as-mono" value={text} onChange={(e) => { setText(e.target.value); setFileName('') }} rows={8} />
+          <textarea className="as-input as-textarea as-mono" value={text} onChange={(e) => { setText(e.target.value); setFileName(''); setOffice(null) }} rows={8} />
         </details>
         <div className="as-actions"><span />
-          <Btn kind="primary" icon="upload" busy={busy === 'upload'} disabled={!title.trim() || !text.trim() || !readers.length} onClick={upload}>{busy === 'upload' ? t('uploading') : t('submit')}</Btn>
+          <Btn kind="primary" icon="upload" busy={busy === 'upload'} disabled={!title.trim() || (!text.trim() && !office) || !readers.length} onClick={upload}>{busy === 'upload' ? t('uploading') : t('submit')}</Btn>
         </div>
       </Section>
 
@@ -682,7 +695,8 @@ interface VersionRow {
   id: number; at: string; by: string | null; kind: string; from: number | null; status: string; current: boolean; changes: string[]; appliedAt: string | null; appliedHow: string | null
   approval: { status: string; requestedBy: string; decidedBy: string | null } | null; verdict?: { state: string; items: GateItem[] }; knowledge?: { state: string; error?: string } | null; canDecide: boolean; canRollBack: boolean
 }
-interface EvalsData { knowledge: KnowledgeRun[]; agent: AgentReport[]; suite: { knowledge: { cases: number; languages: string[] } | null }; runner: { tokenAvailable: boolean; tokenEnv: string; url: string }; inUse: { slot: string; model: string; baseUrl: string }[] }
+interface FeedbackItem { id: string; status: string; createdAt: string; decidedAt: string | null; role: string | null; reason: string; tools: string[]; sources: string[]; lang: string | null; draft?: unknown }
+interface EvalsData { feedback: { kind: string; items: FeedbackItem[] } | null; knowledge: KnowledgeRun[]; agent: AgentReport[]; suite: { knowledge: { cases: number; languages: string[] } | null }; runner: { tokenAvailable: boolean; tokenEnv: string; url: string }; inUse: { slot: string; model: string; baseUrl: string }[] }
 interface VersionsData { currentId: number; gate: { enabled: boolean; knowledgeMinPassRate: number; reportMaxAgeDays: number }; pending: VersionRow | null; versions: VersionRow[] }
 
 const pctOf = (x: number | null | undefined) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`)
@@ -868,6 +882,35 @@ function Evals({ t, lang, cfg, saveSettings, reload, notify }: { t: T; lang: Lan
         ) : null}
         <details className="as-details"><summary>{t('giHowRun')}</summary><pre className="as-mono as-pre">{runnerCmd({})}</pre><div className="as-muted">{ev.runner.tokenAvailable ? t('evTokenOk', { env: ev.runner.tokenEnv }) : t('giNoToken', { env: ev.runner.tokenEnv })}</div></details>
       </Section>
+
+      {ev.feedback ? (
+        <Section icon="bell" title={t('fbTitle')} desc={t('fbDesc')}>
+          {ev.feedback.items.length ? (
+            <ul className="as-fail-list">{ev.feedback.items.map((f) => (
+              <li key={f.id}>
+                <div className="as-fb-head">
+                  <Pill tone={f.status === 'pending_review' ? 'warn' : f.status === 'accepted' ? 'ok' : 'neutral'}>{t(`fbs_${f.status}` as Key)}</Pill>
+                  <strong>{t(`fbr_${f.reason}` as Key)}</strong>
+                  <span className="as-muted">{fmtTime(f.createdAt, lang)} · {f.role ?? '—'}{f.lang ? ` · ${f.lang}` : ''}</span>
+                  {f.status === 'pending_review' ? (
+                    <span className="as-row-actions">
+                      <Btn busy={busy === `fd${f.id}`} onClick={() => void act(`fd${f.id}`, () => api('POST', `/api/agent/feedback/${f.id}/dismiss`), t('fbDismissed'))}>{t('fbDismiss')}</Btn>
+                      <Btn kind="primary" busy={busy === `fc${f.id}`} onClick={() => void act(`fc${f.id}`, () => api('POST', `/api/agent/feedback/${f.id}/confirm`), t('fbConfirmed'))}>{t('fbConfirm')}</Btn>
+                    </span>
+                  ) : null}
+                </div>
+                <div className="as-mono as-muted">{t('fbTools')}: {f.tools.join(', ') || '—'} · {t('fbSources')}: {f.sources.join(' ') || '—'}</div>
+                {f.draft ? (
+                  <details className="as-details"><summary>{t('fbDraft')}</summary>
+                    <pre className="as-mono as-pre">{JSON.stringify(f.draft, null, 2)}</pre>
+                    <Btn icon="copy" onClick={() => { void navigator.clipboard?.writeText(JSON.stringify(f.draft, null, 2)); notify(t('copied')) }}>{t('fbCopy')}</Btn>
+                  </details>
+                ) : null}
+              </li>
+            ))}</ul>
+          ) : <p className="as-empty">{t('fbNone')}</p>}
+        </Section>
+      ) : null}
 
       <Section icon="file" title={t('vhTitle')} desc={t('vhDesc')} flush>
         <div className="as-table-wrap"><table className="as-table">

@@ -73,6 +73,11 @@ const M = {
   duplicate_word: { ja: '同じ言葉が 2 つの用語に使われています。1 つの言葉は 1 つの用語だけにしてください。', en: 'The same word is used by two terms. One word belongs to one term only.', zh: '同一个词被两个术语使用了。一个词只能属于一个术语。' },
   glossary_personal_data: { ja: '用語集に個人情報らしいものがあります（氏名・電話番号・メールなど）。用語集には言葉だけを入れてください。何も保存していません。', en: 'The glossary seems to hold personal data (a name, phone number, e-mail …). A glossary holds vocabulary only. Nothing was saved.', zh: '术语表里好像有个人信息（姓名、电话、邮箱等）。术语表只放词汇。什么都没有保存。' },
   q_required: { ja: '質問を入れてください（200 文字まで）。', en: 'Type a question (up to 200 characters).', zh: '请输入问题（最多 200 个字符）。' },
+  // Word / Excel files
+  invalid_file: { ja: 'ファイルを読み取れませんでした（.docx か .xlsx を選んでください。パスワード付きのファイルは読めません）。', en: 'The file could not be read (choose a .docx or .xlsx file; password-protected files cannot be read).', zh: '无法读取文件（请选择 .docx 或 .xlsx；带密码的文件读不了）。' },
+  unsupported_file: { ja: '.docx・.xlsx・.md・.txt だけ読み込めます。ほかの形式は本文を貼り付けてください。', en: 'Only .docx, .xlsx, .md and .txt can be read. For other formats, paste the text.', zh: '只能读取 .docx、.xlsx、.md 和 .txt。其他格式请粘贴正文。' },
+  file_too_large: { ja: 'ファイルが大きすぎます（5 MB まで）。分けてアップロードしてください。', en: 'The file is too large (up to 5 MB). Upload it in parts.', zh: '文件太大（最多 5 MB），请拆开上传。' },
+  payload_too_large: { ja: '送信するデータが大きすぎます（ファイルは 5 MB まで）。', en: 'What was sent is too large (files up to 5 MB).', zh: '发送的数据太大（文件最多 5 MB）。' },
   // the change gate and the versions
   invalid_gate_floor: { ja: '合格ラインは 50〜100 % で指定してください。', en: 'The pass line is 50 to 100 %.', zh: '及格线要在 50% 到 100% 之间。' },
   invalid_gate_age: { ja: '評価レポートの有効期間は 1〜90 日です。', en: 'An eval report stays valid for 1 to 90 days.', zh: '评测报告的有效期是 1 到 90 天。' },

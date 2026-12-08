@@ -108,6 +108,17 @@ the Evals page; the author and the requester never decide). A change that needs 
 effect at once even with the gate on. The persona of the AI employee lives in the DSH profile (git), not here: run the agent evals
 in CI before changing it.
 
+## Answer feedback and Word / Excel documents
+
+- **Answer feedback**: `feedbackProposalKind({ roles })` is a proposal kind for the system's `hooks.proposalKinds` (the manifest's
+  propose tool `<ns>_propose_answer_feedback` → kind `<ns>_answer_feedback`); `register(bridge, { …, feedback: { kind } })` lists
+  them on the Evals page. Kept: a reason code, the tool names, the source links, the language — and, from the framework, who
+  proposed it (shown as the role only). No free text is accepted. Confirming one (`POST /api/agent/feedback/:id/confirm`) returns
+  `evalCaseDraft(…)`, an answer-eval case with the question left to a person (fictional data).
+- **Word / Excel**: `POST /api/agent/documents` also takes `file: { name, base64 }` (.docx / .xlsx, up to 5 MB) instead of `text`;
+  `office.mjs` reads the archive (node:zlib, no dependency; unpacked size, rows and columns bounded) into Markdown sections, then
+  the same checks as a pasted text run.
+
 Rules it keeps: everything is for people of the admin roles (no delegation reaches it); permissions first in every search method;
 a document with personal data is refused and its text is not kept; graph names flagged by the screen are dropped; a failing model
 falls back to BM25F and the failure is reported; keys never appear in an answer, a log or a file in clear.

@@ -112,6 +112,13 @@ tools:
     access: read
     roles: [admin, manager]
     pii: none
+  - name: leave_request_stats
+    description: Counts and totals of leave requests the employee may see (staff, their own), computed by Leave Requests — use it for "how many", "how many days in total", "average", per status, month or year. Never add up rows yourself.
+    http: GET /bridge/v1/aggregates/leave-requests
+    access: read
+    roles: [admin, manager, staff]
+    pii: none
+    input: { type: object, additionalProperties: false, required: [measure], properties: { measure: { enum: [count, days, average_days] }, groupBy: { enum: [status, month, year] }, status: { enum: [pending, approved, rejected, cancelled] }, from: { type: string, format: date }, to: { type: string, format: date } } }
   - name: leave_knowledge_search
     description: Searches the company documents (leave policy, handbooks) the employee may read; numbered excerpts with their handbook screen as the source.
     http: GET /bridge/v1/knowledge/search
@@ -133,6 +140,14 @@ tools:
     roles: [admin, manager, staff]
     pii: none
     input: { type: object, required: [leaveRequestId, startsOn, endsOn], additionalProperties: false, properties: { leaveRequestId: { type: string }, startsOn: { type: string, format: date }, endsOn: { type: string, format: date } } }
+
+  - name: leave_propose_answer_feedback
+    description: When the employee says your answer was wrong or unhelpful, record it for the administrators (it changes no leave data). reason; tools = the tools you called for that answer, comma separated; sources = the source URLs you cited, space separated; lang = the employee's language. Never put the employee's words, names or business data in it.
+    http: POST /bridge/v1/proposals
+    access: propose
+    roles: [admin, manager, staff]
+    pii: none
+    input: { type: object, required: [reason], additionalProperties: false, properties: { reason: { enum: [wrong_fact, wrong_source, not_found, unclear, other] }, tools: { type: string, maxLength: 300, pattern: '^[a-z0-9_, ]*$' }, sources: { type: string, maxLength: 600 }, lang: { enum: [en, ja, zh] } } }
 
 playbooks:
   unanswered_followup:

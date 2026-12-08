@@ -17,6 +17,8 @@ import { GLOSSARY_LIMITS, GlossaryError, bridgePiiScreen, checkGlossary, checkSu
 import { fail, strictKeys } from '@dsh-bridge/server-kit'
 import { buildKnowledgeGraph } from './graph-build.mjs'
 import { createChat, createEmbedder, dshOverlay, testConnection } from './llm.mjs'
+import { evalCaseDraft, parseFeedback } from './feedback.mjs'
+import { MAX_FILE_BYTES, OfficeError, officeToMarkdown } from './office.mjs'
 import {
   GATE_DEFAULTS, REPORTS_KEPT, REPORT_MAX_BYTES, ReportError, VERSIONS_KEPT, changedSections, chatModelsInUse, checkAgentReport, compareKnowledge, gateRequirements, gateVerdict, knowledgeRunSummary, modelId,
 } from './gate.mjs'
@@ -220,6 +222,19 @@ export function createAgentSettings({
   const versionById = (id) => versions.list.find((v) => v.id === Number(id)) ?? null
   const pendingVersion = () => versions.list.find((v) => v.status === 'pending') ?? null
   let knowledgeSuite = null
+  let feedbackKind = null
+  /** A feedback proposal as the Evals page shows it: the reason, tools, sources, language and the employee's ROLE (no name). */
+  async function feedbackItem(p) {
+    let f
+    try { f = parseFeedback(p.payload ?? {}) } catch { f = { reason: 'other', tools: [], sources: [], lang: null } }
+    const who = p.forUserId ? await kit.hooks.employees.get(p.forUserId) : null
+    const item = { id: p.id, status: p.status, createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : p.createdAt, decidedAt: p.decidedAt ? (p.decidedAt instanceof Date ? p.decidedAt.toISOString() : p.decidedAt) : null, role: who?.role ?? null, ...f }
+    return p.status === 'accepted' ? { ...item, draft: evalCaseDraft(item, { linkPrefix }) } : item
+  }
+  async function feedbackItems() {
+    const rows = await kit.store.listProposals({ forUserId: null, status: null, kind: feedbackKind, limit: 50 })
+    return Promise.all(rows.map(feedbackItem))
+  }
   function addVersion(v) {
     const out = { id: versions.next++, at: now().toISOString(), ...v }
     versions.list.push(out)
@@ -488,8 +503,23 @@ export function createAgentSettings({
 
   // ── documents ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   async function upload(user, b) {
-    strictKeys(b, ['title', 'roles', 'keywords', 'text'], 'invalid_document')
+    strictKeys(b, ['title', 'roles', 'keywords', 'text', 'file'], 'invalid_document')
     if (typeof b.title !== 'string' || !b.title.trim() || b.title.length > 120) fail(400, 'invalid_title')
+    // a Word / Excel file (base64): its text, as Markdown, takes the place of a pasted text — then the same checks
+    let from = null
+    if (b.file !== undefined) {
+      if (b.text !== undefined) fail(400, 'invalid_document', 'text or file, not both')
+      strictKeys(b.file, ['name', 'base64'], 'invalid_document')
+      if (typeof b.file.name !== 'string' || typeof b.file.base64 !== 'string' || b.file.base64.length > Math.ceil(MAX_FILE_BYTES / 3) * 4 + 4) fail(413, 'file_too_large')
+      try {
+        const out = officeToMarkdown(Buffer.from(b.file.base64, 'base64'), b.file.name)
+        b = { ...b, text: out.text }
+        from = { kind: out.kind, ...out.stats }
+      } catch (error) {
+        if (error instanceof OfficeError) fail(error.code === 'file_too_large' ? 413 : 400, error.code, error.message)
+        throw error
+      }
+    }
     if (!Array.isArray(b.roles) || !b.roles.length || b.roles.some((r) => !kit.declaredRoles.includes(r))) fail(400, 'invalid_roles')
     if (b.keywords !== undefined && (!Array.isArray(b.keywords) || b.keywords.length > 30 || b.keywords.some((k) => typeof k !== 'string' || k.length > 60))) fail(400, 'invalid_keywords')
     if (typeof b.text !== 'string' || !b.text.trim()) fail(400, 'text_required')
@@ -497,7 +527,7 @@ export function createAgentSettings({
     const taken = new Set([...ctx.baseDocuments.map((d) => d.id)])
     const meta = {
       id: docs.newId(b.title, taken), title: b.title.trim(), roles: [...new Set(b.roles)], keywords: b.keywords ?? [], status: 'pending',
-      uploadedBy: String(user.id), uploadedAt: now().toISOString(), bytes: Buffer.byteLength(b.text, 'utf8'),
+      uploadedBy: String(user.id), uploadedAt: now().toISOString(), bytes: Buffer.byteLength(b.text, 'utf8'), ...(from ? { from } : {}),
     }
     // the same checks as the index: visibility, sections, links — and personal data (fail: nothing of the text is kept)
     let check
@@ -534,11 +564,14 @@ export function createAgentSettings({
    * gateway: { rpcBase } when the system mounts a DSH gateway (@dsh-bridge/gateway, admins only) — the SNS page then shows the
    * organisation's IM bots with dsh-im's own settings screens (web-kit ImBotsShell); rpcBase default '/dsh/api/dsh-im'.
    */
-  async function register(bridge, { baseDocuments = [], buildIndex, webBase = '', knowledgeOptions = {}, screen = null, gateway = null, signOut = null, evals = {} } = {}) {
+  async function register(bridge, { baseDocuments = [], buildIndex, webBase = '', knowledgeOptions = {}, screen = null, gateway = null, signOut = null, evals = {}, feedback = null } = {}) {
     if (!bridge?.kit || !bridge?.router) throw new TypeError('agent-settings: pass the result of createBridgeApp')
     if (typeof buildIndex !== 'function') throw new TypeError('agent-settings: buildIndex(documents, options) is required (the system\'s own roles, routes and screen)')
     kit = bridge.kit
     ctx = { baseDocuments, buildIndex, webBase, knowledgeOptions, screen }
+    // feedback.kind: the proposal kind of answer feedback (the manifest tool <ns>_propose_answer_feedback; its proposalKinds entry
+    // is feedbackProposalKind({ roles }))
+    feedbackKind = feedback?.kind ?? null
     // evals.knowledge: the system's retrieval-eval suite (the same file as `npm run evals`): the change gate runs it on a change
     if (evals.knowledge) { checkSuite(evals.knowledge); knowledgeSuite = evals.knowledge }
     await rebuild('start')
@@ -660,7 +693,7 @@ export function createAgentSettings({
       const viewer = await kit.hooks.employees.get(principal.user.id)
       return { status: 200, body: { ok: true, documents: docs.list().map((d) => docJson(d, viewer)) } }
     })
-    router.add('POST', '/api/agent/documents', ADMIN, async ({ principal, body }) => ({ status: 201, body: { ok: true, document: docJson(await upload(principal.user, body ?? {}), principal.user) } }))
+    router.add('POST', '/api/agent/documents', ADMIN, async ({ principal, body }) => ({ status: 201, body: { ok: true, document: docJson(await upload(principal.user, body ?? {}), principal.user) } }), { maxBodyBytes: Math.ceil(MAX_FILE_BYTES / 3) * 4 + 64 * 1024 })
     router.add('POST', '/api/agent/documents/:docId/decision', PEOPLE, async ({ principal, params, body }) => {
       const b = body ?? {}
       strictKeys(b, ['action'])
@@ -751,8 +784,25 @@ export function createAgentSettings({
         suite: { knowledge: knowledgeSuite ? { cases: knowledgeSuite.cases.length, languages: [...new Set(knowledgeSuite.cases.map((c) => c.lang ?? '-'))].sort() } : null },
         runner: { tokenAvailable: Boolean(evalsToken()), tokenEnv: EVALS_TOKEN_ENV, path: `${EVALS_PATH}/reports`, url: `${String(webBase || '').replace(/\/+$/, '')}${EVALS_PATH}/reports` },
         inUse: chatModelsInUse(settings),
+        feedback: feedbackKind ? { kind: feedbackKind, items: await feedbackItems() } : null,
       },
     }))
+    // ── answer feedback (a proposal kind of the system: the AI records it when an employee says an answer was wrong) ──────────
+    // Administrators confirm it (→ an eval case draft) or dismiss it, here — whoever reviews the system's other proposals.
+    router.add('POST', '/api/agent/feedback/:proposalId/:verb', ADMIN, async ({ principal, params }) => {
+      if (!feedbackKind) fail(404, 'not_found')
+      const accept = params.verb === 'confirm'
+      const out = await kit.store.tx(async (t) => {
+        const p = await t.getProposal(params.proposalId)
+        if (!p || p.kind !== feedbackKind) fail(404, 'not_found')
+        if (p.status !== 'pending_review') fail(409, 'already_decided')
+        const updated = await t.decideProposal(p.id, { status: accept ? 'accepted' : 'rejected', decidedBy: principal.user.id, comment: null })
+        await t.audit({ actor: principal.user.id, action: `proposal.${accept ? 'accept' : 'reject'}`, target: p.id })
+        return updated
+      })
+      const item = await feedbackItem(out)
+      return { status: 200, body: { ok: true, feedback: item } }
+    }, { patterns: { proposalId: '[0-9a-fA-F-]{36}', verb: 'confirm|dismiss' } })
     router.add('POST', '/api/agent/evals/knowledge/run', ADMIN, async () => {
       await idle()
       return { status: 200, body: { ok: true, run: await runKnowledgeNow('manual') } }
@@ -793,6 +843,7 @@ export function createAgentSettings({
 
 export { buildKnowledgeGraph, cleanExtraction, EXTRACTION_PROMPT } from './graph-build.mjs'
 export { createChat, createEmbedder, dshOverlay, testConnection, endpointOf, LlmError, DSH_RETRY_POLICY } from './llm.mjs'
+export { FEEDBACK_REASONS, evalCaseDraft, feedbackProposalKind, parseFeedback } from './feedback.mjs'
 export { createModelRouter, routedChat, classifyStatus, retryAfterMs, FAILOVER_STATUS } from './model-router.mjs'
 export { createModelGatewayHandler, gatewayTokenFrom, GATEWAY_TOKEN_ENV, GATEWAY_PATH } from './model-gateway.mjs'
 export { MASTER_KEY_ENV, masterKeyFrom, seal, unseal, resolveKey, keyStatus } from './secrets.mjs'

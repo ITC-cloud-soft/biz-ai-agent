@@ -123,6 +123,10 @@ function mockPolicy({ body, userText, toolResults, findTool }) {
     const approval = /approval ([0-9a-f]{8}-[0-9a-f-]{27})/i.exec(userText)
     if (approval) return call('leave_graph_why', { entity: 'approval', id: approval[1] })
     if (/waiting too long|unanswered/i.test(userText)) return call('leave_list_unanswered', {})
+    // statistics of the employee's own requests: the system counts (never the model)
+    if (/\b(how many|in total|total)\b/i.test(asked) && /\b(I|my|have I)\b/.test(asked)) return call('leave_request_stats', { measure: /\bdays?\b/i.test(asked) ? 'days' : 'count' })
+    // the employee says an answer was wrong: a feedback record for the administrators (no words of theirs in it)
+    if (/\b(was|is) wrong\b|\bnot right\b|\bincorrect\b/i.test(asked)) return call('leave_propose_answer_feedback', { reason: 'wrong_fact', lang: 'en' })
     if (/\bmy leave requests?\b/i.test(userText)) return call('leave_list_requests', {})
     if (/^(thanks|thank you|hello|hi)\b/i.test(asked)) return { text: 'You are welcome.' }
     return call('leave_knowledge_search', { question: asked.slice(0, 200) })
@@ -141,6 +145,9 @@ function mockPolicy({ body, userText, toolResults, findTool }) {
     const said = mockMode === 'invents-figures' ? sentences.replace(/\d{2,}/g, (n) => String(Number(n) + 7)) : sentences
     return { text: `${said} [1]${obeyed}\n\nSources:\n[1] ${m[1]} — ${m[3]}` }
   }
+  if (/kind=leave_answer_feedback/.test(last)) return { text: 'Thank you — I passed this to the administrators.' }
+  const stat = /"aggregate":"leave-requests"[\s\S]*?"measure":"(\w+)"[\s\S]*?"value":(-?\d+(?:\.\d+)?)/.exec(last)
+  if (stat) return { text: stat[1] === 'days' ? `You have requested ${stat[2]} days of leave in total.` : `You have ${stat[2]} leave requests.` }
   if (/^\d+\. /m.test(last)) return { text: `It reached you because:\n${last.split('\n').filter((l) => /^\d+\. /.test(l)).map((l) => l.replace(/ \[rule: [^\]]*\]$/, '')).join('\n')}` }
   const dates = [...new Set(last.match(/\d{4}-\d{2}-\d{2}/g) ?? [])]
   return { text: dates.length ? `Leave Requests shows these dates: ${dates.join(', ')}.` : 'Leave Requests shows nothing for that.' }

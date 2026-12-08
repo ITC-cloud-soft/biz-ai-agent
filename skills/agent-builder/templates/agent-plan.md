@@ -15,6 +15,9 @@ Baseline before this work: `npm test` → <tests> tests, <fail> fail.
 | 6 | languages served | | | |
 | 7 | interaction testing on SNS after the build (real DSH + a test chat account) → wire the DSH gateway from the environment, write an installable profile | yes / no | yes | |
 | 8 | outbound settings opened (opt-in) and why | none / … | none | |
+| 9 | statistics employees ask (measures, cuts, filters) → declared aggregates | | count + the main quantity, by status and month; never per person | |
+| 10 | glossary owner; the change gate (on/off, pass line, report age, who approves when evals fail) | | gate off until the owner turns it on; 80 % / 7 days | |
+| 11 | answer feedback: what is kept | reason + tools + sources + role / also a masked question | reason + tools + sources + role only | |
 
 ## Parts
 
@@ -28,6 +31,10 @@ Baseline before this work: `npm test` → <tests> tests, <fail> fail.
 | graph (canRead, neighbors, route, G-01…G-07, why test) | | |
 | evals (first run → final; leaks) | | |
 | settings plugin (/agent-settings, /me/sns, /login, approvals, reports) | | |
+| statistics (aggregates: same numbers as the screen per person, web and AI; nothing undeclared) | | |
+| answer feedback (proposal kind, Evals page, eval case draft) | | |
+| change gate (register gets the retrieval suite; change-gate test) | | |
+| agent evals (suite passes checkAgentSuite; mock run on DSH or "not verified"; real model only by the owner) | | |
 | AI plane profile (dsh-profile/, check.mjs) | | |
 | DSH gateway from the environment (server.mjs; with and without the variables) | | |
 | whole repository (`npm test`) | | |

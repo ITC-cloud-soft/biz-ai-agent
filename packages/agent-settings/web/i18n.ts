@@ -78,6 +78,14 @@ const ja = {
   glossaryEmpty: '用語はまだありません。「用語を追加」から始めてください。', glossaryHint: '言葉だけを入れてください（氏名・電話番号などの個人情報は保存できません）。',
   glTerm: '用語（文書の言葉）', glMeaning: '意味', glSynonyms: '言い換え', glTermPh: '例：繰越', glMeaningPh: '1〜2 文で', glSynonymsPh: 'カンマ区切り（例：持ち越し, rollover）',
   glAdd: '用語を追加', glSave: '用語集を保存', glRemove: '削除', glSavedAt: '{at} に保存',
+  // week 4: Word / Excel, answer feedback
+  officeNote: 'Word / Excel のファイルは、サーバーで本文を読み取り、見出し・シートごとの区画にします（画像やコメントは入りません）。',
+  fromDocx: '（Word から見出し {n} 個を読み取りました）', fromXlsx: '（Excel から {sheets} シート・{rows} 行を読み取りました）',
+  fbTitle: '回答へのフィードバック', fbDesc: '職員が「答えが違う」と言ったとき、AI が記録したものです。理由・使ったツール・引用した出典・役割だけで、職員の言葉や名前は残しません。確認すると評価問題の下書きになります。',
+  fbNone: 'まだフィードバックはありません。', fbTools: 'ツール', fbSources: '出典', fbConfirm: '確認（評価問題の下書きへ）', fbDismiss: '対応不要', fbConfirmed: '確認しました。下書きを開いてコピーできます', fbDismissed: '対応不要にしました',
+  fbDraft: '評価問題の下書き（質問と期待する事実は、架空のデータで書き直してください）', fbCopy: '下書きをコピー',
+  fbs_pending_review: '未対応', fbs_accepted: '確認済み', fbs_rejected: '対応不要',
+  fbr_wrong_fact: '事実が違う', fbr_wrong_source: '出典が違う', fbr_not_found: '見つからなかった', fbr_unclear: 'わかりにくい', fbr_other: 'その他',
   // evals, the change gate, versions
   navEvals: '評価', evTitle: '評価と変更ゲート', evDesc: 'AI の振る舞いを変える前に、評価で確かめます。設定の変更はすべて版として残り、前の版に戻せます。',
   savedPending: '版 v{id} として保存しました。評価に合格するか、ほかの管理者が承認するまで、いまの設定のまま動きます。',
@@ -198,6 +206,14 @@ const en: Record<Key, string> = {
   glossaryEmpty: 'No terms yet. Start with "Add a term".', glossaryHint: 'Vocabulary only: personal data (names, phone numbers …) cannot be saved.',
   glTerm: 'Term (as the documents say it)', glMeaning: 'Meaning', glSynonyms: 'Other words', glTermPh: 'e.g. carry-over', glMeaningPh: 'one or two sentences', glSynonymsPh: 'comma separated (e.g. rollover, banked days)',
   glAdd: 'Add a term', glSave: 'Save glossary', glRemove: 'Remove', glSavedAt: 'saved {at}',
+  // week 4: Word / Excel, answer feedback
+  officeNote: 'A Word / Excel file is read on the server: its text becomes sections by heading or by sheet (images and comments are left out).',
+  fromDocx: '(read {n} heading(s) from the Word file)', fromXlsx: '(read {sheets} sheet(s), {rows} row(s) from the Excel file)',
+  fbTitle: 'Answer feedback', fbDesc: 'What the AI recorded when an employee said an answer was wrong: the reason, the tools it used, the sources it cited and the role — never their words or name. Confirming one gives you the draft of an eval case.',
+  fbNone: 'No feedback yet.', fbTools: 'Tools', fbSources: 'Sources', fbConfirm: 'Confirm (eval case draft)', fbDismiss: 'Dismiss', fbConfirmed: 'Confirmed: open the draft to copy it', fbDismissed: 'Dismissed',
+  fbDraft: 'Eval case draft (write the question and the expected fact with fictional data)', fbCopy: 'Copy the draft',
+  fbs_pending_review: 'Open', fbs_accepted: 'Confirmed', fbs_rejected: 'Dismissed',
+  fbr_wrong_fact: 'Wrong fact', fbr_wrong_source: 'Wrong source', fbr_not_found: 'Not found', fbr_unclear: 'Unclear', fbr_other: 'Other',
   // evals, the change gate, versions
   navEvals: 'Evals', evTitle: 'Evals and the change gate', evDesc: 'Check with evals before the AI behaves differently. Every change of the settings is kept as a version you can go back to.',
   savedPending: 'Saved as version v{id}. Until it passes its evals or another administrator approves it, the current settings stay in effect.',
@@ -316,6 +332,14 @@ const zh: Record<Key, string> = {
   glossaryEmpty: '还没有术语。点「添加术语」开始。', glossaryHint: '只放词汇：个人信息（姓名、电话等）无法保存。',
   glTerm: '术语（文档里的说法）', glMeaning: '含义', glSynonyms: '别称', glTermPh: '例：结转', glMeaningPh: '一两句话', glSynonymsPh: '逗号分隔（例：顺延, rollover）',
   glAdd: '添加术语', glSave: '保存术语表', glRemove: '删除', glSavedAt: '{at} 保存',
+  // week 4: Word / Excel, answer feedback
+  officeNote: 'Word / Excel 文件在服务器上读取正文，按标题或按工作表分成区块（图片和批注不读）。',
+  fromDocx: '（从 Word 读取了 {n} 个标题）', fromXlsx: '（从 Excel 读取了 {sheets} 个工作表、{rows} 行）',
+  fbTitle: '回答反馈', fbDesc: '员工说回答不对时，AI 记录下来的内容：原因、用了哪些工具、引用了哪些出处、员工的角色——不保存员工的原话和姓名。确认后会生成一道评测题的草稿。',
+  fbNone: '还没有反馈。', fbTools: '工具', fbSources: '出处', fbConfirm: '确认（生成评测题草稿）', fbDismiss: '不用处理', fbConfirmed: '已确认，可以展开草稿复制', fbDismissed: '已标为不用处理',
+  fbDraft: '评测题草稿（问题和期望的事实，请用虚构的数据改写）', fbCopy: '复制草稿',
+  fbs_pending_review: '未处理', fbs_accepted: '已确认', fbs_rejected: '不用处理',
+  fbr_wrong_fact: '事实不对', fbr_wrong_source: '出处不对', fbr_not_found: '没找到', fbr_unclear: '看不懂', fbr_other: '其他',
   // evals, the change gate, versions
   navEvals: '评测', evTitle: '评测和变更闸门', evDesc: '在 AI 的行为改变之前，先用评测确认。每一次设置的修改都留作一个版本，可以回到以前的版本。',
   savedPending: '已保存为版本 v{id}。在它通过评测、或另一位管理员批准之前，现在的设置照常生效。',
