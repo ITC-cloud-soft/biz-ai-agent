@@ -1,7 +1,7 @@
 {
   "name": "@dsh-bridge/leave-requests-knowledge-dsh-profile",
   "private": true,
-  "description": "DSH product profile of the biz-ai-agent pilot (examples/leave-requests-knowledge): profile/template with the leave-requests application filled in, plus @dsh-bridge/plugin-knowledge (the knowledge tool module and its citation guard). DSH CLI 0.2.2-rc.1. {{FRAMEWORK_ROOT}} is replaced by profile/scripts/install.mjs with the absolute path of this repository.",
+  "description": "DSH product profile of the biz-ai-agent pilot (examples/leave-requests-knowledge): profile/template with the leave-requests application filled in, plus @dsh-bridge/plugin-knowledge (the knowledge tool module and its citation guard) and @dsh-bridge/plugin-grounding (the number check). DSH CLI 0.2.2-rc.1. {{FRAMEWORK_ROOT}} is replaced by profile/scripts/install.mjs with the absolute path of this repository.",
   "dependencies": {
     "@care/dsh-auto-tasks": "file:{{FRAMEWORK_ROOT}}/vendor/dsh-auto-tasks",
     "@care/dsh-im": "file:{{FRAMEWORK_ROOT}}/vendor/dsh-im",
@@ -17,7 +17,8 @@
     "@dsh-bridge/plugin-memory": "file:{{FRAMEWORK_ROOT}}/plugins/memory",
     "@dsh-bridge/plugin-persona": "file:{{FRAMEWORK_ROOT}}/plugins/persona",
     "@dsh-bridge/plugin-reader": "file:{{FRAMEWORK_ROOT}}/plugins/reader",
-    "@dsh-bridge/plugin-knowledge": "file:{{FRAMEWORK_ROOT}}/plugins/knowledge"
+    "@dsh-bridge/plugin-knowledge": "file:{{FRAMEWORK_ROOT}}/plugins/knowledge",
+    "@dsh-bridge/plugin-grounding": "file:{{FRAMEWORK_ROOT}}/plugins/grounding"
   },
   "dsh": {
     "profile": {
@@ -30,6 +31,7 @@
         "@dsh-bridge/dsh-core",
         "@dsh-bridge/plugin-identity",
         "@dsh-bridge/plugin-knowledge",
+        "@dsh-bridge/plugin-grounding",
         "@dsh-bridge/plugin-tools",
         "@dsh-bridge/plugin-assistant",
         "@dsh-bridge/plugin-events",

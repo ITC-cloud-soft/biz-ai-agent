@@ -10,6 +10,8 @@ The DSH side of the knowledge layer. The business system's permission-aware sear
   The tool output tells the model to cite every statement and to end with `Sources:`. `checkCitations(answer, sources)` judges an
   answer (evals, tests); `ensureCitations` repairs one that cites nothing. `ledger.recent(sessionId)` keeps the sources of a
   conversation for 10 minutes, in memory, for a reply guard.
+- **Company terms.** When the business system keeps a glossary, the terms a question mentions arrive with found results and are shown
+  to the model with their meaning, as reference material: not instructions, and not a source to cite (at most 5, cut to size).
 - **No choosing whose rights.** Arguments such as `role`, `userId`, `documentId` or `url` are refused. `found=false` tells the model
   to say so, not to guess, and never hints that other documents exist.
 

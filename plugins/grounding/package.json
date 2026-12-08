@@ -1,0 +1,32 @@
+{
+  "name": "@dsh-bridge/plugin-grounding",
+  "version": "0.0.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Biz Assistant Framework plugin bridge-grounding-guard: every figure in an AI employee's answer must come from what the business system returned in that turn (the tool results) or from what the employee wrote; otherwise the answer gets a note, or is withheld. Deterministic, no model",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./check": "./src/check.js",
+    "./guard": "./src/guard.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@dsh-bridge/dsh-core": "^0.2.0"
+  },
+  "devDependencies": {
+    "@dsh-bridge/dsh-core": "^0.2.0"
+  }
+}

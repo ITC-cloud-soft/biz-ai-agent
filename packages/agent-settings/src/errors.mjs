@@ -65,6 +65,13 @@ const M = {
   invalid_role: { ja: '比べる役割を選び直してください。', en: 'Choose the role to compare again.', zh: '请重新选择要对比的角色。' },
   insufficient_role: { ja: 'この操作は管理者だけができます。', en: 'Only an administrator can do this.', zh: '只有管理员可以做这个操作。' },
   authentication_required: { ja: 'ログインが切れました。もう一度ログインしてください。', en: 'You are signed out. Sign in again.', zh: '登录已失效，请重新登录。' },
+  invalid_glossary: { ja: '用語集の形が正しくありません（用語は 300 件まで）。画面を読み込み直してから、もう一度保存してください。', en: 'The glossary is not valid (up to 300 terms). Reload the screen and save again.', zh: '术语表的格式不对（最多 300 条）。请重新加载画面后再保存。' },
+  invalid_term: { ja: '用語は 2〜60 文字で入れてください。', en: 'A term is 2 to 60 characters.', zh: '术语要 2 到 60 个字符。' },
+  invalid_meaning: { ja: '意味を入れてください（400 文字まで）。', en: 'Give the meaning (up to 400 characters).', zh: '请填写含义（最多 400 个字符）。' },
+  invalid_synonyms: { ja: '言い換えは 1 用語につき 10 個まで、それぞれ 2〜60 文字です。', en: 'Up to 10 other words per term, each 2 to 60 characters.', zh: '每个术语最多 10 个别称，每个 2 到 60 个字符。' },
+  duplicate_term: { ja: '同じ用語が 2 回あります。', en: 'The same term appears twice.', zh: '同一个术语出现了两次。' },
+  duplicate_word: { ja: '同じ言葉が 2 つの用語に使われています。1 つの言葉は 1 つの用語だけにしてください。', en: 'The same word is used by two terms. One word belongs to one term only.', zh: '同一个词被两个术语使用了。一个词只能属于一个术语。' },
+  glossary_personal_data: { ja: '用語集に個人情報らしいものがあります（氏名・電話番号・メールなど）。用語集には言葉だけを入れてください。何も保存していません。', en: 'The glossary seems to hold personal data (a name, phone number, e-mail …). A glossary holds vocabulary only. Nothing was saved.', zh: '术语表里好像有个人信息（姓名、电话、邮箱等）。术语表只放词汇。什么都没有保存。' },
   q_required: { ja: '質問を入れてください（200 文字まで）。', en: 'Type a question (up to 200 characters).', zh: '请输入问题（最多 200 个字符）。' },
 }
 

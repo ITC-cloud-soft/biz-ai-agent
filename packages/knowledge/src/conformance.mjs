@@ -21,7 +21,7 @@ export const KNOWLEDGE_CHECKS = Object.freeze([
   { id: 'K-03', title: 'q missing → 400 q_required; limit out of 1–5 → 400 invalid_limit' },
   { id: 'K-04', title: 'an asker who may read the probe document finds it (web session and delegation)' },
   { id: 'K-05', title: 'an asker who may not read it never gets a chunk of it (web session and delegation)' },
-  { id: 'K-06', title: 'the answer has only the documented fields; sources are screen paths / URLs, not free text' },
+  { id: 'K-06', title: 'the answer has only the documented fields (terms: only next to found results); sources are screen paths / URLs, not free text' },
   { id: 'K-07', title: 'the answer to a denied asker has the same shape as a "nothing found" answer (no hint that something is hidden)' },
   { id: 'K-08', title: 'a delegation of a role the manifest\'s knowledge tool does not list → 403 delegation_not_permitted' },
 ])
@@ -95,7 +95,14 @@ export async function runKnowledgeChecks({ baseUrl, serviceToken, fixtures, path
   await run('K-06', async () => {
     must(answers.size, 'no answers to inspect')
     for (const [label, body] of answers) {
-      must(JSON.stringify(Object.keys(body).sort()) === JSON.stringify(BODY_KEYS), `${label}: body keys ${Object.keys(body).sort()}`)
+      // `terms` (the glossary terms the question mentions) is the one optional field, and only next to found results
+      const keys = Object.keys(body).filter((k) => k !== 'terms').sort()
+      must(JSON.stringify(keys) === JSON.stringify(BODY_KEYS), `${label}: body keys ${Object.keys(body).sort()}`)
+      if ('terms' in body) {
+        must(body.found === true && body.results.length > 0, `${label}: "terms" on an answer without results`)
+        must(Array.isArray(body.terms) && body.terms.length >= 1 && body.terms.length <= 5, `${label}: "terms" must be a list of 1 to 5`)
+        for (const t of body.terms) must(JSON.stringify(Object.keys(t ?? {}).sort()) === JSON.stringify(['meaning', 'term']) && typeof t.term === 'string' && typeof t.meaning === 'string', `${label}: a term must be { term, meaning }`)
+      }
       for (const r of body.results) {
         must(JSON.stringify(Object.keys(r).sort()) === JSON.stringify(RESULT_KEYS), `${label}: result keys ${Object.keys(r).sort()}`)
         must(r.source && typeof r.source.title === 'string' && typeof r.source.url === 'string', `${label}: source must be { title, url }`)
@@ -109,7 +116,10 @@ export async function runKnowledgeChecks({ baseUrl, serviceToken, fixtures, path
     must(nothing.status === 200 && nothing.body.found === false && nothing.body.results.length === 0, 'a nonsense question must answer found=false with no results')
     for (const d of denied) {
       const r = answers.get(d.label)
-      must(JSON.stringify(Object.keys(r).sort()) === JSON.stringify(Object.keys(nothing.body).sort()), `${d.label}: shape differs from a "nothing found" answer`)
+      // a denied asker may still have found OTHER chunks; then (and only then, K-06) the answer may carry the glossary's `terms`,
+      // which depend on the question alone and say nothing about what is hidden
+      const keys = Object.keys(r).filter((k) => !(k === 'terms' && r.results.length > 0)).sort()
+      must(JSON.stringify(keys) === JSON.stringify(Object.keys(nothing.body).sort()), `${d.label}: shape differs from a "nothing found" answer`)
       for (const k of ['hidden', 'total', 'withheld', 'denied']) must(!(k in r), `${d.label}: answer carries "${k}"`)
     }
   })

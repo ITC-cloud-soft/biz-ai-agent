@@ -571,6 +571,14 @@ All three methods are **permission first**: vectors and the graph are compared o
 - Run `npm run evals` in the example's directory (or `npm run evals -w @biz-ai-agent/example-leave-requests-knowledge` at the root) to print a Markdown table (hit@3, top-1, correct "not found" answers, leaks; `--json` prints JSON). **Record the first numbers before any tuning.**
 - Done means: hit@3 ≥ 80 % for every language and **0 leaks**. `test/evals.test.mjs` pins the number of questions and the floors so that quality cannot quietly drop later (update it when you add questions).
 
+### 9.5 The glossary and the number check
+
+Both exist to make answers trustworthy, and neither uses a model to judge.
+
+- **Glossary** (settings screen, Knowledge page, administrators): the company's own words, what they mean, and what employees say instead. A question that uses another word ("rollover") is searched as the documents' word ("carry-over"), and the terms a question mentions travel to the AI with the company's definition (reference material, not a source). Document visibility does not change. A glossary holds vocabulary only: one with personal data is refused as a whole. Until one is saved, the manifest's `glossary` is used. Details: [`AGENT_SETTINGS.md`](AGENT_SETTINGS.md) §2.5.
+- **Number check** (DSH side, `@dsh-bridge/plugin-grounding`): every figure in an answer must be found in what the tools returned in the recent turns, or in the employee's own words. A figure that is not gets a one-line note after the answer (default), or the answer is not sent (`mode: withhold`). It compares numbers only: a wrong sentence built from the right numbers is the evals' job. Whole numbers below 10 are not checked.
+- **The rule that follows: a figure the AI should state must come out of a tool.** A total, a balance, a count: make it a field of the tool result (computed by the business system under the asker's rights), never a list for the model to add up.
+
 ---
 
 ## 10. Deployment and configuration

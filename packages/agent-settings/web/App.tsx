@@ -428,6 +428,8 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
 
       <AskAsMe t={t} cfg={cfg} />
 
+      <Glossary t={t} lang={lang} reload={reload} notify={notify} />
+
       <Section icon="upload" title={t('upload')} desc={t('uploadDesc')}>
         <div className={`as-drop${drag ? ' as-drop--over' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
@@ -475,6 +477,68 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
         )}
       </Section>
     </>
+  )
+}
+
+/* The glossary: the company's terms, what they mean, and the words employees use instead (GET / PUT /api/agent/glossary). The
+   search treats a question that uses one of those words as if it used the term, and the AI is handed the term's meaning. */
+interface Term { term: string; meaning: string; synonyms: string[] }
+interface GlossaryData { terms: Term[]; source: 'saved' | 'manifest'; updatedAt: string | null; limits: { terms: number; term: number; meaning: number; synonyms: number; synonym: number }; problem?: string }
+interface TermRow { term: string; meaning: string; synonyms: string }
+const toTermRows = (terms: Term[]): TermRow[] => terms.map((x) => ({ term: x.term, meaning: x.meaning, synonyms: x.synonyms.join(', ') }))
+const splitWords = (s: string) => s.split(/[,，、]/).map((w) => w.trim()).filter(Boolean)
+
+function Glossary({ t, lang, reload, notify }: { t: T; lang: Lang; reload: () => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
+  const [data, setData] = useState<GlossaryData | null>(null)
+  const [rows, setRows] = useState<TermRow[]>([])
+  const [dirty, setDirty] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const take = (g: GlossaryData) => { setData(g); setRows(toTermRows(g.terms)); setDirty(false) }
+  useEffect(() => { void api<{ glossary: GlossaryData }>('GET', '/api/agent/glossary').then((r) => take(r.glossary)).catch(() => undefined) }, [])
+  const edit = (i: number, patch: Partial<TermRow>) => { setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r))); setDirty(true) }
+  const remove = (i: number) => { setRows((rs) => rs.filter((_, j) => j !== i)); setDirty(true) }
+  const add = () => { setRows((rs) => [...rs, { term: '', meaning: '', synonyms: '' }]); setDirty(true) }
+  const save = async () => {
+    setBusy(true)
+    try {
+      // a row left completely empty is not a term; a half-filled one is sent, so the API can say what is missing
+      const terms = rows.filter((r) => r.term.trim() || r.meaning.trim() || r.synonyms.trim()).map((r) => ({ term: r.term.trim(), meaning: r.meaning.trim(), synonyms: splitWords(r.synonyms) }))
+      const r = await api<{ glossary: GlossaryData }>('PUT', '/api/agent/glossary', { terms })
+      take(r.glossary)
+      await reload()
+      notify(t('saved'))
+    } catch (e) { notify(`${t('failed')}: ${(e as Error).message}`, 'bad') } finally { setBusy(false) }
+  }
+  if (!data) return null
+  const full = rows.length >= data.limits.terms
+  return (
+    <Section icon="book" title={t('glossary')} desc={t('glossaryDesc')} flush>
+      {data.source === 'manifest' ? <div className="as-alert as-alert--info as-glossary__note"><Icon name="sparkle" /><div>{t('glossaryFromManifest')}</div></div> : null}
+      {rows.length === 0 ? <p className="as-empty">{t('glossaryEmpty')}</p> : (
+        <div className="as-table-wrap">
+          <table className="as-table as-glossary">
+            <thead><tr><th>{t('glTerm')}</th><th>{t('glMeaning')}</th><th>{t('glSynonyms')}</th><th aria-label="actions" /></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td><input className="as-input" aria-label={t('glTerm')} value={r.term} maxLength={data.limits.term} placeholder={t('glTermPh')} onChange={(e) => edit(i, { term: e.target.value })} /></td>
+                  <td><textarea className="as-input as-glossary__meaning" aria-label={t('glMeaning')} value={r.meaning} maxLength={data.limits.meaning} rows={2} placeholder={t('glMeaningPh')} onChange={(e) => edit(i, { meaning: e.target.value })} /></td>
+                  <td><input className="as-input" aria-label={t('glSynonyms')} value={r.synonyms} placeholder={t('glSynonymsPh')} onChange={(e) => edit(i, { synonyms: e.target.value })} /></td>
+                  <td><div className="as-row-actions"><Btn kind="ghost" icon="x" aria-label={t('glRemove')} title={t('glRemove')} onClick={() => remove(i)}>{t('glRemove')}</Btn></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="as-actions as-glossary__actions">
+        <span className="as-muted">{t('glossaryHint')}{data.updatedAt ? ` · ${t('glSavedAt', { at: fmtTime(data.updatedAt, lang) })}` : ''}</span>
+        <div className="as-actions__buttons">
+          <Btn onClick={add} disabled={full}>{t('glAdd')}</Btn>
+          <Btn kind="primary" busy={busy} disabled={!dirty} onClick={save}>{t('glSave')}</Btn>
+        </div>
+      </div>
+    </Section>
   )
 }
 

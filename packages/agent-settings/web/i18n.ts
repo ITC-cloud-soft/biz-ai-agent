@@ -72,6 +72,12 @@ const ja = {
   documents: '文書', noDocs: 'アップロードした文書はまだありません。', colTitle: 'タイトル', colReaders: '読める役割', colStatus: '状態', colAt: 'アップロード',
   stPending: '承認待ち', stPublished: '公開中', stRejectedDoc: '却下', stPersonal: '個人情報あり', stWithdrawn: '取り下げ',
   approve: '承認', reject: '却下', withdraw: '取り下げ', confirmWithdraw: 'この文書を取り下げますか？',
+  // glossary
+  glossary: '用語集', glossaryDesc: '会社の言葉と、その意味、職員が代わりに使う言い方です。言い換えで質問しても文書の言葉として検索し、AI には会社の定義を渡します。',
+  glossaryFromManifest: 'まだ保存していません。いまは業務システムの定義（マニフェスト）の用語を使っています。言い換えを足して保存すると、ここの内容が使われます。',
+  glossaryEmpty: '用語はまだありません。「用語を追加」から始めてください。', glossaryHint: '言葉だけを入れてください（氏名・電話番号などの個人情報は保存できません）。',
+  glTerm: '用語（文書の言葉）', glMeaning: '意味', glSynonyms: '言い換え', glTermPh: '例：繰越', glMeaningPh: '1〜2 文で', glSynonymsPh: 'カンマ区切り（例：持ち越し, rollover）',
+  glAdd: '用語を追加', glSave: '用語集を保存', glRemove: '削除', glSavedAt: '{at} に保存',
   // sns
   snTitle: 'SNS', snDesc: '承認カードと報告は、Biz Assistant Framework と同じ経路で SNS に届きます。',
   bots: '組織の IM ボット', botsDesc: 'DSH の dsh-im と同じ画面です。組織で 1 つのボットを接続すると、職員は連携コードで自分のアカウントを紐付けます。',
@@ -153,6 +159,12 @@ const en: Record<Key, string> = {
   documents: 'Documents', noDocs: 'No uploaded documents yet.', colTitle: 'Title', colReaders: 'Who may read it', colStatus: 'Status', colAt: 'Uploaded',
   stPending: 'Waiting for approval', stPublished: 'Published', stRejectedDoc: 'Rejected', stPersonal: 'Personal data', stWithdrawn: 'Withdrawn',
   approve: 'Approve', reject: 'Reject', withdraw: 'Withdraw', confirmWithdraw: 'Withdraw this document?',
+  // glossary
+  glossary: 'Glossary', glossaryDesc: "The company’s own words, what they mean, and what employees say instead. A question that uses another word is searched as the word the documents use, and the AI is given the company’s definition.",
+  glossaryFromManifest: 'Nothing saved yet: these are the terms from the definition of the business system (the manifest). Add the other words people use and save — from then on this list is used.',
+  glossaryEmpty: 'No terms yet. Start with "Add a term".', glossaryHint: 'Vocabulary only: personal data (names, phone numbers …) cannot be saved.',
+  glTerm: 'Term (as the documents say it)', glMeaning: 'Meaning', glSynonyms: 'Other words', glTermPh: 'e.g. carry-over', glMeaningPh: 'one or two sentences', glSynonymsPh: 'comma separated (e.g. rollover, banked days)',
+  glAdd: 'Add a term', glSave: 'Save glossary', glRemove: 'Remove', glSavedAt: 'saved {at}',
   snTitle: 'SNS', snDesc: 'Approval cards and reports reach SNS the same way as in the Biz Assistant Framework.',
   bots: 'Organisation IM bots', botsDesc: 'The same screen as DSH\'s dsh-im. Connect one bot for the organisation; employees then link their own accounts with a link code.',
   noGateway: 'DSH is not connected', noGatewayBody: 'To connect IM bots, set up the DSH gateway (@dsh-bridge/gateway) in the business system. The 13 SNS and e-mail then appear here.',
@@ -232,6 +244,12 @@ const zh: Record<Key, string> = {
   documents: '文档', noDocs: '还没有上传的文档。', colTitle: '标题', colReaders: '可以阅读的角色', colStatus: '状态', colAt: '上传时间',
   stPending: '等待审批', stPublished: '已发布', stRejectedDoc: '已驳回', stPersonal: '含个人信息', stWithdrawn: '已撤下',
   approve: '批准', reject: '驳回', withdraw: '撤下', confirmWithdraw: '要撤下这份文档吗？',
+  // glossary
+  glossary: '术语表', glossaryDesc: '公司自己的说法、它的含义，以及员工平时的叫法。员工用别称提问时，会按文档里的说法去检索，并把公司的定义交给 AI。',
+  glossaryFromManifest: '还没有保存过。现在用的是业务系统定义（manifest）里的术语。补上大家平时的叫法并保存后，就以这里的内容为准。',
+  glossaryEmpty: '还没有术语。点「添加术语」开始。', glossaryHint: '只放词汇：个人信息（姓名、电话等）无法保存。',
+  glTerm: '术语（文档里的说法）', glMeaning: '含义', glSynonyms: '别称', glTermPh: '例：结转', glMeaningPh: '一两句话', glSynonymsPh: '逗号分隔（例：顺延, rollover）',
+  glAdd: '添加术语', glSave: '保存术语表', glRemove: '删除', glSavedAt: '{at} 保存',
   snTitle: 'SNS', snDesc: '审批卡片和报告通过与 Biz Assistant Framework 相同的途径发到 SNS。',
   bots: '组织的 IM 机器人', botsDesc: '与 DSH 的 dsh-im 相同的画面。为组织接入一个机器人后，员工用连携码绑定自己的账号。',
   noGateway: '未连接 DSH', noGatewayBody: '要接入 IM 机器人，请在业务系统中配置 DSH 网关（@dsh-bridge/gateway）。配置后这里会显示 13 种 SNS 和邮箱。',

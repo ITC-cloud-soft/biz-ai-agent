@@ -1,0 +1,8 @@
+# The bundle of @dsh-bridge/plugin-grounding: list the package in the product profile's package.json dsh.profile.bundles
+# (after @dsh-bridge/plugin-identity, next to @dsh-bridge/plugin-knowledge) and this inserts the number check.
+# Its settings (mode, locale, minNumber, withoutTools) are configured in the profile's cordis.patch.yml:
+#   - id: bridge-grounding-guard
+#     config: { mode: mark, locale: en }
+- insert:
+    - id: bridge-grounding-guard
+      name: '@dsh-bridge/plugin-grounding/guard'

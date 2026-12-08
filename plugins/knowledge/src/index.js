@@ -43,7 +43,7 @@ export default function knowledgeTools(kit) {
   return createKnowledgeTools(kit)
 }
 
-export { knowledgeToolSpec, renderKnowledge, toKnowledgeResult, KNOWLEDGE_SEARCH_PATH } from './tool.js'
+export { knowledgeToolSpec, renderKnowledge, toKnowledgeResult, toKnowledgeTerms, KNOWLEDGE_SEARCH_PATH } from './tool.js'
 export { checkCitations, ensureCitations, sourcesBlock } from './citations.js'
 export { createSourceLedger } from './ledger.js'
 export { KNOWLEDGE_RULES_EN, KNOWLEDGE_RULES_JA, knowledgeRules } from './rules.js'

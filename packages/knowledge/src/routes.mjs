@@ -52,7 +52,9 @@ export function registerKnowledge(bridge, service, { onQuestion = null } = {}) {
     } catch (error) {
       kit.log?.(`[knowledge] onQuestion failed: ${error?.message ?? error}`)
     }
-    return { status: 200, body: { ok: true, query: q, found: results.length > 0, results } }
+    // the company's terms the question mentions (the glossary): vocabulary, with found results only — "nothing found" keeps its shape
+    const terms = results.length && Array.isArray(result?.terms) ? result.terms.slice(0, 5).map((t) => ({ term: String(t.term), meaning: String(t.meaning) })) : []
+    return { status: 200, body: { ok: true, query: q, found: results.length > 0, results, ...(terms.length ? { terms } : {}) } }
   })
   return { path: KNOWLEDGE_SEARCH_PATH, delegatedRoles: [...delegatedRoles] }
 }

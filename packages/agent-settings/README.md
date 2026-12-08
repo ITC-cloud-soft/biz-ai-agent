@@ -70,6 +70,20 @@ with the settings screen's own overlay, so every scenario runs through the gatew
 model down, back, and both models down). The models in every test are mock OpenAI-compatible servers: **not yet run against a
 real provider**.
 
+## Glossary: the company's own words
+
+`GET` / `PUT /api/agent/glossary` (admin roles; body `{ terms: [{ term, meaning, synonyms }] }`), edited on the Knowledge page.
+A question that uses one of a term's other words is searched as the term, and the terms a question mentions are returned with found
+results (`terms`; a "nothing found" answer never changes), so the AI employee's tool can hand the company's definition to the model as reference material.
+
+- Checked by `checkGlossary` (`@dsh-bridge/knowledge`): up to 300 terms, a term 2–60 characters, a meaning up to 400, up to 10
+  other words, and **one word belongs to one term** (`duplicate_word`).
+- Every entry passes the personal-data screen (`glossary_personal_data`); a refused glossary is not kept, not even in part.
+- Stored in the data directory (`glossary.json`). Until one is saved, the manifest's `glossary` is used (no other words yet).
+  Saving swaps the knowledge service (`knowledge.reason: 'glossary'`).
+- It is vocabulary, not a way around visibility: a synonym that matches a restricted section still shows that section only to
+  the roles that may read it.
+
 Rules it keeps: everything is for people of the admin roles (no delegation reaches it); permissions first in every search method;
 a document with personal data is refused and its text is not kept; graph names flagged by the screen are dropped; a failing model
 falls back to BM25F and the failure is reported; keys never appear in an answer, a log or a file in clear.

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { loadManifest } from '@dsh-bridge/server-kit'
 import { checkProfilePatch } from '../../../profile/scripts/check.mjs'
 import { knowledgeRules } from '../../../plugins/knowledge/src/rules.js'
+import { groundingRules } from '../../../plugins/grounding/src/rules.js'
 import { manifestProposeTools } from '../../../plugins/tools/src/manifest-proposals.js'
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
@@ -22,13 +23,13 @@ test('dsh-profile: closed product values, no placeholder, a link-guard URL (prof
   assert.equal(r.ok, true)
 })
 
-test('dsh-profile: the template\'s bundles and pinned DSH, plus plugin-knowledge right after plugin-identity', () => {
+test('dsh-profile: the template\'s bundles and pinned DSH, plus plugin-knowledge and plugin-grounding right after plugin-identity', () => {
   const mine = JSON.parse(read(`${PROFILE}package.json`))
   const template = JSON.parse(read(`${TEMPLATE}package.json`))
-  assert.deepEqual(mine.dependencies, { ...template.dependencies, '@dsh-bridge/plugin-knowledge': 'file:{{FRAMEWORK_ROOT}}/plugins/knowledge' })
+  assert.deepEqual(mine.dependencies, { ...template.dependencies, '@dsh-bridge/plugin-knowledge': 'file:{{FRAMEWORK_ROOT}}/plugins/knowledge', '@dsh-bridge/plugin-grounding': 'file:{{FRAMEWORK_ROOT}}/plugins/grounding' })
   const bundles = [...template.dsh.profile.bundles]
-  bundles.splice(bundles.indexOf('@dsh-bridge/plugin-identity') + 1, 0, '@dsh-bridge/plugin-knowledge')
-  assert.deepEqual(mine.dsh.profile.bundles, bundles, 'the citation guard is inserted after the link guard')
+  bundles.splice(bundles.indexOf('@dsh-bridge/plugin-identity') + 1, 0, '@dsh-bridge/plugin-knowledge', '@dsh-bridge/plugin-grounding')
+  assert.deepEqual(mine.dsh.profile.bundles, bundles, 'the citation guard and the number check are inserted after the link guard')
   assert.deepEqual(mine.dshBridge, template.dshBridge)
   for (const file of ['cordis.yml', 'pnpm-workspace.yaml']) assert.equal(read(`${PROFILE}${file}`), read(`${TEMPLATE}${file}`), file)
   assert.deepEqual(topLevelIds(patch), topLevelIds(read(`${TEMPLATE}cordis.patch.yml`)))
@@ -66,6 +67,8 @@ test('dsh-profile: the propose tool comes from the manifest (generateProposals) 
 
 test('dsh-profile: the presets carry the knowledge rules; every playbook agent has a preset', () => {
   for (const ruleLine of knowledgeRules('leave_knowledge_search').split('\n')) assert.ok(patch.includes(ruleLine.trim()), `rule: ${ruleLine}`)
+  // … and the figure rules of the number check, in both presets
+  for (const ruleLine of groundingRules('en').split('\n')) assert.equal(patch.split(ruleLine.trim()).length - 1, 2, `figure rule: ${ruleLine}`)
   const presets = [...patch.matchAll(/^ {8}id: (\S+)$/gm)].map((m) => m[1])
   for (const [id, pb] of Object.entries(manifest.playbooks ?? {})) assert.ok(presets.includes(pb.agent), `playbook ${id}: preset ${pb.agent}`)
   assert.ok(!/tool-(bash|pwsh|fs|web|subagent)/.test(patch.replace(/^\s*#.*$/gm, '')), 'business tools only')

@@ -221,6 +221,14 @@ body { font-family: var(--dbw-font); font-size: 14px; line-height: 1.55; color: 
 .as-tag { font-size: 12px; padding: 1px 8px; border-radius: 6px; background: var(--dbw-surface-2); color: var(--dbw-text-2); border: 1px solid var(--dbw-border); }
 .as-row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .as-row-actions .as-btn { padding: 5px 10px; font-size: 12.5px; }
+/* glossary: an editable table (term · meaning · other words) */
+.as-glossary td { vertical-align: top; padding: 10px 12px; }
+.as-glossary td:first-child, .as-glossary th:first-child { padding-left: 20px; }
+.as-glossary th:nth-child(1) { width: 22%; } .as-glossary th:nth-child(3) { width: 28%; } .as-glossary th:nth-child(4) { width: 1%; }
+.as-glossary tbody tr:hover { background: transparent; }
+.as-glossary__meaning { resize: vertical; min-height: 38px; line-height: 1.5; }
+.as-glossary__note { margin: 0 20px 12px; }
+.as-glossary__actions { padding: 12px 20px 16px; border-top: 1px solid var(--dbw-border); }
 .as-empty { margin: 0; padding: 22px 20px; color: var(--dbw-text-3); text-align: center; }
 .as-code { position: relative; }
 .as-code pre { margin: 0; padding: 16px; border-radius: 11px; background: #0f172a; color: #e2e8f0; font-family: var(--dbw-font-mono); font-size: 12.5px; line-height: 1.6; overflow: auto; }

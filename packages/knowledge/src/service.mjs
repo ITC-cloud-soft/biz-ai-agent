@@ -2,6 +2,7 @@
 import { candidatesFor, createKnowledgeSearcher, resultsOf } from './search.mjs'
 import { DEFAULT_MIN_SIMILARITY, embedChunks, embedQuery } from './hybrid.mjs'
 import { checkKnowledgeGraph, kgRank } from './kg.mjs'
+import { glossaryQuestion, glossarySynonyms, matchGlossary } from './glossary.mjs'
 
 export const RERANK_POOL = 20
 
@@ -24,15 +25,18 @@ export const RERANK_POOL = 20
  *   Without it the vector side is computed in memory over the same visible chunks.
  * graph (optional): a knowledge graph (kg.mjs: names, types, chunk IDs); its ranking (kgRank, permissions first) is fused with
  *   BM25F (and the vectors) by RRF.
+ * glossary (optional): the company's terms (glossary.mjs: [{ term, meaning, synonyms }]). A question that uses a synonym is searched
+ *   as if it used the term (Latin words and phrases: whole words, replaced by the term; Japanese / Chinese words: synonym groups), and, with found results only, the terms the question mentions are returned with the result (`terms`: [{ term, meaning }]).
  * rerank (optional): async (question, candidates[{ chunk, score }]) -> candidates in a new order. It sees only the asker's
  *   permitted candidates (at most RERANK_POOL) and may reorder or drop them, never add: anything else it returns is ignored.
  */
 export function createKnowledgeService(index, {
-  webBase = '', synonyms = [], fillers, stopWords, minCoverage, minScore, perDocument, embedder = null, minSimilarity, rerank = null, onError = null, vectorCache = null, graph = null, vectorSearch = null,
+  webBase = '', synonyms = [], fillers, stopWords, minCoverage, minScore, perDocument, embedder = null, minSimilarity, rerank = null, onError = null, vectorCache = null, graph = null, glossary = null, vectorSearch = null,
 } = {}) {
   const cache = embedder ? (vectorCache ?? new Map()) : null
   const kg = graph ? checkKnowledgeGraph(graph) : null
-  const searchOptions = { synonyms, ...(fillers ? { fillers } : {}), ...(stopWords ? { stopWords } : {}) }
+  const terms = Array.isArray(glossary) ? glossary : []
+  const searchOptions = { synonyms: [...synonyms, ...glossarySynonyms(terms)], ...(fillers ? { fillers } : {}), ...(stopWords ? { stopWords } : {}) }
   const lexical = (idx) => ({ index: idx, searcher: createKnowledgeSearcher(idx, searchOptions), vectors: null })
   async function prepare(idx) {
     const p = lexical(idx)
@@ -76,10 +80,13 @@ export function createKnowledgeService(index, {
       await pending
       const { searcher } = current
       const q = String(question ?? '').slice(0, 200)
-      const more = kg ? [kgRank(kg, searcher, q, asker)] : []
+      // the search's reading of the question: a word employees use is read as the term it stands for (the glossary). The
+      // vectors and the reranker get the employee's own words
+      const read = terms.length ? glossaryQuestion(terms, q) : question
+      const more = kg ? [kgRank(kg, searcher, terms.length ? read : q, asker)] : []
       const useDb = embedder && current.vectors && typeof vectorSearch === 'function'
       if (useDb) more.unshift(await vectorDbList(q, searcher, asker))
-      let list = candidatesFor(searcher, question, { asker, minCoverage, minScore, vector: useDb ? null : await vectorFor(question), more })
+      let list = candidatesFor(searcher, read, { asker, minCoverage, minScore, vector: useDb ? null : await vectorFor(question), more })
       if (typeof rerank === 'function' && list.length > 1) {
         const pool = list.slice(0, RERANK_POOL)
         const allowed = new Map(pool.map((x) => [x.chunk.id, x]))
@@ -93,7 +100,11 @@ export function createKnowledgeService(index, {
           onError?.(error, { stage: 'rerank' }) // keep the fused order
         }
       }
-      return resultsOf(list, { limit, webBase, perDocument })
+      const out = resultsOf(list, { limit, webBase, perDocument })
+      // the terms the question mentions travel with FOUND results only: a "nothing found" answer stays exactly what it was
+      // (the same for a denied asker and for a question nobody can answer — K-07), whatever the glossary holds
+      const mentioned = terms.length && out.results.length ? matchGlossary(terms, q) : []
+      return mentioned.length ? { ...out, terms: mentioned } : out
     },
     setIndex(next) {
       if (!embedder) {

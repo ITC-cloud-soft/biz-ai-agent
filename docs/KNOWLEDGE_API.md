@@ -45,6 +45,11 @@ system's decision, made on every call. The AI plane keeps no index.
 The answer to an asker who may not read the matching chunks is the same as the answer to a question nobody can answer:
 `{ ok: true, query, found: false, results: [] }`. It has no counts, no "hidden" flag, and the scores do not depend on hidden chunks.
 
+**`terms` (optional, 2026-12-08).** When the system keeps a glossary and the question mentions one of its terms (or a word employees
+use for it), an answer **with results** also carries `terms: [{ term, meaning }]` (at most 5): the company's own definitions, for
+the AI to read as reference material. A "nothing found" answer never carries it, so that answer stays exactly the same for a
+denied asker and for a question nobody can answer. A client that does not know the field ignores it.
+
 ## Visibility model
 
 - Document: `visibility: { roles?: [role…], users?: [employeeId…] }`. At least one entry is required. Roles must be declared in the
@@ -112,6 +117,16 @@ paths:
                           required: [title, url]
                           properties: { title: { type: string }, url: { type: string } }
                         score: { type: number }
+                  terms:
+                    description: Glossary terms the question mentions; only next to found results
+                    type: array
+                    minItems: 1
+                    maxItems: 5
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [term, meaning]
+                      properties: { term: { type: string, maxLength: 60 }, meaning: { type: string, maxLength: 400 } }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -126,8 +141,8 @@ paths:
 | K-03 | `q` missing → 400 `q_required`; `limit` 0 / 6 / x → 400 `invalid_limit` |
 | K-04 | an asker who may read the probe document finds it (web session and delegation) |
 | K-05 | an asker who may not read it never gets a chunk of it (web session and delegation, limit 3 and 5) |
-| K-06 | only the documented fields; sources are screen paths or http(s) URLs (not protocol-relative) |
-| K-07 | the answer to a denied asker has the shape of a "nothing found" answer; no `hidden` / `total` / `withheld` / `denied` |
+| K-06 | only the documented fields (`terms` only next to found results, `{ term, meaning }`, at most 5); sources are screen paths or http(s) URLs (not protocol-relative) |
+| K-07 | the answer to a denied asker has the shape of a "nothing found" answer (apart from `terms` next to other found results); no `hidden` / `total` / `withheld` / `denied` |
 | K-08 | a delegation of a role the manifest's knowledge tool does not list → 403 `delegation_not_permitted` |
 
 The pilot passes K-01…K-07 with the tool for every role, and K-01…K-08 with the tool for managers only.

@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createKnowledgeService, embeddingTextOf } from '@dsh-bridge/knowledge'
+import { GLOSSARY_LIMITS, GlossaryError, bridgePiiScreen, checkGlossary, createKnowledgeService, embeddingTextOf, glossaryFromManifest } from '@dsh-bridge/knowledge'
 import { fail, strictKeys } from '@dsh-bridge/server-kit'
 import { buildKnowledgeGraph } from './graph-build.mjs'
 import { createEmbedder, dshOverlay, testConnection } from './llm.mjs'
@@ -37,7 +37,7 @@ export function createAgentSettings({
 } = {}) {
   if (!dataDir) throw new TypeError('createAgentSettings: dataDir is required')
   const masterKey = masterKeyFrom(env)
-  const files = { settings: join(dataDir, 'agent-settings.json'), vectors: join(dataDir, 'vectors.json'), graph: join(dataDir, 'knowledge-graph.json') }
+  const files = { settings: join(dataDir, 'agent-settings.json'), vectors: join(dataDir, 'vectors.json'), graph: join(dataDir, 'knowledge-graph.json'), glossary: join(dataDir, 'glossary.json') }
   const docs = createDocumentStore(join(dataDir, 'documents'))
   const vectors = createFileVectorStore(files.vectors)
   // pgvector: the system's own database (vectorDb: a pg Pool / Client / PGlite …) or AGENT_VECTOR_DB_URL (a pg Pool is made on
@@ -60,6 +60,21 @@ export function createAgentSettings({
   let settings = loadSettings(files.settings, defaultSettings({ adminRoles, vectorStore: vectorDbSource ? 'pgvector' : 'file' }))
   let kit = null
   let ctx = null // { baseDocuments, buildIndex, webBase, knowledgeOptions }
+  // the glossary (company terms, their meanings and the words employees use instead): the saved file, or — until an administrator
+  // saves one — the manifest's own glossary. A file that cannot be read is treated as "nothing saved" (the status says so).
+  let glossary = null // { terms, updatedAt, updatedBy } once saved
+  let glossaryProblem = null
+  if (existsSync(files.glossary)) {
+    try {
+      const saved = JSON.parse(readFileSync(files.glossary, 'utf8'))
+      glossary = { terms: checkGlossary(saved?.terms), updatedAt: saved?.updatedAt ?? null, updatedBy: saved?.updatedBy ?? null }
+    } catch (error) {
+      glossaryProblem = error?.code ?? 'unreadable'
+      log(`[agent-settings] glossary.json cannot be used (${glossaryProblem}): the manifest's glossary is used instead`)
+    }
+  }
+  const glossaryTerms = () => glossary?.terms ?? glossaryFromManifest(kit?.manifest?.glossary)
+  const glossaryJson = () => ({ terms: glossaryTerms(), source: glossary ? 'saved' : 'manifest', updatedAt: glossary?.updatedAt ?? null, limits: GLOSSARY_LIMITS, ...(glossaryProblem ? { problem: glossaryProblem } : {}) })
   let current = null
   let status = { state: 'starting' }
   let chain = Promise.resolve()
@@ -92,7 +107,7 @@ export function createAgentSettings({
     const failed = []
     const index = await ctx.buildIndex([...ctx.baseDocuments, ...publishedDocs()], { onPersonalData: 'skip' })
     const mode = settings.knowledge.mode
-    const options = { webBase: ctx.webBase, ...ctx.knowledgeOptions }
+    const options = { webBase: ctx.webBase, ...ctx.knowledgeOptions, glossary: glossaryTerms() }
     let stats = null
     if (mode === 'rag') {
       try {
@@ -323,7 +338,32 @@ export function createAgentSettings({
       const limit = Number.isInteger(n) && n >= 1 && n <= 5 ? n : 5
       const result = await knowledge.search(q, { asker: { id: '\u0000preview', role }, limit })
       const results = Array.isArray(result?.results) ? result.results : []
-      return { status: 200, body: { ok: true, query: q, role, found: results.length > 0, results } }
+      const terms = results.length && Array.isArray(result?.terms) ? result.terms : []
+      return { status: 200, body: { ok: true, query: q, role, found: results.length > 0, results, ...(terms.length ? { terms } : {}) } }
+    })
+    // the glossary: the company's terms, what they mean and the words employees use instead. Vocabulary only — every entry passes
+    // the personal-data screen, and nothing of a refused glossary is kept. Saving swaps the knowledge service (search synonyms).
+    router.add('GET', '/api/agent/glossary', ADMIN, async () => ({ status: 200, body: { ok: true, glossary: glossaryJson() } }))
+    router.add('PUT', '/api/agent/glossary', ADMIN, async ({ principal, body }) => {
+      const b = body ?? {}
+      strictKeys(b, ['terms'], 'invalid_glossary')
+      let terms
+      try {
+        terms = checkGlossary(b.terms)
+      } catch (error) {
+        if (error instanceof GlossaryError) fail(400, error.code, error.message)
+        throw error
+      }
+      const piiScreen = ctx.screen ?? bridgePiiScreen()
+      for (const [i, t] of terms.entries()) {
+        const found = await piiScreen([t.term, t.meaning, ...t.synonyms].join('\n'))
+        if (found?.kinds?.length) fail(400, 'glossary_personal_data', `glossary[${i}] ("${t.term}"): ${[...found.kinds].sort().join(', ')}`)
+      }
+      glossary = { terms, updatedAt: now().toISOString(), updatedBy: String(principal.user.id) }
+      glossaryProblem = null
+      writeJson(files.glossary, { version: 1, ...glossary })
+      await rebuild('glossary')
+      return { status: 200, body: { ok: true, glossary: glossaryJson(), knowledge: status } }
     })
     router.add('PUT', '/api/agent/settings', ADMIN, async ({ body }) => {
       let next
@@ -401,6 +441,8 @@ export function createAgentSettings({
     settings: () => structuredClone(settings),
     status: () => status,
     documents: () => docs.list(),
+    /** The glossary in use: { terms, source: 'saved' | 'manifest', updatedAt, limits }. */
+    glossary: () => structuredClone(glossaryJson()),
   }
 }
 

@@ -215,6 +215,14 @@ may use it through delegation). So write the business code and the manifest in t
    **fails** (the default). Keep `rejected` at 0 for your own documents (`GET /api/agent/knowledge/status` as an admin), keep the
    knowledge test that builds with the screen, and fix a document instead of switching the check off.
 5. Add `test/knowledge.test.mjs` and `test/plugin.test.mjs` (copied, adapted) back to the `test` script.
+6. **Glossary — the company's own words.** Employees rarely use the documents' word ("rollover" for "carry-over"). The settings
+   plugin keeps a glossary (Knowledge page; `GET` / `PUT /api/agent/glossary`, administrators only): term, meaning, other words.
+   A question that uses another word is searched as the term, and the terms a question mentions travel to the model with their
+   meaning (reference material, never a source). You write no code for it — the plugin passes the glossary to the knowledge
+   service. Do three things: (a) put the system's key terms in the manifest's `glossary` (the first glossary, before anyone saves
+   one); (b) ask the owner for the words employees really use and record them as "to add on the settings screen" in your notes —
+   do not invent synonyms; (c) copy the pilot's `test/glossary.test.mjs` (a synonym finds the section; visibility is unchanged;
+   personal data is refused). A glossary holds vocabulary only: no names, no business data.
 
 ## 4. Connect the graph
 
@@ -372,6 +380,15 @@ b.5, `profile/README.md`, `plugins/knowledge/README.md`):
 7. The AI employee preset's persona: add the text of `knowledgeRules('<ns>_knowledge_search')` (from
    `@dsh-bridge/plugin-knowledge`; print it once with node and paste it, YAML cannot call functions). A playbook's `agent` needs a
    preset of that id before the playbook is ever enabled.
+   - **The number check** (`plugins/grounding/README.md`): add `"@dsh-bridge/plugin-grounding":
+     "file:{{FRAMEWORK_ROOT}}/plugins/grounding"` to `dsh-profile/package.json` `dependencies` and push it to
+     `dsh.profile.bundles` after `@dsh-bridge/plugin-knowledge` (its bundle inserts `bridge-grounding-guard`), and add the text
+     of `groundingRules('<en|ja|zh>')` to the same persona. On DSH, a figure in an answer that is in no tool result of the recent
+     turns and not in the employee's own words gets a visible note (default `mark`; `withhold` replaces the answer). It is
+     deterministic and sends nothing anywhere.
+   - **What follows for your tools: a figure the AI should state must come out of a tool.** A total, a balance, a count of rows:
+     return it as a field of the tool result (computed by the business system, under the asker's rights) — never a list for the
+     model to add up. A model that adds up 12 rows itself is marked by the number check, and it is sometimes wrong.
 8. **Keep the outbound settings at the template's closed values.** `check.mjs` requires all of them (`CLOSED_VALUES` in
    `profile/scripts/check.mjs`): xmanrui-dsh-im `forwardPluginSources: []`; dsh-proactive `modelTools: reclaim`,
    `deliveryGuard: required`; dsh-auto-tasks `restrictDelivery: true`, `mail: false`; bridge-identity `groupChat: deny` and its
@@ -406,6 +423,8 @@ Run each and report the command with a summary of its output. Write **"not verif
 | tool modules | `test/plugin.test.mjs`: the bridge-knowledge tool the same way; delegation × role refused with 403 |
 | evals | `npm run evals` meets the floor; `test/evals.test.mjs` passes |
 | agent evals | the suite passes `checkAgentSuite`; from the root `npm run evals:agent` (the mock model on a real DSH; Node.js 24.9+ and pnpm) for the pilot, your own runner for your system — otherwise "not verified". A real model is the owner's run |
+| glossary | `test/glossary.test.mjs` (copied, adapted): administrators only, no delegation; a word the documents never use finds its section once the glossary names the term; visibility unchanged; personal data refused |
+| number check | `dsh-profile/package.json` lists `@dsh-bridge/plugin-grounding` in `dependencies` and `dsh.profile.bundles`, the persona carries `groundingRules(...)` (`test/dsh-profile.test.mjs`); on a real DSH `npm run evals:agent:selftest` (root) shows 0 marked answers for the good model and marks the one that changes figures — otherwise "not verified" |
 | settings plugin | `test/agent-settings.test.mjs`: admins only, no delegation; upload → approval card for another person (never the uploader) → published → found by its roles only → `knowledge.updated` to the report roles; `/me/sns` for every employee; `/login` and the sign-in redirect; other events still reach your own `recipientsFor` |
 | AI plane profile | from the root: `node profile/scripts/check.mjs examples/<system-id>/dsh-profile/cordis.patch.yml` passes |
 | whole repository | from the root: `npm test` — 0 fail (or exactly the baseline's failures, reported), and the counts = baseline + your tests |
@@ -425,6 +444,8 @@ Run each and report the command with a summary of its output. Write **"not verif
 
 - A comment after a front matter value (the build fails) or after a heading's `{…}` (the section's restriction silently disappears).
 - `generateTools: true` (the template's value) together with the knowledge tool module: two tools with the same name.
+- A tool that returns rows and leaves the total to the model: the number check marks the answer (rightly — return the total).
+- Glossary synonyms invented by the builder instead of asked from the owner: the search then maps words to the wrong term.
 - The knowledge tool module and the citation guard loaded from two different copies of plugin-knowledge: the guard never adds
   sources.
 - A conformance knowledge probe on a document with public sections never fails — use a fully restricted document.

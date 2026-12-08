@@ -83,6 +83,7 @@ object between the app and `evals/run.mjs`.
 | `fillers` | question words removed before searching (`how`, `什么`, `どうやって` …) | **Replaces** the default list: extend it — `fillers: [...KNOWLEDGE_FILLERS, 'word']` |
 | `stopWords` | a `Set` of English words ignored as terms | **Replaces** the default set: extend it — `new Set([...STOP_WORDS, 'word'])` |
 | `minCoverage`, `minScore`, `perDocument` | thresholds and the results per document | leave the defaults unless the evals say otherwise, and report any change |
+| `glossary` | `[{ term, meaning, synonyms }]` (checked with `checkGlossary`): the company's terms. A question that uses another word is searched as the term: Latin words and phrases are whole-word matches replaced by the term (`glossaryQuestion`), Japanese / Chinese words join the synonym groups (`glossarySynonyms`); with found results the terms a question mentions are returned as `terms: [{ term, meaning }]` | kept by `@dsh-bridge/agent-settings` (its Knowledge page, `PUT /api/agent/glossary`); vocabulary only — the caller screens it for personal data |
 | `embedder`, `minSimilarity`, `rerank`, `vectorSearch`, `graph` | the optional RAG / reranker / knowledge-graph parts | set by `@dsh-bridge/agent-settings` from its screen; do not wire a model yourself |
 
 A question word missing for a whole language (not just your documents) belongs in this package: report it.

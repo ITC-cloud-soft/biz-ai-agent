@@ -17,6 +17,7 @@ const SUITES = [
   ['@dsh-bridge/graph', 'the graph route'],
   ['@dsh-bridge/plugin-knowledge', 'the DSH plugin for knowledge'],
   ['@dsh-bridge/plugin-graph', 'the DSH plugin for the graph'],
+  ['@dsh-bridge/plugin-grounding', 'the DSH plugin for the number check'],
 ]
 const LANES = 2
 

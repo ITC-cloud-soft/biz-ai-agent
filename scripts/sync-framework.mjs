@@ -37,7 +37,7 @@ const dirty = git('status', '--porcelain', '--', ...DIRS).trim()
 if (dirty) { console.error(`the framework checkout has uncommitted changes in ${DIRS.join(', ')}:\n${dirty}\ncommit them first`); process.exit(2) }
 
 const files = git('ls-files', '-z', '--', ...DIRS).split('\0').filter(Boolean)
-const own = new Set(['skills/agent-builder', 'docs/MANUAL.md', 'docs/MANUAL.pptx', 'docs/manual-deck', 'docs/STATUS.md', 'packages/agent-settings', 'packages/knowledge', 'packages/graph', 'plugins/knowledge', 'plugins/graph', 'examples/leave-requests-knowledge', 'examples/equipment-loans'])
+const own = new Set(['skills/agent-builder', 'docs/MANUAL.md', 'docs/MANUAL.pptx', 'docs/manual-deck', 'docs/STATUS.md', 'packages/agent-settings', 'packages/knowledge', 'packages/graph', 'packages/agent-evals', 'plugins/knowledge', 'plugins/graph', 'plugins/grounding', 'examples/leave-requests-knowledge', 'examples/equipment-loans'])
 const clash = files.map(dest).filter((f) => [...own].some((o) => f === o || f.startsWith(o + '/')))
 if (clash.length) { console.error(`the framework now has a directory biz-ai-agent owns: ${clash[0]} — rename one side first`); process.exit(2) }
 
