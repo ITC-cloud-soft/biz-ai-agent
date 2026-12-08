@@ -69,7 +69,8 @@ export function knowledgeToolSpec({ name, requestJson, path = KNOWLEDGE_SEARCH_P
       + 'numbered excerpts with their source screens. Call it for questions about company rules and procedures. Answer ONLY from the '
       + 'excerpts, cite each statement with [n], and end with "Sources:" listing [n] title — url exactly as returned. found=false: say the '
       + 'documents have no answer; never answer from general knowledge. The search already applies the employee\'s rights: never ask for '
-      + 'or guess documents it did not return. question: a short sentence in the documents\' language. For business data use the business tools.',
+      + 'or guess documents it did not return. question: a short sentence in the EMPLOYEE\'S OWN WORDS and language (the documents may exist in several languages and the search '
+      + 'matches wording, so do not translate it; only when nothing is found, search once more in another language). For business data use the business tools.',
     parameters: {
       type: 'object',
       properties: {

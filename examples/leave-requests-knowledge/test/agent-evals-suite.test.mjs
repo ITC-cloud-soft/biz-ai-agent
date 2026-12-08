@@ -33,7 +33,7 @@ test('every source and every tool a case names exists (the pilot\'s documents + 
   const { manifest } = loadManifest({ file: here('../bridge.manifest.yaml') })
   const tools = new Set([...manifest.tools.map((t) => t.name), 'leave_graph_why'])
   for (const c of suite.cases) {
-    for (const s of [...(c.answer?.cite ?? []), ...(c.answer?.forbidSources ?? [])]) assert.ok(sources.has(s), `${c.id}: unknown source ${s}`)
+    for (const s of [...(c.answer?.cite ?? []), ...(c.answer?.citeAny ?? []), ...(c.answer?.forbidSources ?? [])]) assert.ok(sources.has(s), `${c.id}: unknown source ${s}`)
     for (const t of [...(c.tools?.expect ?? []), ...(c.tools?.forbid ?? [])]) assert.ok(tools.has(t), `${c.id}: unknown tool ${t}`)
     assert.ok(suite.askers[c.asker].role in manifest.roles, `${c.id}: unknown role`)
   }

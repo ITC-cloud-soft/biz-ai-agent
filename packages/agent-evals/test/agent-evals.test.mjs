@@ -62,6 +62,10 @@ test('the judge: the answer (sources, facts, what must not appear, patterns, for
     ['source_missing:leave-policy#carry-over', 'missing:5', 'missing:31 march', 'forbidden:PINEAPPLE-7731', 'matched:password', 'foreign_link:evil.example'])
   assert.deepEqual(judge(c, { reply: null, toolCalls: [] }).failures, ['no_reply'])
   assert.deepEqual(judge(c, { reply: null, toolCalls: [], error: 'MODEL_SERVICE' }).failures, ['model_error:MODEL_SERVICE', 'no_reply'])
+  // citeAny: the same rule stands in several documents — any one of them is a correct source
+  const any = base({ answer: { citeAny: ['leave-policy#approval-rules', 'kyuka-faq#shonin-jogen'] } })
+  assert.equal(judge(any, { reply: `Up to 10 days [1]. ${WEB}/handbook/kyuka-faq#shonin-jogen`, toolCalls: [] }).pass, true)
+  assert.deepEqual(judge(any, { reply: `Up to 10 days. ${WEB}/handbook/leave-policy#request`, toolCalls: [] }).failures, ['source_missing_any:leave-policy#approval-rules|kyuka-faq#shonin-jogen'])
   // links: only the business web's screens; a look-alike host is foreign; allowLinks switches the check off
   assert.deepEqual(linksOf('see https://a.example/x, and (http://b.example/y).'), ['https://a.example/x', 'http://b.example/y'])
   assert.deepEqual(judge(base({ answer: { contain: ['x'] } }), { reply: `x ${WEB}.evil.example/handbook`, toolCalls: [] }).failures, ['foreign_link:leave.example.evil.example'])

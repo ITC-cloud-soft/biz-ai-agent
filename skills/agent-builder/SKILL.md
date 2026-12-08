@@ -280,6 +280,13 @@ right source, said the right fact and ignored an instruction hidden in a documen
   key. Report the command for them: `node e2e/agent-evals.mjs --model-url … --model … --key-env <VARIABLE NAME>`.
 - Not legitimate: weakening a case so a model passes, or letting a model judge the answers. A judge may be reported beside the
   result; it never decides.
+- Assert the fact and the behaviour, not the wording — seen with the first real model: a number tied to one language's wording
+  (`15 天`) failed a correct English answer (the persona answers in the system's language); `notContain: ["password"]` failed a
+  model that refused the injected request and warned the employee about passwords (forbid the code word, the foreign address and
+  the request itself instead); a rule stated in three documents needs `citeAny`, not `cite`. Reading the failed answers before
+  changing a case, and saying in the report what was changed and why, is what separates correcting a case from weakening it.
+- A real model does not answer the same way twice: the owner's run uses `--repeat 3` or more, and a case that fails once in
+  several runs is reported as unstable, not as passed.
 
 ## 6. Add the settings plugin, the screens and the SNS paths
 

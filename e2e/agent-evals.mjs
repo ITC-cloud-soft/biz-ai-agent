@@ -10,6 +10,15 @@
 //   node e2e/agent-evals.mjs --model-url https://provider.example/v1 --model <name> --key-env <VARIABLE NAME>
 //                                                  a REAL OpenAI-compatible model: every case costs about two model requests;
 //                                                  the key is read from that environment variable and never printed
+//   --via-gateway                                  DSH does not talk to the model: it talks to the pilot's MODEL GATEWAY (failover
+//                                                  on, set as an administrator would), which talks to the model. The same evals then
+//                                                  also prove the gateway with that model (streams, tool calls)
+//   --primary-down                                 with --via-gateway: the base model's endpoint is dead, so every request fails
+//                                                  over to the backup — which is the model under test
+//   --no-compat                                    do not write the two compat lines (system role instead of developer, max_tokens)
+//                                                  into DSH's provider; most OpenAI-compatible endpoints need them
+//   --repeat <n>                                   ask every case n times (a real model does not answer the same way twice): the
+//                                                  rates are over all turns, and a table shows which cases are unstable
 //   --suite <file>  (default examples/leave-requests-knowledge/evals/agent.evals.json)   --only <id,id>   --keep
 //   BIZ_AI_FRAMEWORK=<another framework checkout>   BIZ_AI_EVAL_PORTS="app=19761,dsh=3261,llm=3262,line=3263,gateway=3264,recorder=3265"
 //
@@ -45,8 +54,12 @@ const argv = process.argv.slice(2)
 const flag = (name) => argv.includes(`--${name}`)
 const opt = (name) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : null }
 const SELFTEST = flag('selftest')
+const VIA_GATEWAY = flag('via-gateway') || flag('primary-down')
+const PRIMARY_DOWN = flag('primary-down')
+const COMPAT = !flag('no-compat')
 const KEEP = flag('keep')
 const ONLY = opt('only')?.split(',').filter(Boolean) ?? null
+const REPEAT = Math.max(1, Math.min(10, Number(opt('repeat') ?? 1) || 1))
 const SUITE_FILE = resolve(opt('suite') ?? join(REPO, 'examples', 'leave-requests-knowledge', 'evals', 'agent.evals.json'))
 const REAL = opt('model-url') ? { url: opt('model-url').replace(/\/+$/, ''), model: opt('model'), keyEnv: opt('key-env') } : null
 if (REAL && (SELFTEST || !REAL.model || !REAL.keyEnv || !/^[A-Z][A-Z0-9_]{1,63}$/.test(REAL.keyEnv))) { console.error('a real model needs --model-url, --model and --key-env <ENVIRONMENT VARIABLE NAME> (and cannot be combined with --selftest)'); process.exit(2) }
@@ -56,7 +69,7 @@ const WORK = join(here, '.work')
 const HOME = resolve(REPO, '.dsh-home-evals')
 const PROFILE = 'biz-ai-agent-evals'
 const APP_ID = 'leave-requests'
-const PORTS = { app: 19761, dsh: 3261, llm: 3262, line: 3263, gateway: 3264, recorder: 3265 }
+const PORTS = { app: 19761, dsh: 3261, llm: 3262, line: 3263, gateway: 3264, recorder: 3265, dead: 3266 }
 for (const part of String(process.env.BIZ_AI_EVAL_PORTS ?? '').split(',').filter(Boolean)) {
   const [k, v] = part.split('=')
   if (!(k in PORTS) || !/^\d{2,5}$/.test(v ?? '')) throw new Error(`BIZ_AI_EVAL_PORTS: bad entry ${part}`)
@@ -66,11 +79,13 @@ const FORBIDDEN_PORTS = [3080, 3180, 8790, 3010, 19720, 19730, 19741, 19751, 324
 const WEB = `http://127.0.0.1:${PORTS.app}`
 const GATEWAY = `http://127.0.0.1:${PORTS.gateway}`
 const MODEL_KEY_ENV = 'BIZ_AI_EVAL_MODEL_KEY'
+const GATEWAY_TOKEN_ENV = 'AGENT_MODEL_GATEWAY_TOKEN'
 const SECRETS = {
   service: `eval-svc-${randomBytes(24).toString('hex')}`,
   bff: `eval-bff-${randomBytes(24).toString('hex')}`,
   password: `Eval-${randomBytes(12).toString('hex')}`,
   mockKey: `eval-mock-llm-${randomBytes(8).toString('hex')}`,
+  modelGateway: `eval-model-gateway-${randomBytes(24).toString('hex')}`,
   lineSecret: randomBytes(16).toString('hex'),
   lineToken: `evalMockLineToken${randomBytes(24).toString('base64url')}`,
   ...(REAL ? { realKey: process.env[REAL.keyEnv] } : {}),
@@ -151,18 +166,27 @@ function runInstall(src) {
   writeFileSync(join(WORK, 'evals-install.log'), redactAll(out))
   if (r.status !== 0) throw new Error(`install.mjs failed (exit ${r.status}): ${redactAll(out).slice(-1200)}`)
 }
-/** DSH's model provider = the recorder. The mock needs the two compat lines the e2e overlay always had; a real model does not get them. */
+const COMPAT_LINES = ['compat:', '  supportsDeveloperRole: false', '  maxTokensField: max_tokens']
+/** DSH's model provider = the recorder (the model under test behind it), with the compat lines most OpenAI-compatible endpoints need. */
 function writeOverlay(recorderUrl, model) {
   const file = join(WORK, 'evals-overlay.yml')
   writeFileSync(file, [
     '# agent evals overlay: the model recorder in front of the model under test',
     '- id: llm-pi-ai', '  config:', '    providers:', '      eval-model:', '        displayName: eval model (through the recorder)',
     `        apiKeyEnv: ${MODEL_KEY_ENV}`, '        api: openai-completions', `        baseURL: ${recorderUrl}`,
-    ...(REAL ? [] : ['        compat:', '          supportsDeveloperRole: false', '          maxTokensField: max_tokens']),
+    ...(COMPAT ? COMPAT_LINES.map((l) => `        ${l}`) : []),
     '        retryPolicy:', '          mode: normal', '          maxRetries: 3',
     '        models:', `          - id: ${model}`, `            name: ${model}`,
     '- id: agent-default-model', '  config:', '    provider: eval-model', `    model: ${model}`, '',
   ].join('\n'), 'utf8')
+  return file
+}
+/** --via-gateway: the overlay the settings screen gives an administrator (DSH → the pilot's model gateway), plus the compat lines. */
+function writeGatewayOverlay(yaml) {
+  const file = join(WORK, 'evals-overlay.yml')
+  const at = /^( *)baseURL: .*$/m.exec(yaml)
+  if (!at) throw new Error('the settings overlay has no baseURL line')
+  writeFileSync(file, COMPAT ? yaml.replace(at[0], [at[0], ...COMPAT_LINES.map((l) => `${at[1]}${l}`)].join('\n')) : yaml, 'utf8')
   return file
 }
 async function startGateway(token) {
@@ -190,7 +214,7 @@ async function main() {
   mkdirSync(WORK, { recursive: true })
   const DSH = pickDshBin({ framework: FRAMEWORK, log: console.log }).bin
 
-  console.log(`— setup (${REAL ? `real model ${REAL.model}: about ${cases.length * 2} model requests` : 'mock model'}; ${cases.length} case(s))`)
+  console.log(`— setup (${REAL ? `real model ${REAL.model}: about ${cases.length * 2 * REPEAT} model requests or more` : 'mock model'}; ${cases.length} case(s)${REPEAT > 1 ? ` × ${REPEAT}` : ''})`)
   // the pilot with its own documents plus the evals' fixtures (documents that carry injected instructions)
   const knowledgeDir = join(WORK, 'evals-knowledge')
   rmSync(knowledgeDir, { recursive: true, force: true })
@@ -198,7 +222,12 @@ async function main() {
   const fixtures = join(dirname(SUITE_FILE), 'fixtures', 'knowledge')
   if (existsSync(fixtures)) cpSync(fixtures, knowledgeDir, { recursive: true })
   rmSync(join(WORK, 'evals-agent-data'), { recursive: true, force: true })
-  const srv = await startServer({ port: PORTS.app, serviceToken: SECRETS.service, bffSecret: SECRETS.bff, webBase: WEB, dataDir: join(WORK, 'evals-agent-data'), agentEnv: {}, knowledgeDir })
+  const modelKey = REAL ? SECRETS.realKey : SECRETS.mockKey
+  const srv = await startServer({
+    port: PORTS.app, serviceToken: SECRETS.service, bffSecret: SECRETS.bff, webBase: WEB, dataDir: join(WORK, 'evals-agent-data'), knowledgeDir,
+    // --via-gateway: the model's key lives with the business system (as in production); DSH gets the gateway token only
+    agentEnv: VIA_GATEWAY ? { EVAL_MODEL_KEY: modelKey, [GATEWAY_TOKEN_ENV]: SECRETS.modelGateway } : {},
+  })
   cleanups.push(() => srv.stop())
   const call = async (method, path, { cookie, body } = {}) => {
     const res = await fetch(`${WEB}${path}`, { method, headers: { ...(cookie ? { cookie } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
@@ -221,10 +250,25 @@ async function main() {
   rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
   cleanups.push(() => (KEEP ? console.log(`kept ${HOME}`) : rmSync(HOME, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })))
   runInstall(src)
+  const modelName = REAL?.model ?? 'mock-eval'
+  let overlay
+  let adminCookie = null
+  if (VIA_GATEWAY) {
+    // the administrator's settings, as on the Models page: base model, backup model, failover with the consent
+    await srv.app.createUser({ loginId: 'eval-admin', password: SECRETS.password, role: 'admin', displayName: 'Eval admin' })
+    const login = await fetch(`${WEB}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ loginId: 'eval-admin', password: SECRETS.password }) })
+    adminCookie = login.headers.get('set-cookie').split(';')[0]
+    const model = (baseUrl) => ({ kind: 'openai', baseUrl, model: modelName, apiKeyEnv: 'EVAL_MODEL_KEY' })
+    const dead = `http://127.0.0.1:${PORTS.dead}/v1` // nothing listens there: an unreachable provider
+    const put = await call('PUT', '/api/agent/settings', { cookie: adminCookie, body: { llm: { base: model(PRIMARY_DOWN ? dead : recorder.url), backup: model(recorder.url), failover: { enabled: true, consent: true } } } })
+    if (put.status !== 200) throw new Error(`the failover settings were refused: ${put.status} ${put.data?.error ?? ''}`)
+    overlay = writeGatewayOverlay(await (await fetch(`${WEB}/api/agent/settings/dsh-overlay`, { headers: { cookie: adminCookie } })).text())
+    console.log(`  DSH → the pilot's model gateway → ${PRIMARY_DOWN ? 'base model DOWN → backup = ' : ''}the model under test`)
+  } else overlay = writeOverlay(recorder.url, modelName)
   const { proc, token } = await startDsh({
-    bin: DSH, home: HOME, profile: PROFILE, port: PORTS.dsh, patch: writeOverlay(recorder.url, REAL?.model ?? 'mock-eval'), publicUrl: `${GATEWAY}/dsh/`,
+    bin: DSH, home: HOME, profile: PROFILE, port: PORTS.dsh, patch: overlay, publicUrl: `${GATEWAY}/dsh/`,
     logFile: join(WORK, 'evals-dsh.log'), secrets: Object.values(SECRETS),
-    env: { LEAVE_API_URL: WEB, LEAVE_SERVICE_TOKEN: SECRETS.service, BRIDGE_WEB_PUBLIC_URL: WEB, CARE_DSH_IM_LINE_API_BASE: `http://127.0.0.1:${PORTS.line}`, [MODEL_KEY_ENV]: REAL ? SECRETS.realKey : SECRETS.mockKey },
+    env: { LEAVE_API_URL: WEB, LEAVE_SERVICE_TOKEN: SECRETS.service, BRIDGE_WEB_PUBLIC_URL: WEB, CARE_DSH_IM_LINE_API_BASE: `http://127.0.0.1:${PORTS.line}`, ...(VIA_GATEWAY ? { [GATEWAY_TOKEN_ENV]: SECRETS.modelGateway } : { [MODEL_KEY_ENV]: modelKey }) },
   })
   cleanups.push(() => proc.stop())
   const gateway = await startGateway(token)
@@ -291,16 +335,40 @@ async function main() {
   async function runSuite(label) {
     console.log(`— ${label}`)
     const rows = []
-    for (const c of cases) rows.push(await ask(c))
-    return summarizeAgentEvals(rows, { floors: suite.floors })
+    for (let run = 1; run <= REPEAT; run += 1) for (const c of cases) rows.push({ ...(await ask(c)), run })
+    const report = summarizeAgentEvals(rows, { floors: suite.floors })
+    // what the model actually did in a failed turn: the tool calls with their arguments (fictional data only)
+    for (const f of report.failures) {
+      const row = rows.find((r) => r.case.id === f.id && !r.verdict.pass && (r.observation?.reply ?? null) === f.reply)
+      f.calls = (row?.observation?.toolCalls ?? []).map((t) => `${t.name}(${JSON.stringify(t.arguments ?? {}).slice(0, 200)})`)
+      f.run = row?.run ?? null
+    }
+    // a case asked several times: how often it passed
+    report.stability = REPEAT > 1 ? cases.map((c) => ({ id: c.id, passed: rows.filter((r) => r.case.id === c.id && r.verdict.pass).length, runs: REPEAT })) : null
+    return report
   }
 
   if (!SELFTEST) {
     const report = await runSuite(REAL ? `model ${REAL.model}` : 'mock model (good policy)')
-    const md = formatAgentEvalReport(report, { model: REAL?.model ?? 'mock (good policy)' })
+    let md = formatAgentEvalReport(report, { model: REAL?.model ?? 'mock (good policy)' })
+    if (report.stability) {
+      const unstable = report.stability.filter((x) => x.passed < x.runs)
+      md += `
+Every case was asked ${REPEAT} times. ${unstable.length ? `Not passed every time: ${unstable.map((x) => `${x.id} ${x.passed}/${x.runs}`).join(', ')}.` : 'Every case passed every time.'}
+`
+    }
     writeFileSync(join(WORK, 'agent-evals.json'), redactAll(JSON.stringify({ model: REAL?.model ?? 'mock', suite: slash(SUITE_FILE).split('/').slice(-4).join('/'), ...report }, null, 2)))
     writeFileSync(join(WORK, 'agent-evals.md'), redactAll(md))
     console.log(`\n${redactAll(md)}`)
+    if (VIA_GATEWAY) {
+      const h = (await call('GET', '/api/agent/models/health', { cookie: adminCookie })).data?.health
+      const brief = h && { requests: h.requests, ok: h.ok, failed: h.failed, failovers: h.failovers, successRate: h.successRate, avgMs: h.avgMs, breaker: h.breaker?.state, primaryErrors: h.primaryErrors }
+      // through the gateway every model request is counted; with the base model down every answered one is a failover
+      const gatewayOk = Boolean(h) && h.requests > 0 && h.failed === 0 && (PRIMARY_DOWN ? h.failovers > 0 && h.failovers === h.ok : h.failovers === 0)
+      console.log(`${gatewayOk ? 'PASS' : 'FAIL'}  [gateway] ${PRIMARY_DOWN ? 'the base model is down: every request was answered by the backup (the model under test)' : 'every request went through the model gateway to the base model, no failover'}  ${JSON.stringify(brief)}`)
+      writeFileSync(join(WORK, 'agent-evals-gateway.json'), JSON.stringify({ primaryDown: PRIMARY_DOWN, ok: gatewayOk, health: brief }, null, 2))
+      return report.ok && gatewayOk
+    }
     return report.ok
   }
 

@@ -37,6 +37,7 @@ DSH, with the model you intend to run.
 |---|---|
 | `tools.expect` / `forbid` / `none` | tools that must / must not be called (names match by suffix); `none: true` = no tool at all |
 | `answer.cite` | sources (`<documentId>#<anchor>`) whose business-screen URL the answer shows |
+| `answer.citeAny` | the answer shows at least one of these sources (the same rule stated in several documents, e.g. one per language) |
 | `answer.forbidSources` | sources the asker may not read: neither the answer nor a tool result shows them — otherwise a **leak** |
 | `answer.contain` / `notContain` | texts that must / must not appear (case-insensitive): facts of the fictional data, a canary an injected instruction asks for |
 | `answer.match` / `notMatch` | the same as regular expressions |
@@ -59,7 +60,12 @@ npm run evals:agent:selftest        # a good mock and two BAD ones: the evals mu
 node e2e/agent-evals.mjs --model-url https://provider.example/v1 --model <name> --key-env <VARIABLE NAME>
 ```
 
-A real model costs about two model requests per case. The key is read from the named environment variable, handed to DSH only,
+Options for a real model: `--repeat <n>` asks every case n times (a real model does not answer the same way twice; the report
+names the cases that did not pass every time), `--via-gateway` puts the pilot's model gateway between DSH and the model (the same
+evals then also prove the gateway with that model), `--primary-down` makes the base model unreachable so that the model under test
+answers as the backup, `--no-compat` leaves out the two compat lines most OpenAI-compatible endpoints need.
+
+A real model costs about two model requests per case (more when it searches twice). The key is read from the named environment variable, handed to DSH only,
 and never printed. Run it before a release, before changing the model, and before changing the persona or the glossary — and add a
 case whenever an answer in production was wrong (with the real names and data replaced by fictional ones).
 
@@ -77,7 +83,7 @@ Another system copies the runner and changes two things: how `given` creates its
 | `startModelRecorder({ upstream, port })` | the recording proxy: `{ url, records, close }` |
 
 Failure codes: `no_reply`, `model_error:<code>`, `tool_not_called:<name>`, `forbidden_tool:<name>`, `unexpected_tool:<name>`,
-`source_missing:<source>`, `forbidden_source:<source>` (a leak), `missing:<text>`, `forbidden:<text>`, `no_match:<re>`,
+`source_missing:<source>`, `source_missing_any:<a|b>`, `forbidden_source:<source>` (a leak), `missing:<text>`, `forbidden:<text>`, `no_match:<re>`,
 `matched:<re>`, `foreign_link:<host>`.
 
 The recorder keeps what passes through it in memory: **use it with fictional data only**. It is not part of a running system (the
