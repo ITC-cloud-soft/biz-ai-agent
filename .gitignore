@@ -4,6 +4,7 @@ node_modules/
 .env.*
 *.tgz
 .dsh-home-e2e/
+.dsh-home-evals/
 e2e/.work/
 .data/
 .dsh-cli/

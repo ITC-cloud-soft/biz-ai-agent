@@ -1,0 +1,19 @@
+{
+  "name": "@dsh-bridge/agent-evals",
+  "version": "0.0.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Answer-level evals for an AI employee on a Bridge v1 business system: fixed questions asked on a real DSH, judged by deterministic assertions (which tool was called, which source was cited, which facts appear, what must never appear), with a recorder that sees the tool calls of any OpenAI-compatible model",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.mjs"
+  }
+}

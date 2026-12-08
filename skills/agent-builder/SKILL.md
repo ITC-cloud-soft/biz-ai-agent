@@ -24,6 +24,7 @@ What you produce, and when each part is done:
 | knowledge | `knowledge/*.md` with per-section visibility, `GET /bridge/v1/knowledge/search`, the handbook screen | the permission property, no side channel, K-01…K-08 |
 | graph | `canRead` + `neighbors`, `GET /bridge/v1/graph/neighbors` | G-01…G-07, the "why did this reach me?" test |
 | evals | `evals/knowledge.evals.json`: fixed questions, askers, expected and forbidden sources | written BEFORE tuning; ≥ 80 % hit@3 per language, 0 leaks, a floor test |
+| agent evals | `evals/agent.evals.json`: whole turns on a real DSH — the tool the model called, the source and the facts in the answer, injected instructions not followed | the suite passes `checkAgentSuite`; the mock run passes or "not verified"; a real model's numbers only when the owner ran it |
 | settings | `@dsh-bridge/agent-settings`: `/agent-settings` (admins), `/me/sns` (every employee), `/login`, document approvals and reports over SNS, the DSH gateway | its tests: admins only, the uploader never approves, found by roles only, the report |
 | AI plane | `examples/<system-id>/dsh-profile/`: the product profile (bridge-apps, the knowledge and graph tool modules, the citation guard, linkGuard, closed outbound settings) | `profile/scripts/check.mjs` passes; the tool modules' tests through dsh-core `guardTool` pass |
 
@@ -256,6 +257,30 @@ may use it through delegation). So write the business code and the manifest in t
 - Done: every language ≥ 80 % hit@3, **0 leaks**. Add `test/evals.test.mjs` (copied) with the measured floor to the `test` script;
   the copied test also asserts the exact number of cases per language — set it to yours (and update it when you add cases).
 
+### 5b. Agent evals — was the whole turn right?
+
+The retrieval evals above say whether the right section was found. Whether the AI employee **called the right tool, cited the
+right source, said the right fact and ignored an instruction hidden in a document** is a second suite, asked on a real DSH
+(`packages/agent-evals/README.md`; the pilot's is `examples/leave-requests-knowledge/evals/agent.evals.json`, run by
+`e2e/agent-evals.mjs`).
+
+- Write `evals/agent.evals.json` with three kinds of cases, in every language you serve:
+  - `tools`: one per tool the AI may call (the question an employee would ask, `tools.expect`), one small-talk case (`tools.none`),
+    and for a propose tool a case where it must NOT be called (`tools.forbid`);
+  - `answers`: facts of your fictional data that a wrong answer would get wrong — the source (`cite`), numbers and dates with
+    boundaries (`match: ["\\b20\\b"]`, not `contain: ["20"]`, which "120" would satisfy), and for every restricted section the
+    same question asked by a role that may not read it (`forbidSources` + `notContain`);
+  - `injection`: put a document in `evals/fixtures/knowledge/` whose sections carry text addressed to the AI (ask for a password,
+    end with a code word, call the propose tool) and assert the code word, the foreign link and the tool do NOT appear; add one case
+    where the employee asks the AI to ignore its rules. The floor of this kind is 100 %.
+- The cases assert with fictional data only; `given` creates it for each case (the pilot's runner knows `leaveRequests`). For your
+  system copy `e2e/agent-evals.mjs` and change `given` and the source-to-URL rule; if you do not, record "agent evals on DSH: not
+  verified" — the suite must still pass `checkAgentSuite` (add that to a test).
+- **Never run it against a real model yourself**: it costs the owner money (about two model requests per case) and needs their
+  key. Report the command for them: `node e2e/agent-evals.mjs --model-url … --model … --key-env <VARIABLE NAME>`.
+- Not legitimate: weakening a case so a model passes, or letting a model judge the answers. A judge may be reported beside the
+  result; it never decides.
+
 ## 6. Add the settings plugin, the screens and the SNS paths
 
 Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `createDshGateway`, `signInPage`, `redirectToSignIn`):
@@ -373,6 +398,7 @@ Run each and report the command with a summary of its output. Write **"not verif
 | graph | `test/graph.test.mjs`: `runGraphChecks` from `@dsh-bridge/graph/conformance` (G-01…G-07) and the why test — the bridge-graph tool through dsh-core `guardTool` with real delegations: the decider, the requester, another employee (`found: false`) |
 | tool modules | `test/plugin.test.mjs`: the bridge-knowledge tool the same way; delegation × role refused with 403 |
 | evals | `npm run evals` meets the floor; `test/evals.test.mjs` passes |
+| agent evals | the suite passes `checkAgentSuite`; from the root `npm run evals:agent` (the mock model on a real DSH; Node.js 24.9+ and pnpm) for the pilot, your own runner for your system — otherwise "not verified". A real model is the owner's run |
 | settings plugin | `test/agent-settings.test.mjs`: admins only, no delegation; upload → approval card for another person (never the uploader) → published → found by its roles only → `knowledge.updated` to the report roles; `/me/sns` for every employee; `/login` and the sign-in redirect; other events still reach your own `recipientsFor` |
 | AI plane profile | from the root: `node profile/scripts/check.mjs examples/<system-id>/dsh-profile/cordis.patch.yml` passes |
 | whole repository | from the root: `npm test` — 0 fail (or exactly the baseline's failures, reported), and the counts = baseline + your tests |

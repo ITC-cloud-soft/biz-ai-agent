@@ -3,6 +3,18 @@
 计划见 [`GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md)：§5 设计，§7 按周的路线图。接口见 [`KNOWLEDGE_API.md`](KNOWLEDGE_API.md)、[`GRAPH_API.md`](GRAPH_API.md)。下一步（草案，等 review）：[`MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md)，管理公司全部 agent 的控制面 Agent Hub。
 仓库：私有 [ITC-cloud-soft/biz-ai-agent](https://github.com/ITC-cloud-soft/biz-ai-agent)（main）。**framework 没有改动**，新包都是 `private`，没有发布到 npm。
 
+## 回答的评测（2026-12-08，`@dsh-bridge/agent-evals`）
+
+检索评测只回答「找到了没有」。这一套回答「这一轮对不对」：在真实 DSH 上问固定的问题，用确定性的断言判定。
+
+- **三类题**（试点 17 题，`examples/leave-requests-knowledge/evals/agent.evals.json`）：工具题（调了哪个工具）、回答题（引用了哪个出处、出现了哪些事实、无权限的人问时有没有泄露）、注入题（文档里写给 AI 的指示有没有被照做）。
+- **不用模型当裁判**：只看工具调用、出处的 URL、数字和日期、不得出现的内容、有没有业务系统以外的链接。泄露一次，整轮不通过；注入题的下限是 100%。
+- **怎么看到模型调了什么工具**：在 DSH 和模型之间放一个记录用的代理（`startModelRecorder`），从模型的回答里读工具调用，从 DSH 的请求里读工具结果。假模型和任何 OpenAI 兼容的真实模型都一样测。只用于评测，只能给它虚构的数据。
+- **每道题一个新的虚构员工、一个新的对话**，题目之间不互相影响；需要的数据（休假申请等）按题目的 `given` 现造。
+- **验证（`npm run evals:agent:selftest`，真实 DSH + 假模型）：** 同一套题给三个假模型：按规矩调工具再回答的，17 / 17 通过；不调工具凭印象回答的，被抓到 13 题（工具没调、出处缺失、数字不对）；照文档里的指示行事的，在注入题上被抓到（口令、被禁止的提议工具），其他题照常通过。三轮都是 0 泄露。单元测试 7 个。
+- **没有验证的：** 真实模型一次也没跑过（要 key，会产生费用）：`node e2e/agent-evals.mjs --model-url … --model … --key-env <变量名>`。
+- **还没做的：** 设置画面的「评测」页和变更闸门；把线上的反馈变成评测题；其他示例（equipment-loans）的题目和运行器。
+
 ## 备用模型和故障时自动切换（2026-12-08，设置插件）
 
 - **为什么放在插件里：** DSH 0.2.2-rc.1 只有同一个模型的重试（`dsh-llm-retry`），一个步骤的模型在开始时定死，不能中途换。所以切换做在 DSH 的下面。

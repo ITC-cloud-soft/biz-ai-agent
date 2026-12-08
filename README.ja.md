@@ -193,6 +193,7 @@ npm run vendor:install      # 初回のみ：vendor のフォークの依存
 npm run test:quick          # 1 分ほどで終わる一部だけ
 npm test                    # すべてのパッケージ、プラグイン、サンプル：約 1300 テスト、失敗 0、4〜9 分ほど（PostgreSQL / MySQL がないと少し skip）
 npm run e2e                 # 本物の DSH + 模擬モデル + 模擬 LINE でパイロットを実行：21 / 21 PASS
+npm run evals:agent         # 本物の DSH で回答の評価（ツールの選択・出典・事実・注入）：17 問、模擬モデル
 ```
 
 **手元の準備なしで：** [GitHub Codespaces で開く](https://codespaces.new/ITC-cloud-soft/biz-ai-agent)と、dev container が Node 24 と pnpm を用意し、`npm install` と `npm run vendor:install` まで済ませます。あとは `npm test` と `npm run e2e` です。
