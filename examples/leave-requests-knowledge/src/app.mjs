@@ -12,7 +12,7 @@
 // the company documents in knowledge/*.md, indexed with per-section visibility, searched with the asker's own rights at
 // GET /bridge/v1/knowledge/search, and the handbook screen /handbook/:docId the sources link to (the same visibility).
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +27,8 @@ import { bridgePiiScreen, buildKnowledgeIndex, canSee, readKnowledgeDir, registe
 
 export const MANIFEST_FILE = fileURLToPath(new URL('../bridge.manifest.yaml', import.meta.url))
 export const KNOWLEDGE_DIR = fileURLToPath(new URL('../knowledge/', import.meta.url))
+/** The retrieval evals (npm run evals): the settings plugin's change gate runs the same questions on a change. */
+export const KNOWLEDGE_EVALS_FILE = fileURLToPath(new URL('../evals/knowledge.evals.json', import.meta.url))
 export const ROLES = Object.freeze(['admin', 'manager', 'staff'])
 const SESSION_COOKIE = 'lr_session'
 const SESSION_TTL_MS = 12 * 3600_000
@@ -52,6 +54,7 @@ export async function createLeaveApp({
   serviceToken, bffSecret, orgId = 'example-org', now = () => new Date(), log = () => {},
   manifest = { file: MANIFEST_FILE }, webBase = '', knowledgeDir = KNOWLEDGE_DIR, knowledgeOptions = {},
   dataDir = null, agentEnv = process.env, agentFetch = globalThis.fetch, vectorDb = null, dsh = null, modelRouter = {},
+  knowledgeEvals = JSON.parse(readFileSync(KNOWLEDGE_EVALS_FILE, 'utf8')),
 }) {
   const store = createMemoryStore({ now })
   const data = { users: new Map(), sessions: new Map(), leave: new Map(), approvals: new Map() }
@@ -365,7 +368,7 @@ export async function createLeaveApp({
     launchToken: dsh.launchToken,
     logger: { info() {}, warn: (...m) => log('[dsh-gateway]', ...m), error: (...m) => log('[dsh-gateway]', ...m) },
   }) : null
-  await agent.register(bridge, { baseDocuments, buildIndex, webBase, knowledgeOptions, screen: bridgePiiScreen({ hooks, ctx: () => kit.ctx() }), gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout' })
+  await agent.register(bridge, { baseDocuments, buildIndex, webBase, knowledgeOptions, screen: bridgePiiScreen({ hooks, ctx: () => kit.ctx() }), gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout', evals: { knowledge: knowledgeEvals } })
   const knowledge = agent.knowledge
   registerKnowledge(bridge, knowledge)
   /** Rebuilds the index (documents added or changed; e.g. a document for one employee: visibility { users: [id] }). */

@@ -1,6 +1,7 @@
 // The settings document (agent-settings.json in the data directory): defaults, strict validation of a change, the public view.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { GATE_DEFAULTS } from './gate.mjs'
 import { keyStatus, seal } from './secrets.mjs'
 
 export const MODES = Object.freeze(['bm25f', 'rag', 'graph'])
@@ -22,6 +23,8 @@ export function defaultSettings({ adminRoles = ['admin'], vectorStore = 'file' }
     llm: { base: model(), backup: model(), failover: { enabled: false, consent: false }, embedding: { enabled: false, ...model(), dimensions: null } },
     knowledge: { mode: 'bm25f', vectorStore },
     sns: { requireApproval: true, approverRoles: [...adminRoles], reportRoles: [...adminRoles], reportOn: { rebuilt: true, failures: true } },
+    // the change gate (gate.mjs): off by default — every change then takes effect at once and is only recorded as a version
+    gate: { ...GATE_DEFAULTS },
   }
 }
 
@@ -70,7 +73,7 @@ function applyModel(cur, patch, where, { masterKey, embedding = false }) {
 
 /** current + a change (PUT body) → the new settings. Throws SettingsError (400). */
 export function applySettingsPatch(current, patch, { roles, masterKey = null, vectorDbAvailable = false, gatewayAvailable = false } = {}) {
-  keys(patch, ['llm', 'knowledge', 'sns'], 'settings')
+  keys(patch, ['llm', 'knowledge', 'sns', 'gate'], 'settings')
   const next = structuredClone(current)
   if (patch.llm !== undefined) {
     keys(patch.llm, ['base', 'backup', 'failover', 'embedding'], 'llm')
@@ -107,6 +110,21 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
       for (const [k, v] of Object.entries(patch.sns.reportOn)) { if (typeof v !== 'boolean') throw new SettingsError('invalid_settings', `sns.reportOn.${k}`); next.sns.reportOn[k] = v }
     }
   }
+  if (patch.gate !== undefined) {
+    keys(patch.gate, ['enabled', 'knowledgeMinPassRate', 'reportMaxAgeDays'], 'gate')
+    next.gate = { ...GATE_DEFAULTS, ...next.gate }
+    if (patch.gate.enabled !== undefined) { if (typeof patch.gate.enabled !== 'boolean') throw new SettingsError('invalid_settings', 'gate.enabled'); next.gate.enabled = patch.gate.enabled }
+    if (patch.gate.knowledgeMinPassRate !== undefined) {
+      const v = patch.gate.knowledgeMinPassRate
+      if (typeof v !== 'number' || !(v >= 0.5 && v <= 1)) throw new SettingsError('invalid_gate_floor', 'gate.knowledgeMinPassRate: 0.5 to 1')
+      next.gate.knowledgeMinPassRate = Math.round(v * 100) / 100
+    }
+    if (patch.gate.reportMaxAgeDays !== undefined) {
+      const v = patch.gate.reportMaxAgeDays
+      if (!Number.isInteger(v) || v < 1 || v > 90) throw new SettingsError('invalid_gate_age', 'gate.reportMaxAgeDays: 1 to 90')
+      next.gate.reportMaxAgeDays = v
+    }
+  }
   if (next.knowledge.mode === 'rag' && patch.knowledge?.mode === 'rag' && !next.llm.embedding.enabled) throw new SettingsError('embedding_required', 'knowledge.mode rag needs an embedding model (llm.embedding.enabled)')
   // the knowledge graph is built by the base model: refuse it, like RAG, until that model is set (URL, model and a key or its variable)
   const base = next.llm.base
@@ -133,7 +151,7 @@ export function publicSettings(s, { env, masterKey } = {}) {
 export function loadSettings(file, defaults) {
   if (!existsSync(file)) return structuredClone(defaults)
   const s = JSON.parse(readFileSync(file, 'utf8'))
-  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns } }
+  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns }, gate: { ...defaults.gate, ...s.gate } }
 }
 
 /** Atomic write (temp file + rename). */

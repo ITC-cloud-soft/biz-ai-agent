@@ -296,6 +296,20 @@ right source, said the right fact and ignored an instruction hidden in a documen
 - A real model does not answer the same way twice: the owner's run uses `--repeat 3` or more, and a case that fails once in
   several runs is reported as unstable, not as passed.
 
+### 5c. The change gate — evals before a change takes effect
+
+The settings plugin can hold back a change of the models, the search method or the glossary until it passes its evals
+(`packages/agent-settings/README.md` "Versions, the change gate"; docs/AGENT_SETTINGS.md §2.6). Your part:
+
+- pass your retrieval suite to it: `agent.register(bridge, { …, evals: { knowledge: JSON.parse(readFileSync(<evals/knowledge.evals.json>)) } })`
+  (the pilot: `KNOWLEDGE_EVALS_FILE` in `src/app.mjs`). Without it, a search or glossary change can only pass by another
+  administrator's approval;
+- copy the pilot's `test/change-gate.test.mjs` (gate off = immediate + versions + rollback; gate on = a glossary change waits for
+  the retrieval evals; a harmful one fails and names the broken questions; a new model waits for its report; the author never
+  approves). The harmful glossary must be MEASURED on your suite first (a narrow synonym list often breaks nothing);
+- leave the gate off by default (the owner turns it on on the Evals page) and tell the owner how a model report gets in:
+  `AGENT_EVALS_TOKEN` + `--report-to`, or adding `agent-evals.json` on the page.
+
 ## 6. Add the settings plugin, the screens and the SNS paths
 
 Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `createDshGateway`, `signInPage`, `redirectToSignIn`):
@@ -425,6 +439,7 @@ Run each and report the command with a summary of its output. Write **"not verif
 | agent evals | the suite passes `checkAgentSuite`; from the root `npm run evals:agent` (the mock model on a real DSH; Node.js 24.9+ and pnpm) for the pilot, your own runner for your system — otherwise "not verified". A real model is the owner's run |
 | glossary | `test/glossary.test.mjs` (copied, adapted): administrators only, no delegation; a word the documents never use finds its section once the glossary names the term; visibility unchanged; personal data refused |
 | number check | `dsh-profile/package.json` lists `@dsh-bridge/plugin-grounding` in `dependencies` and `dsh.profile.bundles`, the persona carries `groundingRules(...)` (`test/dsh-profile.test.mjs`); on a real DSH `npm run evals:agent:selftest` (root) shows 0 marked answers for the good model and marks the one that changes figures — otherwise "not verified" |
+| change gate | `test/change-gate.test.mjs` (copied, adapted) passes; `register` gets your retrieval suite (`evals.knowledge`) |
 | settings plugin | `test/agent-settings.test.mjs`: admins only, no delegation; upload → approval card for another person (never the uploader) → published → found by its roles only → `knowledge.updated` to the report roles; `/me/sns` for every employee; `/login` and the sign-in redirect; other events still reach your own `recipientsFor` |
 | AI plane profile | from the root: `node profile/scripts/check.mjs examples/<system-id>/dsh-profile/cordis.patch.yml` passes |
 | whole repository | from the root: `npm test` — 0 fail (or exactly the baseline's failures, reported), and the counts = baseline + your tests |

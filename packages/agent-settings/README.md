@@ -84,6 +84,30 @@ results (`terms`; a "nothing found" answer never changes), so the AI employee's 
 - It is vocabulary, not a way around visibility: a synonym that matches a restricted section still shows that section only to
   the roles that may read it.
 
+## Versions, the change gate and the Evals page
+
+Every change of the settings or the glossary is a **version** (`versions.json` in the data directory, the last 50). A version
+that was in effect before can be restored (`POST /api/agent/versions/:id/rollback`): models, search and glossary come back, the
+gate and the SNS rules stay as they are now.
+
+The **change gate** (`settings.gate`, off by default — then every change takes effect at once, as before) makes a change that
+alters what the AI does wait until its evidence is in (`gate.mjs`):
+
+- the search method, the vector store, the embedding model or the glossary (or the base model in knowledge-graph mode): the
+  system's retrieval evals run on the new search, built aside, and on the current one — every language at or above the pass
+  line (default 80 %), no leak, and **no question that passes today may fail**. Pass the suite with
+  `register(bridge, { …, evals: { knowledge: suite } })` (the same `evals/knowledge.evals.json` as `npm run evals`);
+- a chat model that is not answering yet (a new base model; the backup once failover is on): an agent-eval report for exactly that
+  model (endpoint + name), passing its floors with no leak, not older than 7 days. The runner hands it in with
+  `npm run evals:agent -- --model-url … --model … --key-env … --report-to <this system>` and `AGENT_EVALS_TOKEN` (32+ characters,
+  `POST /agent-evals/v1/reports` — that token opens nothing else), or an administrator adds `agent-evals.json` on the Evals page;
+- a change that loosens a rule (the gate itself, approval of documents, who approves): another administrator.
+
+A pending version whose evidence failed or cannot come can be approved by **another** administrator (an approval card on SNS and
+the Evals page; the author and the requester never decide). A change that needs no evidence (a rotated key, report roles) takes
+effect at once even with the gate on. The persona of the AI employee lives in the DSH profile (git), not here: run the agent evals
+in CI before changing it.
+
 Rules it keeps: everything is for people of the admin roles (no delegation reaches it); permissions first in every search method;
 a document with personal data is refused and its text is not kept; graph names flagged by the screen are dropped; a failing model
 falls back to BM25F and the failure is reported; keys never appear in an answer, a log or a file in clear.

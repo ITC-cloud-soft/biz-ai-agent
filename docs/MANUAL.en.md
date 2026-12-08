@@ -579,6 +579,17 @@ Both exist to make answers trustworthy, and neither uses a model to judge.
 - **Number check** (DSH side, `@dsh-bridge/plugin-grounding`): every figure in an answer must be found in what the tools returned in the recent turns, or in the employee's own words. A figure that is not gets a one-line note after the answer (default), or the answer is not sent (`mode: withhold`). It compares numbers only: a wrong sentence built from the right numbers is the evals' job. Whole numbers below 10 are not checked.
 - **The rule that follows: a figure the AI should state must come out of a tool.** A total, a balance, a count: make it a field of the tool result (computed by the business system under the asker's rights), never a list for the model to add up.
 
+### 9.6 The change gate and versions (settings screen, Evals page)
+
+- **Every change is a version, and you can go back to one that was in effect before.** Going back takes effect at once: models, search and glossary come back; the gate and the SNS rules stay as they are.
+- **The gate is off by default.** When it is on, a change of the models, the search method or the glossary waits, and the current settings stay in effect, until:
+  - a search or glossary change: the system's own retrieval eval questions run on the new search and on the current one. Every language at or above the pass line (default 80 %), no leak, and nothing that passes today may fail. The screen names the questions it would break.
+  - a new chat model: an answer-eval report for that model (the eval runner hands it in with `--report-to`, or you add `agent-evals.json` on the page), passing, no leak, at most 7 days old.
+  - loosening a rule (turning the gate off, lowering the pass line, turning document approval off …): another administrator approves.
+- When the evals fail or cannot come, **another** administrator can approve the change (an approval card on SNS and the page). The person who made it cannot.
+- The AI employee's persona lives in the DSH profile (git), not behind this gate: run `npm run evals:agent` in CI or locally before changing it.
+- Details: [`AGENT_SETTINGS.md`](AGENT_SETTINGS.md) §2.6.
+
 ---
 
 ## 10. Deployment and configuration

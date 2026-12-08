@@ -73,6 +73,17 @@ const M = {
   duplicate_word: { ja: '同じ言葉が 2 つの用語に使われています。1 つの言葉は 1 つの用語だけにしてください。', en: 'The same word is used by two terms. One word belongs to one term only.', zh: '同一个词被两个术语使用了。一个词只能属于一个术语。' },
   glossary_personal_data: { ja: '用語集に個人情報らしいものがあります（氏名・電話番号・メールなど）。用語集には言葉だけを入れてください。何も保存していません。', en: 'The glossary seems to hold personal data (a name, phone number, e-mail …). A glossary holds vocabulary only. Nothing was saved.', zh: '术语表里好像有个人信息（姓名、电话、邮箱等）。术语表只放词汇。什么都没有保存。' },
   q_required: { ja: '質問を入れてください（200 文字まで）。', en: 'Type a question (up to 200 characters).', zh: '请输入问题（最多 200 个字符）。' },
+  // the change gate and the versions
+  invalid_gate_floor: { ja: '合格ラインは 50〜100 % で指定してください。', en: 'The pass line is 50 to 100 %.', zh: '及格线要在 50% 到 100% 之间。' },
+  invalid_gate_age: { ja: '評価レポートの有効期間は 1〜90 日です。', en: 'An eval report stays valid for 1 to 90 days.', zh: '评测报告的有效期是 1 到 90 天。' },
+  not_pending: { ja: 'この版はもう待ち状態ではありません。画面を読み込み直してください。', en: 'This version is no longer waiting. Reload the screen.', zh: '这个版本已经不在等待中了。请重新加载画面。' },
+  gate_not_passed: { ja: 'まだ反映できません。評価がそろっていないか、不合格です。ほかの管理者に承認を依頼できます。', en: 'This version cannot take effect yet: its evals are missing or failed. You can ask another administrator to approve it.', zh: '这个版本还不能生效：评测还没齐，或者没通过。可以请另一位管理员批准。' },
+  gate_passed: { ja: '評価に合格しています。承認は要りません。「反映する」を押してください。', en: 'The evals passed: no approval is needed. Press "Put into effect".', zh: '评测已经通过，不需要批准。请点「生效」。' },
+  approval_pending: { ja: 'すでに承認を依頼しています。', en: 'An approval has already been requested.', zh: '已经请求过批准了。' },
+  cannot_roll_back: { ja: 'この版には戻せません（以前に反映された版だけに戻せます）。', en: 'You cannot go back to this version (only to one that was in effect before).', zh: '不能回到这个版本（只能回到以前生效过的版本）。' },
+  no_knowledge_suite: { ja: 'この業務システムには検索の評価問題が登録されていません（開発者が evals/knowledge.evals.json を渡します）。', en: 'This business system has no retrieval eval questions (the developer passes evals/knowledge.evals.json).', zh: '这个业务系统没有登记检索评测题（由开发者提供 evals/knowledge.evals.json）。' },
+  invalid_report: { ja: '評価レポートを読み取れませんでした（agent-evals.json をそのまま選んでください）。', en: 'The eval report could not be read (choose the agent-evals.json file as it is).', zh: '无法读取评测报告（请直接选择 agent-evals.json 文件）。' },
+  invalid_token: { ja: 'トークンが正しくありません。', en: 'The token is not valid.', zh: 'token 不正确。' },
 }
 
 /** The sentence for an error code in the language (ja / en / zh), or null when the code has none. */

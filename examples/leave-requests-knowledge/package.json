@@ -12,7 +12,7 @@
     "start": "node src/server.mjs",
     "validate": "bridge-validate manifest bridge.manifest.yaml --strict",
     "evals": "node evals/run.mjs",
-    "test": "node --test --test-concurrency=1 test/app.test.mjs test/conformance.test.mjs test/knowledge.test.mjs test/plugin.test.mjs test/evals.test.mjs test/agent-evals-suite.test.mjs test/graph.test.mjs test/agent-settings.test.mjs test/model-failover.test.mjs test/glossary.test.mjs test/pgvector.test.mjs test/dsh-profile.test.mjs test/try-chat.test.mjs"
+    "test": "node --test --test-concurrency=1 test/app.test.mjs test/conformance.test.mjs test/knowledge.test.mjs test/plugin.test.mjs test/evals.test.mjs test/agent-evals-suite.test.mjs test/graph.test.mjs test/agent-settings.test.mjs test/model-failover.test.mjs test/glossary.test.mjs test/change-gate.test.mjs test/pgvector.test.mjs test/dsh-profile.test.mjs test/try-chat.test.mjs"
   },
   "dependencies": {
     "@dsh-bridge/agent-settings": "0.3.0",

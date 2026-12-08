@@ -25,10 +25,10 @@ export interface AppConfig {
   signOut?: string | null
 }
 type T = ReturnType<typeof translator>
-type Page = 'overview' | 'models' | 'knowledge' | 'sns'
+type Page = 'overview' | 'models' | 'knowledge' | 'evals' | 'sns'
 const PAGES: { id: Page; icon: string; key: Key }[] = [
   { id: 'overview', icon: 'gauge', key: 'navOverview' }, { id: 'models', icon: 'cpu', key: 'navModels' },
-  { id: 'knowledge', icon: 'book', key: 'navKnowledge' }, { id: 'sns', icon: 'chat', key: 'navSns' },
+  { id: 'knowledge', icon: 'book', key: 'navKnowledge' }, { id: 'evals', icon: 'shield', key: 'navEvals' }, { id: 'sns', icon: 'chat', key: 'navSns' },
 ]
 
 /* ---------------------------------------------------------------- data */
@@ -503,10 +503,10 @@ function Glossary({ t, lang, reload, notify }: { t: T; lang: Lang; reload: () =>
     try {
       // a row left completely empty is not a term; a half-filled one is sent, so the API can say what is missing
       const terms = rows.filter((r) => r.term.trim() || r.meaning.trim() || r.synonyms.trim()).map((r) => ({ term: r.term.trim(), meaning: r.meaning.trim(), synonyms: splitWords(r.synonyms) }))
-      const r = await api<{ glossary: GlossaryData }>('PUT', '/api/agent/glossary', { terms })
+      const r = await api<{ glossary: GlossaryData; applied: boolean; version: { id: number } | null }>('PUT', '/api/agent/glossary', { terms })
       take(r.glossary)
       await reload()
-      notify(t('saved'))
+      notify(r.applied === false && r.version ? t('savedPending', { id: String(r.version.id) }) : t('saved'))
     } catch (e) { notify(`${t('failed')}: ${(e as Error).message}`, 'bad') } finally { setBusy(false) }
   }
   if (!data) return null
@@ -673,6 +673,221 @@ function Sns({ t, cfg, lang, dark, settings, saveSettings, notify }: { t: T; cfg
 }
 
 /* ---------------------------------------------------------------- shell */
+/* ---------------------------------------------------------------- evals, the change gate, the versions */
+interface LangStat { cases: number; passed: number; passRate: number | null; leaks: number }
+interface KnowledgeRun { at: string; reason: string; version: number | null; mode: string; k: number; total: LangStat; byLang: Record<string, LangStat>; failures: { id: string; lang: string; asker: string; q: string; expect: string[]; forbid: string[]; got: string[]; leaks: number }[] }
+interface AgentReport { id: string; receivedAt: string; by: string | null; model: string; modelUrl: string; ok: boolean; total: LangStat; byKind: Record<string, LangStat>; byLang: Record<string, LangStat>; turns: number | null; marked: number | null; failures: { id: string; kind: string; q: string; failures: string[]; leak: boolean; reply: string }[] }
+interface GateItem { kind: 'knowledge' | 'model' | 'policy'; state: 'pass' | 'fail' | 'waiting' | 'approval'; reason?: string; slot?: string; model?: string; baseUrl?: string; result?: { pass: boolean; minPassRate: number; belowFloor: string[]; leaks: number; newlyFailing: string[]; newlyPassing: string[]; problems?: string[]; baseline: { byLang: Record<string, LangStat> }; candidate: { byLang: Record<string, LangStat> } }; report?: { receivedAt: string; passRate: number | null; leaks: number } | null }
+interface VersionRow {
+  id: number; at: string; by: string | null; kind: string; from: number | null; status: string; current: boolean; changes: string[]; appliedAt: string | null; appliedHow: string | null
+  approval: { status: string; requestedBy: string; decidedBy: string | null } | null; verdict?: { state: string; items: GateItem[] }; knowledge?: { state: string; error?: string } | null; canDecide: boolean; canRollBack: boolean
+}
+interface EvalsData { knowledge: KnowledgeRun[]; agent: AgentReport[]; suite: { knowledge: { cases: number; languages: string[] } | null }; runner: { tokenAvailable: boolean; tokenEnv: string; url: string }; inUse: { slot: string; model: string; baseUrl: string }[] }
+interface VersionsData { currentId: number; gate: { enabled: boolean; knowledgeMinPassRate: number; reportMaxAgeDays: number }; pending: VersionRow | null; versions: VersionRow[] }
+
+const pctOf = (x: number | null | undefined) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`)
+const stateTone = (s: string): 'ok' | 'bad' | 'warn' | 'info' | 'neutral' => (s === 'pass' || s === 'applied' ? 'ok' : s === 'fail' || s === 'rejected' ? 'bad' : s === 'waiting' || s === 'pending' ? 'warn' : s === 'approval' ? 'info' : 'neutral')
+/** A change code (llm.base, glossary …) in words. */
+const changeLabel = (t: T, c: string) => t(`chg_${c.replace('.', '_')}` as Key)
+
+/** The banner every other page shows while a version waits: what is in effect is unchanged until then. */
+function PendingBanner({ t, pending, go }: { t: T; pending: VersionRow; go: (p: Page) => void }) {
+  return (
+    <div className="as-alert as-alert--info as-pending-banner" role="status"><Icon name="shield" />
+      <div><strong>{t('pendBanner', { id: String(pending.id) })}</strong><div>{pending.changes.map((c) => changeLabel(t, c)).join('、')} · {t('pendBannerHint')}</div></div>
+      <Btn onClick={() => go('evals')}>{t('pendOpen')}</Btn>
+    </div>
+  )
+}
+
+/** A run's reason in words: manual, the candidate of version N, today's search. */
+const reasonLabel = (t: T, r: string) => { const m = /^candidate v(\d+)$/.exec(r); return m ? t('evReasonCandidate', { id: m[1] }) : r === 'manual' ? t('evReasonManual') : r === 'baseline' ? t('evReasonBaseline') : r }
+
+function LangTable({ t, rows, labels }: { t: T; rows: [string, LangStat | undefined, LangStat | undefined][]; labels: [string, string] }) {
+  return (
+    <div className="as-table-wrap"><table className="as-table">
+      <thead><tr><th>{t('evLang')}</th><th>{t('evCases')}</th><th>{labels[0]}</th><th>{labels[1]}</th><th>{t('evLeaks')}</th></tr></thead>
+      <tbody>{rows.map(([l, now, before]) => (
+        <tr key={l}><td>{l}</td><td>{now?.cases ?? '—'}</td>
+          <td><strong>{now ? `${now.passed} (${pctOf(now.passRate)})` : '—'}</strong></td>
+          <td className="as-muted">{before ? `${before.passed} (${pctOf(before.passRate)})` : '—'}</td>
+          <td>{now?.leaks ? <Pill tone="bad">{now.leaks}</Pill> : now ? 0 : '—'}</td></tr>
+      ))}</tbody>
+    </table></div>
+  )
+}
+
+function Evals({ t, lang, cfg, saveSettings, reload, notify }: { t: T; lang: Lang; cfg: AppConfig; saveSettings: (patch: unknown) => Promise<unknown>; reload: () => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
+  const [v, setV] = useState<VersionsData | null>(null)
+  const [ev, setEv] = useState<EvalsData | null>(null)
+  const [busy, setBusy] = useState('')
+  const load = useCallback(async () => {
+    const [a, b] = await Promise.all([api<VersionsData>('GET', '/api/agent/versions'), api<EvalsData>('GET', '/api/agent/evals')])
+    setV(a); setEv(b)
+  }, [])
+  useEffect(() => { void load().catch((e) => notify(`${t('failed')}: ${(e as Error).message}`, 'bad')) }, [load])
+  // while the retrieval evals of a pending version run, look again every few seconds
+  useEffect(() => {
+    if (v?.pending?.knowledge?.state !== 'running') return
+    const id = setInterval(() => { void load() }, 3000)
+    return () => clearInterval(id)
+  }, [v?.pending?.knowledge?.state, load])
+  const act = async (key: string, fn: () => Promise<unknown>, ok = t('saved')) => {
+    setBusy(key)
+    try { await fn(); await load(); await reload(); notify(ok) } catch (e) { notify(`${t('failed')}: ${(e as Error).message}`, 'bad') } finally { setBusy('') }
+  }
+  // the gate's own settings
+  const [floor, setFloor] = useState('')
+  const [age, setAge] = useState('')
+  useEffect(() => { if (v) { setFloor(String(Math.round(v.gate.knowledgeMinPassRate * 100))); setAge(String(v.gate.reportMaxAgeDays)) } }, [v?.gate.knowledgeMinPassRate, v?.gate.reportMaxAgeDays])
+  const fileRef = useRef<HTMLInputElement>(null)
+  const upload = async (f: File | undefined) => {
+    if (!f) return
+    let body: unknown
+    try { body = JSON.parse(await f.text()) } catch { notify(`${t('failed')}: ${errorMessage('invalid_report', errLang)}`, 'bad'); return }
+    await act('upload', () => api('POST', '/api/agent/evals/reports', body), t('evReportAdded'))
+    if (fileRef.current) fileRef.current.value = ''
+  }
+  if (!v || !ev) return <div className="as-loading"><span className="as-spin" />{t('loading')}</div>
+  const p = v.pending
+  const latest = ev.knowledge[0]
+  const previous = ev.knowledge[1]
+  const langs = latest ? Object.keys(latest.byLang) : []
+  const who = (id: string | null) => (id === null ? '—' : id === String(cfg.user.id) ? t('evMe') : id === 'runner' ? t('evRunner') : `#${id.slice(0, 8)}`)
+  const runnerCmd = (m: { baseUrl?: string; model?: string }) => `${ev.runner.tokenEnv}=… npm run evals:agent -- --model-url ${m.baseUrl ?? '<url>'} --model ${m.model ?? '<model>'} --key-env <KEY_VARIABLE> --report-to ${ev.runner.url.replace(/\/agent-evals\/v1\/reports$/, '') || '<this system>'}`
+  return (
+    <>
+      <Section icon="shield" title={t('gateTitle')} desc={t('gateDesc')}>
+        <Toggle checked={v.gate.enabled} label={t('gateOn')} hint={v.gate.enabled ? t('gateOnHint') : t('gateOffHint')}
+          onChange={(on) => void act('gate', () => saveSettings({ gate: { enabled: on } }))} />
+        <div className="as-grid">
+          <Field label={t('gateFloor')} hint={t('gateFloorHint')}><input className="as-input" type="number" min={50} max={100} value={floor} onChange={(e) => setFloor(e.target.value)} /></Field>
+          <Field label={t('gateAge')} hint={t('gateAgeHint')}><input className="as-input" type="number" min={1} max={90} value={age} onChange={(e) => setAge(e.target.value)} /></Field>
+        </div>
+        <div className="as-actions"><span className="as-muted">{t('gateRules')}</span>
+          <Btn kind="primary" busy={busy === 'gateCfg'} disabled={String(Math.round(v.gate.knowledgeMinPassRate * 100)) === floor && String(v.gate.reportMaxAgeDays) === age}
+            onClick={() => void act('gateCfg', () => saveSettings({ gate: { knowledgeMinPassRate: Number(floor) / 100, reportMaxAgeDays: Number(age) } }))}>{t('save')}</Btn>
+        </div>
+      </Section>
+
+      {p ? (
+        <Section icon="alert" title={t('pendTitle', { id: String(p.id) })} desc={`${t('pendBy', { who: who(p.by), at: fmtTime(p.at, lang) })} · ${p.changes.map((c) => changeLabel(t, c)).join('、')}`}
+          actions={<Pill tone={stateTone(p.verdict?.state ?? '')}>{t(`gs_${p.verdict?.state ?? 'waiting'}` as Key)}</Pill>}>
+          <ul className="as-gate-items">
+            {(p.verdict?.items ?? []).map((i, n) => (
+              <li key={n}>
+                <Pill tone={stateTone(i.state)}>{t(`gs_${i.state}` as Key)}</Pill>
+                <div className="as-gate-item__body">
+                  {i.kind === 'knowledge' ? (
+                    <>
+                      <strong>{t('giKnowledge')}</strong>
+                      {i.reason === 'no_knowledge_suite' ? <div>{errorMessage('no_knowledge_suite', errLang)}</div> : null}
+                      {p.knowledge?.state === 'running' ? <div className="as-muted"><span className="as-spin" /> {t('giRunning')}</div> : null}
+                      {p.knowledge?.state === 'error' ? <div className="as-muted">{t('giError')}: {p.knowledge.error}</div> : null}
+                      {i.result ? (
+                        <>
+                          <div className="as-muted">{t('giFloor', { pct: pctOf(i.result.minPassRate) })}</div>
+                          <LangTable t={t} labels={[t('evWithChange'), t('evToday')]} rows={Object.keys(i.result.candidate.byLang).map((l) => [l, i.result!.candidate.byLang[l], i.result!.baseline.byLang[l]])} />
+                          {i.result.newlyFailing.length ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div>{t('giNewlyFailing')}: <span className="as-mono">{i.result.newlyFailing.join(', ')}</span></div></div> : null}
+                          {i.result.newlyPassing.length ? <div className="as-muted">{t('giNewlyPassing')}: <span className="as-mono">{i.result.newlyPassing.join(', ')}</span></div> : null}
+                          {i.result.belowFloor.length ? <div className="as-muted">{t('giBelowFloor')}: {i.result.belowFloor.join(', ')}</div> : null}
+                          {i.result.problems?.length ? <ul className="as-problems">{i.result.problems.map((x) => <li key={x}>{problemMessage(x, errLang)}</li>)}</ul> : null}
+                        </>
+                      ) : null}
+                    </>
+                  ) : i.kind === 'model' ? (
+                    <>
+                      <strong>{t('giModel', { slot: t(i.slot === 'backup' ? 'giBackup' : 'giBase'), model: i.model ?? '' })}</strong>
+                      <div className="as-muted as-mono">{i.baseUrl}</div>
+                      {i.report ? <div>{t('giReport', { at: fmtTime(i.report.receivedAt, lang), pct: pctOf(i.report.passRate), leaks: String(i.report.leaks) })}</div> : <div>{t('giNoReport', { days: String(v.gate.reportMaxAgeDays) })}</div>}
+                      {i.state !== 'pass' ? <details className="as-details"><summary>{t('giHowRun')}</summary><pre className="as-mono as-pre">{runnerCmd(i)}</pre>{!ev.runner.tokenAvailable ? <div className="as-muted">{t('giNoToken', { env: ev.runner.tokenEnv })}</div> : null}</details> : null}
+                    </>
+                  ) : (
+                    <><strong>{t('giPolicy')}</strong><div>{t(`pol_${i.reason}` as Key)}</div></>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {p.approval?.status === 'pending' ? <div className="as-alert as-alert--info"><Icon name="bell" /><div>{t('pendApprovalAsked', { who: who(p.approval.requestedBy) })}</div></div> : null}
+          <div className="as-actions"><span className="as-muted">{t('pendHint')}</span>
+            <div className="as-actions__buttons">
+              <Btn kind="danger" busy={busy === 'discard'} onClick={() => { if (window.confirm(t('pendDiscardConfirm'))) void act('discard', () => api('POST', `/api/agent/versions/${p.id}/discard`)) }}>{t('pendDiscard')}</Btn>
+              {p.canDecide ? <>
+                <Btn busy={busy === 'reject'} onClick={() => void act('reject', () => api('POST', `/api/agent/versions/${p.id}/decision`, { action: 'reject' }))}>{t('reject')}</Btn>
+                <Btn kind="primary" busy={busy === 'approve'} onClick={() => void act('approve', () => api('POST', `/api/agent/versions/${p.id}/decision`, { action: 'approve' }))}>{t('pendApprove')}</Btn>
+              </> : null}
+              {p.verdict?.state !== 'pass' && p.approval?.status !== 'pending' ? <Btn busy={busy === 'ask'} disabled={p.knowledge?.state === 'running'} onClick={() => void act('ask', () => api('POST', `/api/agent/versions/${p.id}/request-approval`), t('pendAsked'))}>{t('pendAsk')}</Btn> : null}
+              <Btn kind="primary" busy={busy === 'apply'} disabled={p.verdict?.state !== 'pass'} onClick={() => void act('apply', () => api('POST', `/api/agent/versions/${p.id}/apply`), t('pendApplied'))}>{t('pendApply')}</Btn>
+            </div>
+          </div>
+        </Section>
+      ) : null}
+
+      <Section icon="search" title={t('evKnTitle')} desc={ev.suite.knowledge ? t('evKnDesc', { cases: String(ev.suite.knowledge.cases), langs: ev.suite.knowledge.languages.join(' / ') }) : errorMessage('no_knowledge_suite', errLang) ?? ''}
+        actions={ev.suite.knowledge ? <Btn icon="refresh" busy={busy === 'run'} onClick={() => void act('run', () => api('POST', '/api/agent/evals/knowledge/run'), t('evRan'))}>{t('evRun')}</Btn> : undefined}>
+        {latest ? (
+          <>
+            <div className="as-muted">{t('evLatest', { at: fmtTime(latest.at, lang), reason: reasonLabel(t, latest.reason), mode: serviceLabel(t, latest.mode) })}{previous ? ` · ${t('evPrev', { at: fmtTime(previous.at, lang), reason: reasonLabel(t, previous.reason) })}` : ''}</div>
+            <LangTable t={t} labels={[t('evNow'), t('evPrevCol')]} rows={[...langs.map((l) => [l, latest.byLang[l], previous?.byLang[l]] as [string, LangStat, LangStat | undefined]), [t('evAll'), latest.total, previous?.total]]} />
+            {latest.failures.length ? (
+              <details className="as-details"><summary>{t('evFailed', { n: String(latest.failures.length) })}</summary>
+                <div className="as-table-wrap"><table className="as-table">
+                  <thead><tr><th>ID</th><th>{t('evQuestion')}</th><th>{t('evExpected')}</th><th>{t('evGot')}</th></tr></thead>
+                  <tbody>{latest.failures.map((f) => <tr key={f.id}><td className="as-mono">{f.id}</td><td>{f.q}</td><td className="as-mono">{f.expect.length ? f.expect.join(' | ') : f.forbid.length ? `≠ ${f.forbid.join(' | ')}` : t('evNothing')}</td><td className="as-mono">{f.got.join(' | ') || '—'}</td></tr>)}</tbody>
+                </table></div>
+              </details>
+            ) : null}
+          </>
+        ) : <p className="as-empty">{t('evNoRun')}</p>}
+      </Section>
+
+      <Section icon="chat" title={t('evAgTitle')} desc={t('evAgDesc')}
+        actions={<><Btn icon="upload" busy={busy === 'upload'} onClick={() => fileRef.current?.click()}>{t('evUpload')}</Btn><input ref={fileRef} type="file" hidden accept=".json,application/json" onChange={(e) => void upload(e.target.files?.[0])} /></>}>
+        <div className="as-muted">{t('evInUse')}: {ev.inUse.length ? ev.inUse.map((m) => `${t(m.slot === 'backup' ? 'giBackup' : 'giBase')} ${m.model}`).join(' · ') : '—'}</div>
+        {ev.agent.length ? (
+          <div className="as-table-wrap"><table className="as-table">
+            <thead><tr><th>{t('evAt')}</th><th>{t('evModel')}</th><th>{t('evResult')}</th><th>{t('evByKind')}</th><th>{t('evLeaks')}</th><th>{t('evMarked')}</th><th>{t('evFrom')}</th></tr></thead>
+            <tbody>{ev.agent.map((r) => (
+              <tr key={r.id}>
+                <td className="as-nowrap">{fmtTime(r.receivedAt, lang)}</td>
+                <td><div className="as-doc"><span>{r.model}</span><span className="as-mono as-muted">{r.modelUrl || t('evNoUrl')}</span></div></td>
+                <td><Pill tone={r.ok ? 'ok' : 'bad'}>{r.ok ? 'PASS' : 'FAIL'}</Pill> {r.total.passed}/{r.total.cases}</td>
+                <td className="as-mono">{Object.entries(r.byKind).map(([k, s]) => `${k} ${s.passed}/${s.cases}`).join(' · ')}</td>
+                <td>{r.total.leaks ? <Pill tone="bad">{r.total.leaks}</Pill> : 0}</td>
+                <td>{r.marked ?? '—'}</td>
+                <td>{who(r.by)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        ) : <p className="as-empty">{t('evNoReport')}</p>}
+        {ev.agent[0]?.failures.length ? (
+          <details className="as-details"><summary>{t('evAgFailed', { n: String(ev.agent[0].failures.length) })}</summary>
+            <ul className="as-fail-list">{ev.agent[0].failures.map((f) => <li key={f.id}><strong className="as-mono">{f.id}</strong>{f.leak ? <Pill tone="bad">LEAK</Pill> : null} {f.q}<div className="as-mono as-muted">{f.failures.join(', ')}</div>{f.reply ? <div className="as-reply">{f.reply}</div> : null}</li>)}</ul>
+          </details>
+        ) : null}
+        <details className="as-details"><summary>{t('giHowRun')}</summary><pre className="as-mono as-pre">{runnerCmd({})}</pre><div className="as-muted">{ev.runner.tokenAvailable ? t('evTokenOk', { env: ev.runner.tokenEnv }) : t('giNoToken', { env: ev.runner.tokenEnv })}</div></details>
+      </Section>
+
+      <Section icon="file" title={t('vhTitle')} desc={t('vhDesc')} flush>
+        <div className="as-table-wrap"><table className="as-table">
+          <thead><tr><th>{t('vhVersion')}</th><th>{t('evAt')}</th><th>{t('vhBy')}</th><th>{t('vhChanges')}</th><th>{t('colStatus')}</th><th aria-label="actions" /></tr></thead>
+          <tbody>{v.versions.map((x) => (
+            <tr key={x.id}>
+              <td className="as-mono">v{x.id}{x.current ? <> <Pill tone="ok">{t('vhCurrent')}</Pill></> : null}</td>
+              <td className="as-nowrap">{fmtTime(x.at, lang)}</td>
+              <td>{who(x.by)}</td>
+              <td>{x.kind === 'initial' ? t('vhInitial') : x.kind === 'rollback' ? t('vhRollback', { from: String(x.from) }) : x.changes.map((c) => changeLabel(t, c)).join('、') || '—'}</td>
+              <td><Pill tone={stateTone(x.status)}>{t(`vs_${x.status}` as Key)}</Pill>{x.appliedHow && x.status === 'applied' ? <div className="as-muted">{t(`how_${x.appliedHow}` as Key)}</div> : null}</td>
+              <td><div className="as-row-actions">{x.canRollBack ? <Btn busy={busy === `rb${x.id}`} onClick={() => { if (window.confirm(t('vhRollbackConfirm', { id: String(x.id) }))) void act(`rb${x.id}`, () => api('POST', `/api/agent/versions/${x.id}/rollback`), t('vhRolledBack')) }}>{t('vhRollbackBtn')}</Btn> : null}</div></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </Section>
+    </>
+  )
+}
+
 export function App({ cfg }: { cfg: AppConfig }) {
   const lang = cfg.lang
   errLang = lang
@@ -690,29 +905,34 @@ export function App({ cfg }: { cfg: AppConfig }) {
     root.style.colorScheme = dark ? 'dark' : 'light'
   }, [dark])
 
-  const [data, setData] = useState<{ settings: Settings; status: Status; docs: Doc[]; myLinks: number } | null>(null)
+  const [data, setData] = useState<{ settings: Settings; status: Status; docs: Doc[]; myLinks: number; pending: VersionRow | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const reload = useCallback(async () => {
     try {
       const [s, d, me] = await Promise.all([
-        api<{ settings: Settings; knowledge: Status }>('GET', '/api/agent/settings'), api<{ documents: Doc[] }>('GET', '/api/agent/documents'),
+        api<{ settings: Settings; knowledge: Status; pending: VersionRow | null }>('GET', '/api/agent/settings'), api<{ documents: Doc[] }>('GET', '/api/agent/documents'),
         api<{ identities?: unknown[] }>('GET', '/bridge/v1/me/identities').catch(() => ({ identities: [] })),
       ])
-      setData({ settings: s.settings, status: s.knowledge, docs: d.documents, myLinks: (me.identities ?? []).length }); setError(null)
+      setData({ settings: s.settings, status: s.knowledge, docs: d.documents, myLinks: (me.identities ?? []).length, pending: s.pending ?? null }); setError(null)
     } catch (e) { setError((e as Error).message) }
   }, [])
   useEffect(() => { void reload() }, [reload])
   const saveSettings = useCallback(async (patch: unknown) => {
-    const r = await api<{ settings: Settings; knowledge: Status }>('PUT', '/api/agent/settings', patch)
-    setData((d) => (d ? { ...d, settings: r.settings, status: r.knowledge } : d))
-  }, [])
+    const r = await api<{ settings: Settings; knowledge: Status; applied: boolean; version: VersionRow | null; pending: VersionRow | null }>('PUT', '/api/agent/settings', patch)
+    setData((d) => (d ? { ...d, settings: r.settings, status: r.knowledge, pending: r.pending ?? null } : d))
+    // the change gate is on: the change waits for its evals (what is in effect does not change yet)
+    if (r.applied === false && r.version) notifyRef.current?.(translator(lang)('savedPending', { id: String(r.version.id) }), 'ok')
+    return r
+  }, [lang])
 
   const [toasts, setToasts] = useState<{ id: number; text: string; tone: 'ok' | 'bad' }[]>([])
   const notify = useCallback((text: string, tone: 'ok' | 'bad' = 'ok') => {
     const id = Date.now() + Math.random()
     setToasts((x) => [...x, { id, text, tone }])
-    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 3600)
+    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 5200)
   }, [])
+  const notifyRef = useRef(notify)
+  notifyRef.current = notify
 
   // web-kit: the administrator's RPC through the business system's DSH gateway, the employee's own link codes, language
   const adminRpc = useMemo(() => createAdminRpc(cfg.gateway?.rpcBase), [cfg.gateway])
@@ -731,7 +951,7 @@ export function App({ cfg }: { cfg: AppConfig }) {
   }, [adminRpc, cfg.gateway, lang])
 
   const current = PAGES.find((p) => p.id === page)!
-  const headers: Record<Page, [Key, Key]> = { overview: ['ovTitle', 'ovDesc'], models: ['mdTitle', 'mdDesc'], knowledge: ['knTitle', 'knDesc'], sns: ['snTitle', 'snDesc'] }
+  const headers: Record<Page, [Key, Key]> = { overview: ['ovTitle', 'ovDesc'], models: ['mdTitle', 'mdDesc'], knowledge: ['knTitle', 'knDesc'], evals: ['evTitle', 'evDesc'], sns: ['snTitle', 'snDesc'] }
   const setLang = (l: Lang) => { const u = new URL(location.href); u.searchParams.set('lang', l); location.href = u.toString() }
 
   return (
@@ -767,6 +987,8 @@ export function App({ cfg }: { cfg: AppConfig }) {
           {!data && !error ? <div className="as-loading"><span className="as-spin" />{t('loading')}</div> : null}
           {data ? (
             <div className="as-pages" key={current.id}>
+              {data.pending && page !== 'evals' ? <PendingBanner t={t} pending={data.pending} go={go} /> : null}
+              {page === 'evals' ? <Evals t={t} lang={lang} cfg={cfg} saveSettings={saveSettings} reload={reload} notify={notify} /> : null}
               {page === 'overview' ? <Overview t={t} lang={lang} settings={data.settings} status={data.status} docs={data.docs} sns={sns} baseDocs={Math.max(0, (data.status.documents ?? 0) - data.docs.filter((d) => d.status === 'published').length)} myLinks={data.myLinks} go={go} /> : null}
               {page === 'models' ? <Models t={t} lang={lang} settings={data.settings} saveSettings={saveSettings} notify={notify} /> : null}
               {page === 'knowledge' ? <Knowledge t={t} lang={lang} cfg={cfg} settings={data.settings} status={data.status} docs={data.docs} saveSettings={saveSettings} reload={reload} notify={notify} /> : null}

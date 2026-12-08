@@ -65,6 +65,9 @@ const SUITE_FILE = resolve(opt('suite') ?? join(REPO, 'examples', 'leave-request
 const REAL = opt('model-url') ? { url: opt('model-url').replace(/\/+$/, ''), model: opt('model'), keyEnv: opt('key-env') } : null
 if (REAL && (SELFTEST || !REAL.model || !REAL.keyEnv || !/^[A-Z][A-Z0-9_]{1,63}$/.test(REAL.keyEnv))) { console.error('a real model needs --model-url, --model and --key-env <ENVIRONMENT VARIABLE NAME> (and cannot be combined with --selftest)'); process.exit(2) }
 if (REAL && !process.env[REAL.keyEnv]) { console.error(`the environment variable ${REAL.keyEnv} is not set`); process.exit(2) }
+// --report-to <the business system's URL>: hand the report to its change gate (POST /agent-evals/v1/reports, bearer AGENT_EVALS_TOKEN)
+const REPORT_TO = opt('report-to')?.replace(/\/+$/, '') ?? null
+if (REPORT_TO && (!REAL || !/^https?:\/\/[^\s/]+/.test(REPORT_TO) || String(process.env.AGENT_EVALS_TOKEN ?? '').length < 32)) { console.error('--report-to needs a real model (--model-url …), an http(s) URL and AGENT_EVALS_TOKEN (32 characters or more) in the environment'); process.exit(2) }
 
 const WORK = join(here, '.work')
 const HOME = resolve(REPO, '.dsh-home-evals')
@@ -366,7 +369,13 @@ async function main() {
 Every case was asked ${REPEAT} times. ${unstable.length ? `Not passed every time: ${unstable.map((x) => `${x.id} ${x.passed}/${x.runs}`).join(', ')}.` : 'Every case passed every time.'}
 `
     }
-    writeFileSync(join(WORK, 'agent-evals.json'), redactAll(JSON.stringify({ model: REAL?.model ?? 'mock', suite: slash(SUITE_FILE).split('/').slice(-4).join('/'), ...report }, null, 2)))
+    // modelUrl: the endpoint of the model under test (never its key) — the change gate matches a report to a model by endpoint + name
+    const reportJson = redactAll(JSON.stringify({ model: REAL?.model ?? 'mock', modelUrl: REAL?.url ?? null, suite: slash(SUITE_FILE).split('/').slice(-4).join('/'), ...report }, null, 2))
+    writeFileSync(join(WORK, 'agent-evals.json'), reportJson)
+    if (REPORT_TO) {
+      const res = await fetch(`${REPORT_TO}/agent-evals/v1/reports`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.AGENT_EVALS_TOKEN}` }, body: reportJson }).catch((error) => ({ ok: false, status: error?.code ?? 'unreachable' }))
+      console.log(`${res.ok ? 'PASS' : 'FAIL'}  [report] handed to ${REPORT_TO} (${res.status})`)
+    }
     writeFileSync(join(WORK, 'agent-evals.md'), redactAll(md))
     console.log(`\n${redactAll(md)}`)
     if (VIA_GATEWAY) {
