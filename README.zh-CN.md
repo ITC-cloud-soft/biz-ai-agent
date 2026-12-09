@@ -31,6 +31,7 @@ LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里�
 ▶ **[在浏览器里直接看 Biz AI —— 无需安装](https://biz-ai.myaiportal.net/zh/demo/speaks-first-zh.html)**
 
 [2 分钟看懂核心](#不装-dsh2-分钟看懂核心) ·
+[让回答可信](#让回答可信) ·
 [用 AI 编程工具造 agent](#用-ai-编程工具造-agent) ·
 [快速开始](#快速开始) ·
 [使用手册](docs/MANUAL.md) · [幻灯片](docs/MANUAL.pptx) ·
@@ -51,7 +52,7 @@ SNS）里工作的 AI 员工：**以员工本人的权限**根据公司文档回
 | 部分 | 内容 |
 |---|---|
 | **Biz AI**（从 [biz-ai](https://github.com/ITC-cloud-soft/biz-ai) 拷入；包名 `@dsh-bridge/*`，fork 为 `@care/*`） | 业务系统一侧的 Bridge v1 和 server-kit；DSH（DeepSeek Harness）上的 AI 面：SNS 身份连携和连携码、业务工具、事件、通知、审批、长期记忆、AI 员工资料、文档读取、Web 助手；13 种 SNS 的 IM 网关 dsh-im；web-kit；DSH 网关；产品 profile；测试工具 |
-| **agent 层**（本仓库自己的） | 按权限的**知识**（以提问者的权限检索，出处是业务画面）、**图谱**（"这件事为什么发给我？"）、**设置插件** `/agent-settings`（模型、文档、检索方式 BM25F / RAG / 知识图谱、SNS 审批和报告）、员工本人的 SNS 连携页 `/me/sns`、登录页、示例系统和 **agent-builder skill** |
+| **agent 层**（本仓库自己的） | 按权限的**知识**（以提问者的权限检索，出处是业务画面）、**图谱**（"这件事为什么发给我？"）、**设置插件** `/agent-settings`（模型、文档、检索方式 BM25F / RAG / 知识图谱、SNS 审批和报告）、员工本人的 SNS 连携页 `/me/sns`、登录页、回答**评测**、**数字核对**、**统计工具**、带版本的**变更闸门**、示例系统和 **agent-builder skill** |
 
 **模型可以自己选。** DeepSeek 只是默认值。对话模型在 DSH 的 Models 页面设置，可选 OpenAI、Azure OpenAI、Anthropic、DeepSeek、OpenAI 兼容网关或自建服务器（vLLM 等），由 DSH 自带的 `dsh-llm-pi-ai` 适配器连接。默认的检索（BM25F）不用模型；RAG 和知识图谱可以接任何 OpenAI 兼容或 Azure OpenAI 端点。
 
@@ -96,11 +97,30 @@ staff1 (staff member) gets:
 - **事件和通知不带个人信息** —— 只有 ID、数值、日期、状态；姓名、理由、金额在网页上确认权限后显示。
 - **权限优先** —— 每一次检索、每一个图谱回答，都先按提问者的权限过滤，再排序。
 
+## 让回答可信
+
+会回答的 AI 员工，还不等于能放心交给它的 AI 员工。下面这些部分让回答可以被检查；每一项都不需要模型，或者用管理员选的模型。
+
+| 部分 | 做什么 | 在哪里 |
+|---|---|---|
+| **回答评测** | 在真实 DSH 上问固定的问题：工具调对了没有、出处引对了没有、事实说对了没有、文档里藏的指令有没有照做。用确定性的断言判定，不用模型当裁判；泄露一次整轮不通过。试点有 en / ja / zh 共 20 题 | `packages/agent-evals`、`npm run evals:agent` |
+| **数字核对** | 回答里的每个数字，都要能在工具返回的结果或员工自己写的话里找到；找不到就在回答后加注（或者不发） | `plugins/grounding` |
+| **统计工具** | 「多少件」「合计」「平均」由业务系统按提问者的权限算好返回，AI 不自己加总。只有声明过的指标和切法 | `packages/aggregates` |
+| **术语表** | 公司自己的说法，和员工平时的叫法：用平时的叫法提问也能按文档的说法找到，并把公司的定义交给 AI | 设置画面 → 知识 |
+| **变更闸门和版本** | 改模型、检索方式或术语表，要通过评测才生效（检索评测自动跑；新模型要有它的评测报告）；没通过的要另一位管理员批准。每次修改都是一个版本，可以回到以前 | 设置画面 → 评测 |
+| **回答反馈** | 员工说回答不对时，AI 把原因、工具、出处记录给管理员（不存员工的原话），管理员把它变成评测题 | 设置画面 → 评测 |
+| **模型自动切换** | 基础模型的提供方出故障时由备用模型回答；只有管理员同意了那个发送地址才会切换 | 设置画面 → 模型 |
+| **Word / Excel 文档** | .docx / .xlsx 分成区块，和其他文档一样过个人信息和权限的检查 | 设置画面 → 知识 |
+
+用真实模型（DeepSeek `deepseek-flash`）在真实 DSH 上的结果见 [`docs/STATUS.md`](docs/STATUS.md)。
+
 ## 用 AI 编程工具造 agent
 
 **不用自己从零写 agent。** 仓库里带着 `agent-builder` skill：在仓库根目录打开 AI 编程工具，说出你需要的业务，AI 就用这个框架
 把 agent 开发出来并验证好。[`examples/equipment-loans`](examples/equipment-loans) 就是 AI 只按这个 skill 从零造出来的。
 [`examples/expense-claims`](examples/expense-claims) 也是 AI 造的，而且是在没人回答它提问的无人条件下完成的；skill 说错、漏写、顺序不对的 20 处都写在 [`SKILL_REPORT.md`](examples/expense-claims/SKILL_REPORT.md) 里。
+最新的 [`examples/overtime-requests`](examples/overtime-requests) 是一个只拿到 skill 和一段简短需求的新 AI 一次造出来的（含统计工具、
+回答反馈和变更闸门）；它暴露出的 skill 问题（14 处修正）写在 [`docs/SKILL_TRIAL_20261209.md`](docs/SKILL_TRIAL_20261209.md) 里。
 
 **推荐的顺序：先开发，再设置，最后在聊天里试**（[官网上的同一节](https://biz-ai.myaiportal.net/zh/biz-ai-agent.html#order)）
 
@@ -185,9 +205,9 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 第一次：vendor 里 fork 的依赖
 npm run test:quick          # 约 1 分钟跑完的一小部分
-npm test                    # 全部包、插件、示例：约 1300 个测试，0 失败，约 4～9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
+npm test                    # 全部包、插件、示例：约 1500 个测试，0 失败，约 4～9 分钟（没有 PostgreSQL / MySQL 时有几个 skip）
 npm run e2e                 # 在真实 DSH + 假模型 + 假 LINE 上跑试点：21 / 21 PASS
-npm run evals:agent         # 在真实 DSH 上评测回答（工具选择、出处、事实、注入）：17 题，假模型
+npm run evals:agent         # 在真实 DSH 上评测回答（工具选择、出处、事实、注入）：20 题，假模型
 ```
 
 **不想在本机准备环境：** [在 GitHub Codespaces 里打开](https://codespaces.new/ITC-cloud-soft/biz-ai-agent)，dev container 会装好 Node 24 和 pnpm，并执行 `npm install` 和 `npm run vendor:install`；之后运行 `npm test` 和 `npm run e2e`。
@@ -269,11 +289,11 @@ flowchart LR
 
 | 路径 | 内容 |
 |---|---|
-| `packages/` | ★ protocol（Bridge v1、manifest 校验、一致性 52 项）、server-kit、dsh-core、gateway、web-kit、help、telemetry、testing · knowledge、graph、agent-settings |
-| `plugins/` | ★ identity、tools、events、notify、approvals、assistant、memory、persona、reader · knowledge（工具模块 + 出处守卫）、graph（工具模块） |
+| `packages/` | ★ protocol（Bridge v1、manifest 校验、一致性 52 项）、server-kit、dsh-core、gateway、web-kit、help、telemetry、testing · knowledge、graph、agent-settings、agent-evals（回答评测）、aggregates（统计工具） |
+| `plugins/` | ★ identity、tools、events、notify、approvals、assistant、memory、persona、reader · knowledge（工具模块 + 出处守卫）、graph（工具模块）、grounding（数字核对） |
 | `profile/` | ★ DSH 产品 profile 模板、安装和检查脚本 |
 | `vendor/` | ★ dsh-im（13 种 SNS）、dsh-auto-tasks、dsh-proactive（MIT 的 fork；第一次 `npm run vendor:install`） |
-| `examples/` | leave-requests-knowledge（参考实现）、equipment-loans（AI 用 skill 造的）、expense-claims（AI 无人值守造的，附 skill 报告）· ★ leave-requests、equipment-inspection（测试要 PostgreSQL）、care-billing（只有 manifest 和对照表） |
+| `examples/` | leave-requests-knowledge（参考实现）、equipment-loans（AI 用 skill 造的）、expense-claims（AI 无人值守造的，附 skill 报告）、overtime-requests（新 AI 按 skill 一次造出来的）· ★ leave-requests、equipment-inspection（测试要 PostgreSQL）、care-billing（只有 manifest 和对照表） |
 | `skills/` | agent-builder（造 agent 的 skill）· ★ biz-assistant-integration（把框架接入已有系统的 skill） |
 | `.claude/skills/`、`.agents/skills/` | 让 Claude Code 和 Codex 加载 agent-builder 的入口 |
 | `docs/` | 手册、设计、API · ★ GUIDELINE（日 / 英 / 中）、ARCHITECTURE 等 |
@@ -293,6 +313,8 @@ flowchart LR
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 架构、事件流、身份和委托、接收人保证、安全承诺（日文） |
 | [`docs/KNOWLEDGE_API.md`](docs/KNOWLEDGE_API.md)、[`docs/GRAPH_API.md`](docs/GRAPH_API.md) | 知识检索和图谱：路由、规则、一致性检查 K-01…K-08 和 G-01…G-07（英文） |
 | [`packages/agent-settings/README.md`](packages/agent-settings/README.md) | 设置插件的接口 |
+| [`docs/AGENT_SETTINGS.md`](docs/AGENT_SETTINGS.md) | 设置：模型和自动切换、术语表、变更闸门和版本、评测页、回答反馈、Word / Excel |
+| [`packages/aggregates/README.md`](packages/aggregates/README.md)、[`plugins/grounding/README.md`](plugins/grounding/README.md)、[`packages/agent-evals/README.md`](packages/agent-evals/README.md) | 统计工具、数字核对、回答评测 |
 | [`docs/MULTI_AGENT_PLATFORM.md`](docs/MULTI_AGENT_PLATFORM.md) | 草案：Agent Hub，在一个地方管理公司的所有 agent |
 | [`docs/STATUS.md`](docs/STATUS.md) | 当前进度 |
 

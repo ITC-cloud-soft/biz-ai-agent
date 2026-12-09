@@ -33,6 +33,7 @@ limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh)
 ▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**
 
 [See it in 2 minutes](#see-it-in-2-minutes-without-dsh) ·
+[Trustworthy answers](#trustworthy-answers) ·
 [Build an agent with an AI coding tool](#build-an-agent-with-an-ai-coding-tool) ·
 [Quick start](#quick-start) ·
 [Manual](docs/MANUAL.en.md) · [Slides](docs/MANUAL.pptx) ·
@@ -54,7 +55,7 @@ Everything is in this repository:
 | part | what |
 |---|---|
 | **Biz AI** (copied in from [biz-ai](https://github.com/ITC-cloud-soft/biz-ai); packages `@dsh-bridge/*`, forks `@care/*`) | Bridge v1 and server-kit for the business system; the AI plane on DSH (DeepSeek Harness): SNS identity and link codes, business tools, events, notifications, approvals, long-term memory, the AI employee's profile, document reading, the web assistant; dsh-im, the IM gateway for 13 SNS; web-kit; the DSH gateway; the product profile; the test harness |
-| **agent layer** (this repository's own) | permission-aware **knowledge** (search with the asker's rights, sources on the business screens), the **graph** ("why did this reach me?"), the **settings plugin** `/agent-settings` (models, documents, search method BM25F / RAG / knowledge graph, SNS approvals and reports), the employee's SNS link page `/me/sns`, the sign-in page, example systems and the **agent-builder skill** |
+| **agent layer** (this repository's own) | permission-aware **knowledge** (search with the asker's rights, sources on the business screens), the **graph** ("why did this reach me?"), the **settings plugin** `/agent-settings` (models, documents, search method BM25F / RAG / knowledge graph, SNS approvals and reports), the employee's SNS link page `/me/sns`, the sign-in page, answer **evals**, a **number check**, **statistics tools**, a **change gate** with versions, example systems and the **agent-builder skill** |
 
 **Models: your choice.** DeepSeek is only the default. The conversation model is set on DSH's Models page: OpenAI, Azure OpenAI, Anthropic, DeepSeek, any OpenAI-compatible gateway or a self-hosted server (vLLM and the like), through the `dsh-llm-pi-ai` adapter that ships with DSH. The default search (BM25F) needs no model; RAG and the knowledge graph take any OpenAI-compatible or Azure OpenAI endpoint.
 
@@ -102,6 +103,24 @@ Ask your own question: `node examples/leave-requests-knowledge/dev/try-search.mj
   the web after a permission check.
 - **Permissions first** — every search and every graph answer is filtered by the asker's rights before it is ranked.
 
+## Trustworthy answers
+
+An AI employee that answers is not yet one you can rely on. These parts make the answers checkable — each runs without a model,
+or with the model your administrator chooses.
+
+| part | what it does | where |
+|---|---|---|
+| **Answer evals** | fixed questions asked on a real DSH: did the AI call the right tool, cite the right source, state the right fact, and ignore instructions hidden in documents? Deterministic assertions, no model as judge; a leak fails the run. The pilot has 20 cases in en / ja / zh | `packages/agent-evals`, `npm run evals:agent` |
+| **Number check** | every figure in an answer must appear in what the tools returned or in what the employee wrote; otherwise the answer gets a visible note (or is held back) | `plugins/grounding` |
+| **Statistics tools** | "how many", "in total", "on average" are computed by the business system with the asker's rights — the AI never adds up rows. Only declared measures and cuts exist | `packages/aggregates` |
+| **Glossary** | the company's own words and what employees say instead: a question in their words finds the documents' word, and the AI gets the company's definition | settings screen → Knowledge |
+| **Change gate and versions** | a change of the model, the search method or the glossary waits until it passes its evals (the retrieval evals run by themselves; a new model needs its eval report); one that fails needs another administrator. Every change is a version you can go back to | settings screen → Evals |
+| **Answer feedback** | when an employee says an answer was wrong, the AI records the reason, the tools and the sources — never their words — for the administrators, who turn it into an eval case | settings screen → Evals |
+| **Model failover** | when the base model's provider fails, a backup model answers — only after an administrator consented to that destination | settings screen → Models |
+| **Word / Excel documents** | .docx / .xlsx become sections and pass the same personal-data and rights checks as any document | settings screen → Knowledge |
+
+Results with a real model (DeepSeek `deepseek-flash`) on a real DSH are in [`docs/STATUS.md`](docs/STATUS.md).
+
 ## Build an agent with an AI coding tool
 
 **You do not write the agent from scratch.** This repository ships the `agent-builder` skill: open an AI coding tool at the root
@@ -109,6 +128,9 @@ of the repository, describe the business you need, and the AI builds the agent w
 [`examples/equipment-loans`](examples/equipment-loans) was built from scratch by an AI that followed only this skill, and so was
 [`examples/expense-claims`](examples/expense-claims) — in an unattended trial where nobody answered its questions. Its
 [`SKILL_REPORT.md`](examples/expense-claims/SKILL_REPORT.md) lists the 20 places where the skill was wrong, missing or out of order.
+Most recently, [`examples/overtime-requests`](examples/overtime-requests) was built in one go by a fresh AI given only the skill and a
+short requirement — statistics tool, answer feedback and change gate included; [`docs/SKILL_TRIAL_20261209.md`](docs/SKILL_TRIAL_20261209.md)
+lists what it showed about the skill (14 fixes).
 
 **The recommended order: build first, then set it up, then try it on chat** ([on the website](https://biz-ai.myaiportal.net/en/biz-ai-agent.html#order))
 
@@ -198,9 +220,9 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # once: the vendor forks' own dependencies
 npm run test:quick          # a short subset in about a minute
-npm test                    # every package, plugin and example: about 1,300 tests, 0 fail, 4 to 9 minutes (a few skip without PostgreSQL / MySQL)
+npm test                    # every package, plugin and example: about 1,500 tests, 0 fail, 4 to 9 minutes (a few skip without PostgreSQL / MySQL)
 npm run e2e                 # the pilot on a REAL DSH with a mock model and a mock LINE: 21 / 21 PASS
-npm run evals:agent         # answer-level evals on a REAL DSH (tool choice, sources, facts, injection): 17 cases, mock model
+npm run evals:agent         # answer-level evals on a REAL DSH (tool choice, sources, facts, injection): 20 cases, mock model
 ```
 
 **No local setup:** [open it in GitHub Codespaces](https://codespaces.new/ITC-cloud-soft/biz-ai-agent) — the dev container brings Node 24 and pnpm and runs `npm install` and `npm run vendor:install`; then `npm test` and `npm run e2e`.
@@ -285,11 +307,11 @@ flowchart LR
 
 | path | what |
 |---|---|
-| `packages/` | ★ protocol (Bridge v1, manifest validation, conformance 52), server-kit, dsh-core, gateway, web-kit, help, telemetry, testing · knowledge, graph, agent-settings |
-| `plugins/` | ★ identity, tools, events, notify, approvals, assistant, memory, persona, reader · knowledge (tool module + citation guard), graph (tool module) |
+| `packages/` | ★ protocol (Bridge v1, manifest validation, conformance 52), server-kit, dsh-core, gateway, web-kit, help, telemetry, testing · knowledge, graph, agent-settings, agent-evals (answer evals), aggregates (statistics tools) |
+| `plugins/` | ★ identity, tools, events, notify, approvals, assistant, memory, persona, reader · knowledge (tool module + citation guard), graph (tool module), grounding (the number check) |
 | `profile/` | ★ the DSH product profile template, installer and checker |
 | `vendor/` | ★ dsh-im (13 SNS), dsh-auto-tasks, dsh-proactive (MIT forks; `npm run vendor:install` once) |
-| `examples/` | leave-requests-knowledge (the reference implementation), equipment-loans (built by an AI with the skill), expense-claims (built by an AI unattended, with its skill report) · ★ leave-requests, equipment-inspection (its tests need PostgreSQL), care-billing (manifest and mapping only) |
+| `examples/` | leave-requests-knowledge (the reference implementation), equipment-loans (built by an AI with the skill), expense-claims (built by an AI unattended, with its skill report), overtime-requests (built in one go by a fresh AI from the skill) · ★ leave-requests, equipment-inspection (its tests need PostgreSQL), care-billing (manifest and mapping only) |
 | `skills/` | agent-builder (the skill for building agents) · ★ biz-assistant-integration (bringing the framework into an existing system) |
 | `.claude/skills/`, `.agents/skills/` | entry points so Claude Code and Codex load agent-builder |
 | `docs/` | the manual, designs and APIs · ★ GUIDELINE (ja / en / zh), ARCHITECTURE … |
@@ -309,6 +331,8 @@ flowchart LR
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | architecture, event flow, identity and delegation, recipient guarantees, safety promises (Japanese) |
 | [`docs/KNOWLEDGE_API.md`](docs/KNOWLEDGE_API.md), [`docs/GRAPH_API.md`](docs/GRAPH_API.md) | the knowledge search and the graph: routes, rules, conformance K-01…K-08 and G-01…G-07 |
 | [`packages/agent-settings/README.md`](packages/agent-settings/README.md) | the settings plugin's interface |
+| [`docs/AGENT_SETTINGS.md`](docs/AGENT_SETTINGS.md) | the settings: models and failover, the glossary, the change gate and versions, the Evals page, answer feedback, Word / Excel (Chinese) |
+| [`packages/aggregates/README.md`](packages/aggregates/README.md), [`plugins/grounding/README.md`](plugins/grounding/README.md), [`packages/agent-evals/README.md`](packages/agent-evals/README.md) | statistics tools, the number check, answer evals |
 | [`docs/MULTI_AGENT_PLATFORM.md`](docs/MULTI_AGENT_PLATFORM.md) | draft: Agent Hub, one place to manage every agent of a company |
 | [`docs/STATUS.md`](docs/STATUS.md) | where things stand (Chinese) |
 

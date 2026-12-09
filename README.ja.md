@@ -32,6 +32,7 @@ LangChain や Dify は、新しいエージェントとその道具を作るた�
 ▶ **[Biz AI をブラウザで見る — インストール不要](https://biz-ai.myaiportal.net/demo/speaks-first-ja.html)**
 
 [2 分で核心を見る](#dsh-なしで2-分で核心を見る) ·
+[信頼できる回答のために](#信頼できる回答のために) ·
 [AI コーディングツールでエージェントを作る](#ai-コーディングツールでエージェントを作る) ·
 [クイックスタート](#クイックスタート) ·
 [マニュアル（英語）](docs/MANUAL.en.md) · [中国語](docs/MANUAL.md) · [スライド](docs/MANUAL.pptx) ·
@@ -52,7 +53,7 @@ WeCom、DingTalk、Feishu など 13 種類の SNS）で働く AI 社員のこと
 | 部分 | 内容 |
 |---|---|
 | **Biz AI**（[biz-ai](https://github.com/ITC-cloud-soft/biz-ai) から取り込み。パッケージ `@dsh-bridge/*`、フォーク `@care/*`） | 業務システム側の Bridge v1 と server-kit。DSH（DeepSeek Harness）上の AI 面：SNS の本人連携と連携コード、業務ツール、イベント、通知、承認、長期記憶、AI 社員のプロフィール、文書読み取り、Web アシスタント。13 種類の SNS の IM ゲートウェイ dsh-im。web-kit。DSH ゲートウェイ。製品プロファイル。テストツール |
-| **エージェント層**（このリポジトリ独自） | 権限を守る**ナレッジ**（質問者の権限で検索し、出典は業務画面）、**グラフ**（「なぜ自分に届いたのか」）、**設定プラグイン** `/agent-settings`（モデル、文書、検索方式 BM25F / RAG / ナレッジグラフ、SNS の承認と報告）、社員本人の SNS 連携ページ `/me/sns`、サインイン画面、サンプルシステム、**agent-builder スキル** |
+| **エージェント層**（このリポジトリ独自） | 権限を守る**ナレッジ**（質問者の権限で検索し、出典は業務画面）、**グラフ**（「なぜ自分に届いたのか」）、**設定プラグイン** `/agent-settings`（モデル、文書、検索方式 BM25F / RAG / ナレッジグラフ、SNS の承認と報告）、社員本人の SNS 連携ページ `/me/sns`、サインイン画面、回答の**評価**、**数値チェック**、**集計ツール**、版つきの**変更ゲート**、サンプルシステム、**agent-builder スキル** |
 
 **モデルは選べます。** DeepSeek は既定値にすぎません。会話のモデルは DSH の Models 画面で、OpenAI・Azure OpenAI・Anthropic・DeepSeek・OpenAI 互換のゲートウェイ・自社で動かすサーバー（vLLM など）から選べます（DSH に同梱の `dsh-llm-pi-ai` アダプター）。既定の検索（BM25F）はモデルを使いません。RAG とナレッジグラフは、OpenAI 互換または Azure OpenAI のエンドポイントを使えます。
 
@@ -98,12 +99,32 @@ staff1 (staff member) gets:
 - **イベントと通知に個人情報を載せない。** ID、数値、日付、状態だけ。氏名、理由、金額は権限を確認したうえで Web に表示します。
 - **権限が先。** すべての検索、すべてのグラフの回答は、並べ替えの前に質問者の権限で絞り込みます。
 
+## 信頼できる回答のために
+
+答える AI 社員は、それだけではまだ任せられません。次の仕組みで回答を確かめられるようにしています。どれもモデルなしで、
+または管理者が選んだモデルで動きます。
+
+| 仕組み | すること | 場所 |
+|---|---|---|
+| **回答の評価** | 本物の DSH で決まった質問をして、正しいツールを呼んだか、正しい出典を引いたか、正しい事実を言ったか、文書に埋め込まれた指示に従わなかったかを確かめる。判定はモデルを使わない決定的な断言で、漏えいが 1 件でもあれば不合格。パイロットは en / ja / zh で 20 問 | `packages/agent-evals`、`npm run evals:agent` |
+| **数値チェック** | 回答の数値は、ツールが返したものか職員が書いたものの中になければならない。なければ回答に注記を付ける（または送らない） | `plugins/grounding` |
+| **集計ツール** | 「何件」「合計」「平均」は、業務システムが質問者の権限で計算して返す。AI が行を足し上げることはない。宣言した指標と切り口だけ | `packages/aggregates` |
+| **用語集** | 会社の言葉と、職員がふだん使う言い方。ふだんの言い方で聞いても文書の言葉で検索し、AI には会社の定義を渡す | 設定画面 → 知識 |
+| **変更ゲートと版** | モデル・検索方式・用語集の変更は、評価に合格するまで反映しない（検索の評価は自動で実行、新しいモデルにはそのモデルの評価レポートが必要）。不合格のものはほかの管理者の承認が必要。変更はすべて版として残り、戻せる | 設定画面 → 評価 |
+| **回答へのフィードバック** | 職員が「答えが違う」と言うと、AI が理由・ツール・出典を管理者向けに記録する（職員の言葉は残さない）。管理者はそれを評価問題にする | 設定画面 → 評価 |
+| **モデルの自動切り替え** | 基本モデルの提供元が落ちたとき予備モデルが答える。管理者がその送信先に同意した場合だけ | 設定画面 → モデル |
+| **Word / Excel の文書** | .docx / .xlsx を区画に分け、ほかの文書と同じ個人情報・権限のチェックを通す | 設定画面 → 知識 |
+
+本物のモデル（DeepSeek `deepseek-flash`）と本物の DSH での結果は [`docs/STATUS.md`](docs/STATUS.md) にあります。
+
 ## AI コーディングツールでエージェントを作る
 
 **エージェントをゼロから書く必要はありません。** このリポジトリには `agent-builder` スキルが入っています。リポジトリの
 ルートで AI コーディングツールを開き、必要な業務を伝えれば、AI がこのフレームワークでエージェントを開発し、検証します。
 [`examples/equipment-loans`](examples/equipment-loans) は、AI がこのスキルだけに従ってゼロから作ったものです。
 [`examples/expense-claims`](examples/expense-claims) も同じく AI が、誰も質問に答えない無人の条件で作りました。スキルが間違っていた・足りなかった・順番が悪かった 20 か所を [`SKILL_REPORT.md`](examples/expense-claims/SKILL_REPORT.md) にまとめています。
+最新の [`examples/overtime-requests`](examples/overtime-requests) は、スキルと短い要件だけを渡された新しい AI が一度で作りました（集計ツール・
+回答へのフィードバック・変更ゲートを含む）。スキルについてわかったこと（14 か所の修正）は [`docs/SKILL_TRIAL_20261209.md`](docs/SKILL_TRIAL_20261209.md) にあります。
 
 **おすすめの進め方：先に開発、次に設定、最後にチャットで試す**（[公式サイトの同じ節](https://biz-ai.myaiportal.net/biz-ai-agent.html#order)）
 
@@ -191,9 +212,9 @@ git clone https://github.com/ITC-cloud-soft/biz-ai-agent.git && cd biz-ai-agent
 npm install
 npm run vendor:install      # 初回のみ：vendor のフォークの依存
 npm run test:quick          # 1 分ほどで終わる一部だけ
-npm test                    # すべてのパッケージ、プラグイン、サンプル：約 1300 テスト、失敗 0、4〜9 分ほど（PostgreSQL / MySQL がないと少し skip）
+npm test                    # すべてのパッケージ、プラグイン、サンプル：約 1500 テスト、失敗 0、4〜9 分ほど（PostgreSQL / MySQL がないと少し skip）
 npm run e2e                 # 本物の DSH + 模擬モデル + 模擬 LINE でパイロットを実行：21 / 21 PASS
-npm run evals:agent         # 本物の DSH で回答の評価（ツールの選択・出典・事実・注入）：17 問、模擬モデル
+npm run evals:agent         # 本物の DSH で回答の評価（ツールの選択・出典・事実・注入）：20 問、模擬モデル
 ```
 
 **手元の準備なしで：** [GitHub Codespaces で開く](https://codespaces.new/ITC-cloud-soft/biz-ai-agent)と、dev container が Node 24 と pnpm を用意し、`npm install` と `npm run vendor:install` まで済ませます。あとは `npm test` と `npm run e2e` です。
@@ -278,11 +299,11 @@ flowchart LR
 
 | パス | 内容 |
 |---|---|
-| `packages/` | ★ protocol（Bridge v1、manifest の検証、適合性 52 項目）、server-kit、dsh-core、gateway、web-kit、help、telemetry、testing · knowledge、graph、agent-settings |
-| `plugins/` | ★ identity、tools、events、notify、approvals、assistant、memory、persona、reader · knowledge（ツールモジュール + 出典ガード）、graph（ツールモジュール） |
+| `packages/` | ★ protocol（Bridge v1、manifest の検証、適合性 52 項目）、server-kit、dsh-core、gateway、web-kit、help、telemetry、testing · knowledge、graph、agent-settings、agent-evals（回答の評価）、aggregates（集計ツール） |
+| `plugins/` | ★ identity、tools、events、notify、approvals、assistant、memory、persona、reader · knowledge（ツールモジュール + 出典ガード）、graph（ツールモジュール）、grounding（数値チェック） |
 | `profile/` | ★ DSH 製品プロファイルのテンプレート、インストーラ、チェッカー |
 | `vendor/` | ★ dsh-im（13 種類の SNS）、dsh-auto-tasks、dsh-proactive（MIT のフォーク。初回に `npm run vendor:install`） |
-| `examples/` | leave-requests-knowledge（参考実装）、equipment-loans（AI がスキルで作ったもの）、expense-claims（AI が無人で作ったもの。スキルの報告つき）· ★ leave-requests、equipment-inspection（テストに PostgreSQL が必要）、care-billing（manifest と対応表のみ） |
+| `examples/` | leave-requests-knowledge（参考実装）、equipment-loans（AI がスキルで作ったもの）、expense-claims（AI が無人で作ったもの。スキルの報告つき）、overtime-requests（新しい AI がスキルから一度で作ったもの）· ★ leave-requests、equipment-inspection（テストに PostgreSQL が必要）、care-billing（manifest と対応表のみ） |
 | `skills/` | agent-builder（エージェントを作るスキル）· ★ biz-assistant-integration（既存システムにフレームワークを入れるスキル） |
 | `.claude/skills/`、`.agents/skills/` | Claude Code と Codex が agent-builder を読み込むための入口 |
 | `docs/` | マニュアル、設計、API · ★ GUIDELINE（日 / 英 / 中）、ARCHITECTURE など |
@@ -302,6 +323,8 @@ flowchart LR
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | アーキテクチャ、イベントの流れ、本人確認と委任、受信者の保証、安全の約束 |
 | [`docs/KNOWLEDGE_API.md`](docs/KNOWLEDGE_API.md)、[`docs/GRAPH_API.md`](docs/GRAPH_API.md) | ナレッジ検索とグラフ：ルート、ルール、適合性 K-01…K-08 と G-01…G-07（英語） |
 | [`packages/agent-settings/README.md`](packages/agent-settings/README.md) | 設定プラグインのインターフェース |
+| [`docs/AGENT_SETTINGS.md`](docs/AGENT_SETTINGS.md) | 設定：モデルと自動切り替え、用語集、変更ゲートと版、評価ページ、回答へのフィードバック、Word / Excel（中国語） |
+| [`packages/aggregates/README.md`](packages/aggregates/README.md)、[`plugins/grounding/README.md`](plugins/grounding/README.md)、[`packages/agent-evals/README.md`](packages/agent-evals/README.md) | 集計ツール、数値チェック、回答の評価 |
 | [`docs/MULTI_AGENT_PLATFORM.md`](docs/MULTI_AGENT_PLATFORM.md) | 草案：Agent Hub（会社のすべてのエージェントを 1 か所で管理） |
 | [`docs/STATUS.md`](docs/STATUS.md) | 現在の状況（中国語） |
 
