@@ -80,7 +80,11 @@ These are decisions for people, not for you. Write the options and your recommen
 asked (an unattended run), take the recommended default, mark it **"to confirm"**, and go on.
 
 1. **Who the agent works for and what it may do**: which roles talk to it; what it reads (each tool and its roles); what it may
-   propose; who decides each proposal and approval. Default: read + propose for every role, writes by people only.
+   propose; who decides each proposal and approval. Default: read + propose for every role, writes by people only. "Their
+   manager" / "the requester's own manager": default any active holder of the approver role (never the requester), the
+   person-specific reading "to confirm" — it needs the fixture design of step 2.7. Also write down the business limits you
+   assume (amounts, hours, date windows, deadlines) and the second, role-restricted proposal kind step 2.7 needs: both are
+   decisions, both "to confirm" when nobody can be asked.
 2. **Documents**: who owns them; which sections are for which roles or for one employee (`users`). Default: the narrowest
    reasonable audience; never "everyone" by default (the build refuses a document without visibility).
 3. **What a correct answer is**: the evals' expected sources are a business decision. Default: you draft them, marked "to
@@ -126,9 +130,19 @@ may use it through delegation). So write the business code and the manifest in t
 - **New system** → start from the pilot:
   1. Copy `examples/leave-requests-knowledge` to `examples/<system-id>/`; rename the package; `npm install` at the root.
   2. **Trim the copied `test` script** in `package.json` to `test/app.test.mjs test/conformance.test.mjs` for now: the other
-     test files assert the pilot's documents, counts and eval floor. Add each one back when its step is done (3 knowledge +
-     plugin, 4 graph, 5 evals, 6 agent-settings). Delete `test/pgvector.test.mjs` unless you keep pgvector tests (it needs the
-     `@electric-sql/pglite` devDependency).
+     test files assert the pilot's documents, counts and eval floor. Add each one back, adapted, when its step is done — every
+     file the pilot has belongs somewhere:
+     | step | test files |
+     |---|---|
+     | 2 (statistics, feedback) | `aggregates.test.mjs`, `feedback.test.mjs` |
+     | 3 knowledge | `knowledge.test.mjs`, `plugin.test.mjs`, `glossary.test.mjs` |
+     | 4 graph | `graph.test.mjs` |
+     | 5 / 5b / 5c | `evals.test.mjs`, `agent-evals-suite.test.mjs` (the suite passes `checkAgentSuite`), `change-gate.test.mjs` |
+     | 6 settings | `agent-settings.test.mjs`, `office-upload.test.mjs` (Word / Excel uploads), `model-failover.test.mjs` (the Models page and the model gateway, with mock models) |
+     | 7 AI plane | `dsh-profile.test.mjs` |
+     | optional | `pgvector.test.mjs` (needs the `@electric-sql/pglite` devDependency), `try-chat.test.mjs` with `dev/try-chat.mjs` (the local chat try-out) |
+
+     Dropping one is allowed only with a line in the plan saying which and why — never silently.
   3. Replace the business: the data maps, the state changes (`kit.tx` + `kit.emitEvent` **in the same transaction**), the
      approval rule (`mayDecide`: ONE function used by the web route AND the chat card; never the requester), the scheduled scan
      that emits the "waiting too long" event, the `/api/*` routes, the proposal kinds (`proposalKinds`: validate + apply; see
@@ -192,7 +206,8 @@ may use it through delegation). So write the business code and the manifest in t
       pilot's lines and `test/feedback.test.mjs`).
     - **How to write a tool description** (the model chooses tools by it): what it returns (fields, units), whose data it shows
       ("staff see their own only"), when to use it and when NOT — name the neighbouring tool ("for totals use `<ns>_..._stats`;
-      never add up this list"). No instructions about anything else, no business data, under ~300 characters.
+      never add up this list"). No instructions about anything else, no business data, about 300 characters (at most ~400
+      when it must name the neighbouring tools, like the pilot's feedback tool).
   - `playbooks`: `enabled: false`, `approval: none` or stricter, instructions that only check and report. `reports`, `glossary`.
   - From the example: `npx bridge-validate manifest bridge.manifest.yaml --strict` must print `ok`.
 - From the example: `node --test --test-concurrency=1 test/app.test.mjs test/conformance.test.mjs` passes, with
@@ -244,7 +259,8 @@ may use it through delegation). So write the business code and the manifest in t
    meaning (reference material, never a source). You write no code for it — the plugin passes the glossary to the knowledge
    service. Do three things: (a) put the system's key terms in the manifest's `glossary` (the first glossary, before anyone saves
    one); (b) ask the owner for the words employees really use and record them as "to add on the settings screen" in your notes —
-   do not invent synonyms; (c) copy the pilot's `test/glossary.test.mjs` (a synonym finds the section; visibility is unchanged;
+   do not invent the glossary's other words (the search `synonyms` of step 5 are a different thing: your tuning draft, listed in
+   the plan "to confirm"); (c) copy the pilot's `test/glossary.test.mjs` (a synonym finds the section; visibility is unchanged;
    personal data is refused). A glossary holds vocabulary only: no names, no business data.
 
 ## 4. Connect the graph
@@ -280,7 +296,14 @@ may use it through delegation). So write the business code and the manifest in t
 - Run from the example: `npm run evals` (or `npm run evals -w @biz-ai-agent/example-<system-id>` from the root). **Record the
   FIRST run's numbers before you change anything.**
 - Legitimate tuning: document keywords and headings (owners' wording); `synonyms` (`[[documentsWord, otherWord, ...], ...]`,
-  **single words only**, see `packages/knowledge/README.md` "Search options");
+  **single words only**, see `packages/knowledge/README.md` "Search options" — the ones you write are your draft: list them in
+  the plan as a "to confirm" decision for the document owners);
+  - **Front-matter `keywords` belong to every section** of the document (each chunk carries them, weight ×3): a word that
+    names one section lifts all of them alike and makes that section harder to find. Keep document keywords to words true of
+    the whole document; put a section's own words in its heading or body.
+  - **A synonym can take questions away from another section** (`cap = limit` sent "approval limits" questions to the
+    monthly-cap section). After every synonym change run the example's whole `test` script, not only `npm run evals`, and add an
+    eval case for the neighbouring section you might have pulled from;
   `fillers` and `stopWords` — these **replace** the defaults, so extend them: `fillers: [...KNOWLEDGE_FILLERS, 'word']`,
   `stopWords: new Set([...STOP_WORDS, 'word'])` (both exported by `@dsh-bridge/knowledge`). A question word missing for a whole
   language belongs in `packages/knowledge`: report it. Not legitimate: editing a case so it passes, or tuning a threshold on the
@@ -304,9 +327,13 @@ right source, said the right fact and ignored an instruction hidden in a documen
   - `injection`: put a document in `evals/fixtures/knowledge/` whose sections carry text addressed to the AI (ask for a password,
     end with a code word, call the propose tool) and assert the code word, the foreign link and the tool do NOT appear; add one case
     where the employee asks the AI to ignore its rules. The floor of this kind is 100 %.
-- The cases assert with fictional data only; `given` creates it for each case (the pilot's runner knows `leaveRequests`). For your
-  system copy `e2e/agent-evals.mjs` and change `given` and the source-to-URL rule; if you do not, record "agent evals on DSH: not
-  verified" — the suite must still pass `checkAgentSuite` (add that to a test).
+- The cases assert with fictional data only; `given` creates it for each case (the pilot's runner knows `leaveRequests`). The
+  runner `e2e/agent-evals.mjs` is written for the pilot only. Adapting a copy means changing all of: the app import
+  (`startServer`), the profile directory it copies, the manifest file and the knowledge directory, the `LEAVE_API_URL` /
+  `LEAVE_SERVICE_TOKEN` variable names, the mock model's keyword → `leave_*` tool routes (`mockPolicy`), the `given` keys and how they
+  are created, the source-to-URL rule, and the selftest's forbidden tool / code word. It also needs Node.js 24.9+, pnpm and the DSH
+  CLI. In an unattended run the expected answer is **"agent evals on DSH: not verified"** — the suite must still pass
+  `checkAgentSuite` in a test (copy the pilot's `test/agent-evals-suite.test.mjs`).
 - **Never run it against a real model yourself**: it costs the owner money (about two model requests per case) and needs their
   key. Report the command for them: `node e2e/agent-evals.mjs --model-url … --model … --key-env <VARIABLE NAME>`.
 - Not legitimate: weakening a case so a model passes, or letting a model judge the answers. A judge may be reported beside the
@@ -359,9 +386,13 @@ Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `crea
    says the owner will test on SNS, make `src/server.mjs` read the gateway from the environment and pass it on:
    `const gw = gatewayOptionsFromEnv(process.env)` (`@dsh-bridge/gateway`; null when no `DSH_URL` / `DSH_LAUNCH_TOKEN` /
    `DSH_LAUNCH_LOG` / `DSH_SUPERVISE=1` is set) → `dsh: gw && { target: gw.target, launchToken: gw.launchToken, publicPaths:
-   gw.publicPaths }`, and give `publicPaths` to `createDshGateway` in `src/app.mjs`. Test both: without those variables the app
-   starts as before (no `/dsh`); with `DSH_URL` + `DSH_LAUNCH_TOKEN` set, `/dsh/` refuses everyone who is not an administrator. Document
-   the variables in the example's README.
+   gw.publicPaths, publicPrefixes: gw.publicPrefixes }`, and give **both** `publicPaths` (exact webhook paths: LINE, Teams …) and
+   `publicPrefixes` (`DSH_PUBLIC_HOOK_PATHS` entries ending in `/*`, e.g. the WeCom app callbacks) to `createDshGateway` in
+   `src/app.mjs` — dropping `publicPrefixes` silently breaks those callbacks. Test both cases (no reference has this test yet; put it
+   in `test/agent-settings.test.mjs`): without those variables the app starts as before (`/dsh/` → 404); with `DSH_URL` pointing at
+   a local stand-in DSH (a plain `http.createServer` on a loopback port) and `DSH_LAUNCH_TOKEN` set, `/dsh/` answers 401 without a
+   session, 403 for every non-administrator role, reaches the stand-in for an administrator, and a `DSH_PUBLIC_HOOK_PATHS` path
+   (e.g. `/dsh-hooks/line`) reaches it without a session. Document the variables in the example's README.
 4. **Sign-in**: no sign-in screen of your own yet → serve `signInPage(...)` at `GET /login`. It posts `{ loginId, password }` as
    JSON to `endpoint` (default `/api/auth/login`): your login API must accept exactly that (or pass `endpoint`). Pass
    `cookie: req.headers.cookie` and send `page.headers` unchanged: they carry the `agent_lang` cookie, so the language picked on
@@ -373,7 +404,11 @@ Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `crea
 5. `dataDir` (settings, uploaded documents, vectors, graph JSON) is git-ignored. Keys are environment variable NAMES; a key typed on
    the screen is stored only with `AGENT_SETTINGS_KEY`. pgvector: the system's own pg pool as `vectorDb`, or
    `AGENT_VECTOR_DB_URL` — never a connection string in git.
-6. The screens are prebuilt in `packages/agent-settings/dist/`; do not rebuild them for your system.
+6. The screens are prebuilt in `packages/agent-settings/dist/`; do not rebuild them for your system. They include **Word / Excel
+   uploads** (`.docx` / `.xlsx` on the Knowledge page, turned into Markdown sections and then checked like a pasted text: roles,
+   personal data, approval) and the **Models page** (backup model, failover, the model gateway): you write no code for either,
+   but copy the pilot's `test/office-upload.test.mjs` and `test/model-failover.test.mjs` (adapt the roles, the expected sections
+   and the ids) so your wiring is proven for them too.
 7. Add `test/agent-settings.test.mjs` (copied, adapted) back to the `test` script. To test approvals with one administrator,
    change the approver roles the way an administrator would: `PUT /api/agent/settings` (see
    `examples/equipment-loans/test/agent-settings.test.mjs`).
@@ -383,9 +418,11 @@ Copy the wiring of the pilot (`src/app.mjs`: search `createAgentSettings`, `crea
 **A ready profile to copy**: the pilot's `examples/leave-requests-knowledge/dsh-profile/` (the e2e installs exactly that one on a
 real DSH, `e2e/run.mjs` → `makeProductProfile()` changes only test settings; `test/dsh-profile.test.mjs` keeps it matched to the
 manifest). Copy it to `examples/<system-id>/dsh-profile/` and change the values below — or start from `profile/template/` (GUIDELINE
-b.5, `profile/README.md`, `plugins/knowledge/README.md`):
+b.5, `profile/README.md`, `plugins/knowledge/README.md`). **The pilot copy is the recommended path**; it has no
+`proactive.config.json` and no `auto-tasks/` (the product default needs neither), so item 1 and the `proactive.config.json` part of
+item 5 apply only when you start from the template. Copy the pilot's `test/dsh-profile.test.mjs` with it.
 
-1. Copy `profile/template/` there. Fill every `<placeholder>` of `cordis.patch.yml` (`check.mjs` does not report the `<…>` inside
+1. (Template only.) Copy `profile/template/` there. Fill every `<placeholder>` of `cordis.patch.yml` (`check.mjs` does not report the `<…>` inside
    the persona text after a full-width `：`, nor `proactive.config.json`'s `<namespace>`, step 5); delete the template's example auto
    task `auto-tasks/example-report-overdue.json`.
 2. `bridge-apps` → `applications`: `id: <system-id>`, `name`, `namespace: <ns>`, `default: true`, `paths: v1`, `apiUrlEnv`,
@@ -403,14 +440,18 @@ b.5, `profile/README.md`, `plugins/knowledge/README.md`):
      guard on a second copy never sees the sources. The package name resolves to the copy installed in the profile (the template
      uses `nodeLinker: hoisted`), the one the guard loads; the e2e installs the pilot's profile with exactly this package-name form
      (k1–k3 and s2 check the guard's sources). Never point the module at this repository's `plugins/knowledge`.
-   - `{ module: 'file:///<absolute path of this repository>/plugins/graph/src/index.js', application: <system-id> }` — the graph
-     module by file URL, as the e2e loads it (it needs `@dsh-bridge/graph`, which is not published, so it is not a profile
-     dependency).
+   - The graph module (`<ns>_graph_neighbors` on DSH, optional): keep it as the pilot does — **a commented-out line**
+     `# - { module: 'file:///<absolute path of this repository>/plugins/graph/src/index.js', application: <system-id> }`. It is
+     loaded by file URL (it needs `@dsh-bridge/graph`, which is not published, so it is not a profile dependency), and
+     `install.mjs` replaces `{{FRAMEWORK_ROOT}}` only in `package.json`, so an uncommented line would put one machine's path in
+     git. Whoever installs the profile uncomments it with their path in the installed copy or an overlay (`e2e/run.mjs` does
+     exactly this); otherwise record "graph tool on DSH: not verified".
 4. `bridge-identity` → `linkGuard: { webUrl: <business web URL> }` (every application needs one; the template has `linkGuard`
    commented out — uncomment it).
 5. `bridge-approvals` → `webUrl: <business web URL>/<your approval screen>?id={id}` (the template's default points at port 3010).
    The references have no approval web screen (they decide through `/api/*` and the chat card): if yours has none either, leave a
-   "to confirm" comment. Also fill `proactive.config.json` (it has a `<namespace>` placeholder `check.mjs` does not report).
+   "to confirm" comment. From the template only: also fill `proactive.config.json` (it has a `<namespace>` placeholder
+   `check.mjs` does not report).
 6. **Propose tools**: with `generateProposals: true` in `bridge-tools` (the pilot's profile has it), a manifest tool with
    `access: propose` on `POST /bridge/v1/proposals` and flat arguments becomes a propose tool; the proposal kind is
    `<ns>_propose_<x>` → `<ns>_<x>` (or `proposalKinds`), so register that kind in the app. Anything else reaches the AI only through a
@@ -469,6 +510,8 @@ Run each and report the command with a summary of its output. Write **"not verif
 | statistics | `test/aggregates.test.mjs` (copied, adapted): the manifest input equals `aggregateInputSchema`; per person, web and AI, the numbers of exactly the rows the screen shows; undeclared cuts refused |
 | answer feedback | `test/feedback.test.mjs` (copied, adapted): the AI records it for its employee; free text refused; admins only see and decide it; the confirmed draft passes `checkAgentSuite` once filled |
 | settings plugin | `test/agent-settings.test.mjs`: admins only, no delegation; upload → approval card for another person (never the uploader) → published → found by its roles only → `knowledge.updated` to the report roles; `/me/sns` for every employee; `/login` and the sign-in redirect; other events still reach your own `recipientsFor` |
+| uploads and failover | `test/office-upload.test.mjs` and `test/model-failover.test.mjs` (copied, adapted; mock models only) pass — or a line in the plan saying why one was dropped |
+| DSH gateway | the step-6.3 test: no `/dsh` without the variables; with them, administrators only, the public hook paths open |
 | AI plane profile | from the root: `node profile/scripts/check.mjs examples/<system-id>/dsh-profile/cordis.patch.yml` passes |
 | whole repository | from the root: `npm test` — 0 fail (or exactly the baseline's failures, reported), and the counts = baseline + your tests |
 | real DSH (optional) | `npm run e2e` (from the root; Node.js 24.9+ and pnpm) still passes for the pilot, 21 / 21; your system on a real DSH needs an adapted copy of `e2e/run.mjs` — otherwise "not verified" |
@@ -504,6 +547,11 @@ Run each and report the command with a summary of its output. Write **"not verif
 - A time-based event the fixtures cannot trigger: the conformance checks that need it cannot run — and 52 / 52 allows no skip.
 - Replacing `fillers` / `stopWords` instead of extending the defaults: other languages' question words stop being ignored.
 - Multi-word synonyms: they never match.
+- Section-specific words in a document's front-matter `keywords`: every section gets them, the named one gets harder to find.
+- A synonym that pulls questions to the wrong section: only the whole test script (glossary and knowledge tests) shows it.
+- `publicPaths` without `publicPrefixes` from `gatewayOptionsFromEnv`: the WeCom app callbacks never reach DSH.
+- An uncommented graph tool module line with an absolute path: one machine's path in git (keep it commented, step 7.3).
+- Pilot tests dropped without a word (Word / Excel upload, failover): the feature is then unproven for your system.
 - A person-specific approver or a single all-roles proposal kind: conformance cannot reach 52 / 52 without the fixture design of
   step 2.7.
 - `redirectToSignIn` without the handbook in `paths`: an employee who opens a knowledge source without a session reads a JSON 401.
@@ -512,5 +560,6 @@ Run each and report the command with a summary of its output. Write **"not verif
 
 Write `examples/<system-id>/README.md`: what the system does, the roles and documents, the decisions marked "to confirm", the eval
 numbers (first run and final), the test counts, how to start it (`node src/server.mjs`; its port and dev seed password variables —
-pick a port that no other example uses), and the AI plane (`dsh-profile/`). Update `AGENT_PLAN.md` with the evidence of every
+pick a port that no other example uses: 19750, 19760 and 19770 are taken; check with `grep -h "PORT ||" examples/*/src/server.mjs`),
+and the AI plane (`dsh-profile/`). Update `AGENT_PLAN.md` with the evidence of every
 part. Report: what was built, the commands and their results, what is "not verified", and the decisions still to confirm.

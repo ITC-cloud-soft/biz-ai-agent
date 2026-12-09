@@ -8,6 +8,9 @@ Baseline before this work: `npm test` → <tests> tests, <fail> fail.
 | # | decision | options | recommendation | status (decided by / to confirm) |
 |---|---|---|---|---|
 | 1 | who the agent works for, what it reads (tools × roles), what it proposes, who decides | | read + propose for every role, writes by people | |
+| 1a | approver: any holder of the approver role, or a named person ("their manager" — needs the fixture design of step 2.7) | role / person | role; the person "to confirm" | |
+| 1b | business limits (amounts, hours, date windows, deadlines, the "waiting too long" period) | | the narrowest that fits the requirement | |
+| 1c | proposal kinds: the one(s) the AI proposes, and a second kind some role may NOT propose (conformance PR3) | | the requirement's kind for every role; a second kind for managers / admins | |
 | 2 | document owners; audience of each document and section | | narrowest reasonable audience | |
 | 3 | what a correct answer is (eval expected sources) | | drafted, to confirm by the owners | |
 | 4 | models (base / embedding) | none (BM25F) / a model the owner names | none until decided | |
@@ -18,6 +21,8 @@ Baseline before this work: `npm test` → <tests> tests, <fail> fail.
 | 9 | statistics employees ask (measures, cuts, filters) → declared aggregates | | count + the main quantity, by status and month; never per person | |
 | 10 | glossary owner; the change gate (on/off, pass line, report age, who approves when evals fail) | | gate off until the owner turns it on; 80 % / 7 days | |
 | 11 | answer feedback: what is kept | reason + tools + sources + role / also a masked question | reason + tools + sources + role only | |
+| 12 | search synonyms written while tuning (`synonyms` in the shared knowledge options; NOT the glossary's other words) | none / the list | the list, to confirm by the document owners | |
+| 13 | pilot tests dropped (which, why) | none / … | none | |
 
 ## Parts
 
@@ -35,6 +40,7 @@ Baseline before this work: `npm test` → <tests> tests, <fail> fail.
 | answer feedback (proposal kind, Evals page, eval case draft) | | |
 | change gate (register gets the retrieval suite; change-gate test) | | |
 | agent evals (suite passes checkAgentSuite; mock run on DSH or "not verified"; real model only by the owner) | | |
+| uploads and failover (office-upload, model-failover tests, mock models) | | |
 | AI plane profile (dsh-profile/, check.mjs) | | |
 | DSH gateway from the environment (server.mjs; with and without the variables) | | |
 | whole repository (`npm test`) | | |
