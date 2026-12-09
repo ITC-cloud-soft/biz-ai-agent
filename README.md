@@ -128,12 +128,12 @@ or with the model your administrator chooses.
 | part | what it does | where |
 |---|---|---|
 | **Answer evals** | fixed questions asked on a real DSH: did the AI call the right tool, cite the right source, state the right fact, and ignore instructions hidden in documents? Deterministic assertions, no model as judge; a leak fails the run. The pilot has 20 cases in en / ja / zh | `packages/agent-evals`, `npm run evals:agent` |
-| **Number check** | every figure in an answer must appear in what the tools returned or in what the employee wrote; otherwise the answer gets a visible note (or is held back) | `plugins/grounding` |
+| **Number check** | every figure in an answer must appear in what the tools returned or in what the employee wrote; otherwise the answer gets a visible note (or is held back). The administrator picks the mode; making it weaker needs another administrator when the change gate is on | `plugins/grounding`, settings screen → Models |
 | **Statistics tools** | "how many", "in total", "on average" are computed by the business system with the asker's rights — the AI never adds up rows. Only declared measures and cuts exist | `packages/aggregates` |
 | **Glossary** | the company's own words and what employees say instead: a question in their words finds the documents' word, and the AI gets the company's definition | settings screen → Knowledge |
 | **Change gate and versions** | a change of the model, the search method or the glossary waits until it passes its evals (the retrieval evals run by themselves; a new model needs its eval report); one that fails needs another administrator. Every change is a version you can go back to | settings screen → Evals |
 | **Answer feedback** | when an employee says an answer was wrong, the AI records the reason, the tools and the sources — never their words — for the administrators, who turn it into an eval case | settings screen → Evals |
-| **Model failover** | when the base model's provider fails, a backup model answers — only after an administrator consented to that destination | settings screen → Models |
+| **Model failover and reports** | when the base model's provider fails, a backup model answers — only after an administrator consented to that destination. The administrators get one chat report when it fails, when it is back and when a key is refused (counts only). The system's own model calls retry a bounded number of times, and a model answer of the wrong shape is asked again once | settings screen → Models / SNS |
 | **Word / Excel documents** | .docx / .xlsx become sections and pass the same personal-data and rights checks as any document | settings screen → Knowledge |
 
 Results with a real model (DeepSeek `deepseek-flash`) on a real DSH are in [`docs/STATUS.md`](docs/STATUS.md).
