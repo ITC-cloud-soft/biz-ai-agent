@@ -38,7 +38,12 @@ export function loadManifestFile(file) {
  *  - cron triggers are 5-field; scheduled reports reference known sections of their role map
  *  - the internal events (INTERNAL_EVENTS: approval.requested / approval.decided / sns_identity.unlinked) are declared with
  *    their fixed payload keys and owner (warning: without them unlinking and approvals fail at run time)
+ *  - advice (not a warning): a tool the model cannot choose by its description — none, or shorter than MIN_TOOL_DESCRIPTION
+ *    (CJK characters count double) or only its name (tool.no_description / tool.short_description)
  */
+export const MIN_TOOL_DESCRIPTION = 20
+/** A description's length for MIN_TOOL_DESCRIPTION: a CJK character says about as much as two Latin ones. */
+const descWeight = (s) => [...s].reduce((n, c) => n + (/[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(c) ? 2 : 1), 0)
 export const INTERNAL_EVENTS = Object.freeze({
   'approval.requested': Object.freeze({
     payload: ['approvalId', 'subjectType', 'subjectId', 'requiredRole', 'expiresAt'], internal: 'approvals_im',
@@ -59,11 +64,14 @@ export function validateManifest(manifest) {
   const warnings = []
   const err = (path, message, code) => errors.push({ path, message, code })
   const warn = (path, message, code) => warnings.push({ path, message, code })
+  // advice: quality hints for the model's side (never an error or a warning, so existing systems stay valid and warning-free)
+  const advice = []
+  const advise = (path, message, code) => advice.push({ path, message, code })
 
   const schemaResult = validateSchema(loadManifestSchema(), manifest)
   for (const e of schemaResult.errors) err(e.path || '/', e.message, `schema.${e.keyword}`)
   if (!manifest || typeof manifest !== 'object' || schemaResult.errors.some((e) => e.keyword === 'type' && e.path === '')) {
-    return { valid: false, errors, warnings }
+    return { valid: false, errors, warnings, advice: [] }
   }
 
   const roles = manifest.roles && typeof manifest.roles === 'object' ? manifest.roles : {}
@@ -134,6 +142,12 @@ export function validateManifest(manifest) {
     if (toolNames.has(tool.name)) err(`${p}/name`, `duplicate tool name "${tool.name}"`, 'tool.duplicate')
     toolNames.add(tool.name)
     checkRoles(`${p}/roles`, tool.roles)
+    // the model chooses a tool by its description: what it returns, who sees what, when to use it
+    const desc = typeof tool.description === 'string' ? tool.description.trim() : ''
+    if (!desc) advise(`${p}/description`, `tool "${tool.name}" has no description: the model cannot tell when to use it`, 'tool.no_description')
+    else if (descWeight(desc) < MIN_TOOL_DESCRIPTION || desc.replace(/[\s_]+/g, '').toLowerCase() === String(tool.name).replace(/_/g, '').toLowerCase()) {
+      advise(`${p}/description`, `tool "${tool.name}": the description is too short to tell the model what it returns and when to use it (${MIN_TOOL_DESCRIPTION} characters or more)`, 'tool.short_description')
+    }
     if (tool.access === 'read' && typeof tool.http === 'string' && !tool.http.startsWith('GET ') && !tool.open) {
       warn(`${p}/http`, 'a read tool should call a GET endpoint', 'tool.read_not_get')
     }
@@ -217,7 +231,7 @@ export function validateManifest(manifest) {
     }
   }
 
-  return { valid: errors.length === 0, errors, warnings }
+  return { valid: errors.length === 0, errors, warnings, advice }
 }
 
 /** Convenience lookups used by the conformance suite. */

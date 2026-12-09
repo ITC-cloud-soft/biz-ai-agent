@@ -174,9 +174,9 @@ may use it through delegation). So write the business code and the manifest in t
   9. A time-based event ("waiting too long", "overdue"): the conformance fixtures must make it happen without waiting. Give the
      scan a parameter (the pilot's `minDays`) or move the object's dates back on the running instance from the fixtures
      (`examples/equipment-loans/test/fixtures.mjs`); time passes on the instance, never through the API.
-  10. Dependencies: copy the pilot's `package.json` (`@dsh-bridge/knowledge`, `graph`, `aggregates`, `agent-settings`, `gateway`, `server-kit`,
-     `protocol`, `help`; devDependencies `@dsh-bridge/dsh-core`, `plugin-knowledge`, `plugin-graph` — the tool-module tests use
-     them).
+  10. Dependencies: copy the pilot's `package.json` (`@dsh-bridge/knowledge`, `graph`, `agent-settings`, `gateway`, `server-kit`,
+     `protocol`, `help`; devDependencies `@dsh-bridge/dsh-core`, `plugin-knowledge`, `plugin-graph`, `testing` — the tool-module
+     and statistics tests use them).
 - The manifest (start from the pilot's; keep its style):
   - `bridge: 1`, `system` (`id` = `<system-id>`, `timezone` — quiet hours use it, UTC when missing), `web.routes` (every screen a source or a notification may link to, including
     `/handbook/:docId`, `/agent-settings`, `/me/sns`), `roles` (label, `scope: all | assigned | own` — a manager who sees a team
@@ -198,11 +198,12 @@ may use it through delegation). So write the business code and the manifest in t
   - `tools`: one read tool per `/api/*` GET the AI may call, **plus** `<ns>_knowledge_search` (`GET /bridge/v1/knowledge/search`,
     input `{ question, limit }`) and `<ns>_graph_neighbors` (`GET /bridge/v1/graph/neighbors`, input `{ entity, id }`), and the
     propose tool(s). Roles per tool = what step 1 decided.
-    - **Statistics** (`packages/aggregates/README.md`): per step-1 decision 8, `registerAggregate(bridge, { name, rows: (asker) =>
+    - **Statistics** (`@dsh-bridge/server-kit` `defineAggregate` / `registerAggregate`, its README): per step-1 decision 8, `registerAggregate(bridge, { name, rows: (asker) =>
       <the rows the list screen shows this asker>, measures, dimensions, filters })` and a read tool `<ns>_<thing>_stats` on
       `GET /bridge/v1/aggregates/<name>` whose `input` is exactly `aggregateInputSchema(def)` (copy the pilot's `LEAVE_STATS` and
       `test/aggregates.test.mjs`: the manifest input equals the declaration; every person, web and AI, gets the numbers of exactly
-      the rows the screen shows them; an undeclared measure, cut or filter is refused).
+      the rows the screen shows them — `checkAggregateCounts` of `@dsh-bridge/testing/aggregates` does it for every asker; an
+      undeclared measure, cut or filter is refused).
     - **Answer feedback**: a propose tool `<ns>_propose_answer_feedback` on `POST /bridge/v1/proposals` (flat input: `reason`
       enum, `tools` and `sources` strings, `lang`), the kind `<ns>_answer_feedback` registered with `feedbackProposalKind({ roles })`
       from `@dsh-bridge/agent-settings`, and `agent.register(bridge, { …, feedback: { kind: '<ns>_answer_feedback' } })` (copy the
@@ -210,9 +211,11 @@ may use it through delegation). So write the business code and the manifest in t
     - **How to write a tool description** (the model chooses tools by it): what it returns (fields, units), whose data it shows
       ("staff see their own only"), when to use it and when NOT — name the neighbouring tool ("for totals use `<ns>_..._stats`;
       never add up this list"). No instructions about anything else, no business data, about 300 characters (at most ~400
-      when it must name the neighbouring tools, like the pilot's feedback tool).
+      when it must name the neighbouring tools, like the pilot's feedback tool). Add `returns: { <field>: <meaning, unit> }` (a
+      nested field as `leaveRequests.days`) for every field whose meaning or unit is not obvious — the model gets it after the
+      description. `validateManifest(manifest).advice` must be `[]` (the CLI prints advice as `hint`).
   - `playbooks`: `enabled: false`, `approval: none` or stricter, instructions that only check and report. `reports`, `glossary`.
-  - From the example: `npx bridge-validate manifest bridge.manifest.yaml --strict` must print `ok`.
+  - From the example: `npx bridge-validate manifest bridge.manifest.yaml --strict` must print `ok` and no `hint`.
 - From the example: `node --test --test-concurrency=1 test/app.test.mjs test/conformance.test.mjs` passes, with
   `# conformance: 52 / 52 checks passed`, before you go on.
 

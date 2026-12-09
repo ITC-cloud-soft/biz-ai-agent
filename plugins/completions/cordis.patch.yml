@@ -1,0 +1,6 @@
+# bridge-completions: 業務システムが置いた 1 回のモデルの呼び出し（system・prompt）を GET /bridge/v1/llm-completions で受け取り、
+# DSH の既定のモデルで答えを作って POST .../result で返す（会話は作らない）。既定のモデルが失敗し、呼び出しに fallback（副モデル）があれば副で作り直す。
+# 設定：intervalSeconds（既定 10）、enabled（既定 true）。
+- insert:
+    - id: bridge-completions
+      name: '@dsh-bridge/plugin-completions'

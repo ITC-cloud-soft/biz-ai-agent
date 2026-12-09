@@ -137,6 +137,13 @@ templates:
 tools:
   - name: leave_list_requests
     description: Leave requests (ID, first day, last day, status, requester ID). Staff see their own only.
+    returns:
+      leaveRequests.id: the leave request ID
+      leaveRequests.startsOn: the first day off (YYYY-MM-DD)
+      leaveRequests.endsOn: the last day off (YYYY-MM-DD, included)
+      leaveRequests.status: pending | approved | rejected | cancelled
+      leaveRequests.requesterUserId: the employee who asked (user ID)
+      leaveRequests.requestedAt: when it was requested (UTC)
     http: GET /api/leave-requests
     access: read
     roles: [admin, manager, staff]
@@ -150,6 +157,12 @@ tools:
     pii: none
   - name: leave_request_stats
     description: Counts and totals of leave requests the employee may see (staff, their own), computed by Leave Requests — use it for "how many", "how many days in total", "average", per status, month or year. Never add up rows yourself.
+    returns:
+      value: the number asked for (without groupBy) — requests for count, calendar days for days and average_days
+      unit: days for days and average_days
+      groups: with groupBy, one { key, value, rows } per status, month (YYYY-MM) or year
+      rows: how many leave requests were counted (the asker's own rights)
+      asOf: when it was computed (UTC)
     http: GET /bridge/v1/aggregates/leave-requests
     access: read
     roles: [admin, manager, staff]

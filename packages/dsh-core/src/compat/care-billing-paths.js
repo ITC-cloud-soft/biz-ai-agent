@@ -55,6 +55,8 @@ export const CARE_BILLING_PATHS = Object.freeze({
   connectorRun: '/api/ai/connectors/{connectorId}/operations/{operationId}/run',
   documentReads: '/api/ai/document-reads',
   documentReadResult: '/api/ai/document-reads/{readId}/result',
+  llmCompletions: '/api/ai/llm-completions',
+  llmCompletionResult: '/api/ai/llm-completions/{id}/result',
   connectorPropose: '/api/ai/connectors/{connectorId}/operations/{operationId}/propose',
   reportSettings: '/api/ai/business-report/settings',
   // マニュアルの検索と公開の節（ログイン・SNS 連携。care-ai-native docs/design/SNS_HELP_QA.md D1）

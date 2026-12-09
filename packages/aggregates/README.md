@@ -1,5 +1,10 @@
 # @dsh-bridge/aggregates
 
+> **Moved to the framework (2026-12-09).** Declared aggregates are part of `@dsh-bridge/server-kit` now (`defineAggregate`,
+> `registerAggregate`; table-bridge generates a count tool from them), and `@dsh-bridge/testing/aggregates` has
+> `checkAggregateCounts` for the per-person check. This package only re-exports server-kit for code written before; import from
+> `@dsh-bridge/server-kit` in new code. The description below still holds.
+
 Declared aggregate tools for a Bridge v1 business system: **counts, totals and averages computed by the system, under the asker's
 own rights**, so the AI employee never adds up rows itself.
 

@@ -47,6 +47,9 @@ export const V1_PATHS = Object.freeze({
   // 任意の機能：AI が読むスキャンの文書（docs/DOCUMENT_READS.md）。ページの画像を受け取り（claim）、読んだ文字を返す。bridge-reader
   documentReads: '/bridge/v1/document-reads',
   documentReadResult: '/bridge/v1/document-reads/{readId}/result',
+  // 任意の機能：業務システムが頼む 1 回のモデルの呼び出し（docs/LLM_COMPLETIONS.md）。受け取り（claim）、答えを返す。bridge-completions
+  llmCompletions: '/bridge/v1/llm-completions',
+  llmCompletionResult: '/bridge/v1/llm-completions/{id}/result',
   // プロトコル v1 に報告時刻の照会は無い（時刻は manifest の reports.*.cron から取る）
   reportSettings: '',
   // システムの使い方（任意の機能。@dsh-bridge/help、server-kit の help）：検索と、未連携の発信者への公開の節（bridge-identity の publicHelp）

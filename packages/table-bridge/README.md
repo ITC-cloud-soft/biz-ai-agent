@@ -98,6 +98,7 @@ is reported at once at start.
 |---|---|
 | Bridge v1 | everything in `/bridge/v1` (`@dsh-bridge/server-kit`): manifest, identity and link codes, delegations, events, notifications, approval cards, proposals, reports, PII scan |
 | `GET /api/records?status&limit`, `GET /api/records/{recordId}` | the AI's read tools (manifest `tools`), with the asker's row rule and the `read.columns` only; another person's row is "not found" |
+| `GET /bridge/v1/aggregates/<entity>-stats?measure=count&groupBy=status&status` | the AI's count tool (`<entity>_stats`): how many rows the asker can see, in all or per status, counted by the system (server-kit `registerAggregate`) — so the model never counts a list (which returns 200 rows at most). Up to 10,000 visible rows; more → 413 |
 | `POST /bridge/v1/proposals` kind `<entity>_status` | the AI proposes `{ recordId, status }`; a reviewer (admin / manager) accepts → written to the row |
 | `GET /bridge/v1/proposals?status=pending_review`, `POST /bridge/v1/proposals/{id}/accept` · `/reject` | a reviewer (signed in) sees and decides the proposals — from your own screen, or in the demo with `demo/try.mjs proposals` / `accept <id>` / `reject <id>` |
 | `GET /api/approvals`, `POST /api/approvals/{id}/decision` | the approvers' web decision (the same rule as the chat card) |
@@ -136,7 +137,7 @@ A ready profile for this example is in [`dsh-profile/`](dsh-profile) (the templa
 message in your chat: [docs/QUICKSTART_DSH.md](../../docs/QUICKSTART_DSH.md) — `pnpm try:chat` at the repository root starts this example
 and DSH together.
 
-The read tools (`request_list`, `request_get`) are generated, and so is the propose tool (`request_propose_status` → proposal kind
+The read tools (`request_list`, `request_stats`, `request_get`) are generated, and so is the propose tool (`request_propose_status` → proposal kind
 `request_status`): the ready profile turns on `generateProposals: true` in `bridge-tools` ([plugins/tools](../../plugins/tools/README.md)).
 In chat, "propose marking request 3 as done" becomes a proposal; a reviewer (admin / manager) accepts or rejects it with the two
 endpoints above (table-bridge has no web screens: put them behind a button in your own app, or in the demo run

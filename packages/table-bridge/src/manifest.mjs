@@ -11,6 +11,10 @@ const ROLE_TEXT = {
 
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
+/** The count tool's aggregate (GET /bridge/v1/aggregates/<entity>-stats) and the most rows it counts. */
+export const statsAggregateName = (config) => `${config.table.entity.replace(/_/g, '-')}-stats`
+export const MAX_STATS_ROWS = 10_000
+
 /** Roles that see at least one row (the others get no read tool). */
 export function rolesWithAccess(config) {
   return ROLES.filter((r) => !config.access[r].none)
@@ -89,6 +93,13 @@ export function buildManifest(config) {
       description: cut(read.description ?? `${table.label}s (${columns}), newest first. Each person sees only the rows the access rules give them.`, 400),
       http: 'GET /api/records', access: 'read', roles: readers, pii: read.pii,
       input: { type: 'object', additionalProperties: false, properties: { status: { enum: [...statuses, 'all'] }, limit: { type: 'integer', minimum: 1, maximum: 200 } } },
+    })
+    tools.push({
+      name: `${e}_stats`,
+      description: cut(`How many ${table.label.toLowerCase()}s the asker can see, in all or per ${table.status} — counted by the system. Use it for "how many"; never count the list yourself.`, 400),
+      http: `GET /bridge/v1/aggregates/${statsAggregateName(config)}`, access: 'read', roles: readers, pii: 'none',
+      input: { type: 'object', required: ['measure'], additionalProperties: false, properties: { measure: { enum: ['count'] }, groupBy: { enum: ['status'] }, status: { enum: [...statuses] } } },
+      returns: { value: 'the number of rows (without groupBy)', groups: `with groupBy: one { key, value } per ${table.status}`, asOf: 'when it was counted' },
     })
     tools.push({
       name: `${e}_get`,

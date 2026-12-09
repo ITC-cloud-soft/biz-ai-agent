@@ -595,7 +595,7 @@ keywords: [loan, borrow, return]
 - **统计工具**（`@dsh-bridge/aggregates`）：「有多少件」「合计多少天」「平均」由业务系统按提问者的权限算好返回，AI 不自己数。业务系统声明能算什么（件数、合计、平均）、能怎么分（按状态、按月）、能用什么筛选；没声明的都拒绝。试点的工具是 `leave_request_stats`。
 - **回答反馈**：员工说回答不对时，AI 记一条反馈给管理员（原因、用的工具、引用的出处、角色；不存员工的原话和姓名），管理员在评测页确认后得到一道评测题的草稿。
 - **Word / Excel 上传**：知识页可以直接选 .docx / .xlsx，按标题或工作表分成区块，和粘贴的正文走同样的检查。
-- 细节：[`AGENT_SETTINGS.md`](AGENT_SETTINGS.md) §2.7、`packages/aggregates/README.md`。
+- 细节：[`AGENT_SETTINGS.md`](AGENT_SETTINGS.md) §2.7、`@dsh-bridge/server-kit`（`packages/server-kit/README.md` 的 aggregates）。
 
 ---
 

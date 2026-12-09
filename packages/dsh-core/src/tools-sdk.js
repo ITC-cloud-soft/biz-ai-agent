@@ -463,6 +463,18 @@ export function guardTool(gate, tool, { write = false, open = false, application
 }
 
 /**
+ * A manifest tool's text for the model: its description, then what the returned fields mean (manifest tools[].returns,
+ * { field: meaning }), e.g. "Leave requests … Returns: days — working days (number); status — pending | approved."
+ */
+export function manifestToolText(entry, name = entry?.name) {
+  const desc = String(entry?.description ?? name ?? '').trim()
+  const returns = entry?.returns && typeof entry.returns === 'object' && !Array.isArray(entry.returns)
+    ? Object.entries(entry.returns).filter(([k, v]) => k && typeof v === 'string' && v.trim()).slice(0, 40).map(([k, v]) => `${k} — ${v.trim()}`)
+    : []
+  return returns.length ? `${desc}${/[.。]$/.test(desc) ? '' : '.'} Returns: ${returns.join('; ')}.` : desc
+}
+
+/**
  * ツール定義。access: 'read'（GET のみ）| 'propose'（業務システムへの「提案」だけ）| 'open'（委託不要の稼働確認など）。
  * 返り値は DSH の tools.register に渡せる形（access は registerTools が gate に渡すために別に持つ）。
  */
@@ -551,7 +563,7 @@ export function manifestTools(app, { requestJson, skip = new Set() } = {}) {
     const tool = defineTool({
       name,
       access: open ? 'open' : 'read',
-      description: `Read-only: ${String(entry.description ?? name)} (${app.name}; generated from the business manifest)`,
+      description: `Read-only: ${manifestToolText(entry, name)} (${app.name}; generated from the business manifest)`,
       parameters,
       output: {
         schema: { type: 'object', properties: { ok: { type: 'boolean' }, data: {} }, required: ['ok'] },

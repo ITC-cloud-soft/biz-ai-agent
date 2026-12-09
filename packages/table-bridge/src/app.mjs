@@ -11,10 +11,10 @@
 import { randomUUID } from 'node:crypto'
 import {
   createBridgeApp, createPool, createPostgresStore, createSqliteStore, DUMMY_PASSWORD_HASH, fail, hashPassword, header, listen, newToken,
-  openSqlite, POLICY, sha256, strictKeys, UUID_RE, verifyPassword,
+  openSqlite, POLICY, sha256, strictKeys, UUID_RE, verifyPassword, defineAggregate, registerAggregate,
 } from '@dsh-bridge/server-kit'
 import { loadConfig, ROLES } from './config.mjs'
-import { buildManifest, rolesWithAccess } from './manifest.mjs'
+import { MAX_STATS_ROWS, buildManifest, rolesWithAccess, statsAggregateName } from './manifest.mjs'
 import { createSqlSource } from './sources/sql.mjs'
 import { createBitableSource } from './sources/bitable.mjs'
 import { migrateState, q } from './sql.mjs'
@@ -409,6 +409,20 @@ export async function createTableBridge(options) {
       if (!row || !canSee(row, u)) fail(404, 'record_not_found') // another person's row: its existence is not disclosed
       return { status: 200, body: { ok: true, record: project(row) } }
     })
+    // the AI's count tool (manifest <entity>_stats): how many rows per status, over the rows THIS asker may see — so the model
+    // never counts a list (the list tool returns 200 rows at most)
+    registerAggregate({ router, kit }, defineAggregate({
+      name: statsAggregateName(config),
+      rows: async (asker) => {
+        const u = await users.get(asker.id)
+        const rows = await source.list(null, ruleOf(u), { ref: u?.ref }, { status: null, limit: MAX_STATS_ROWS + 1 })
+        if (rows.length > MAX_STATS_ROWS) fail(413, 'too_many_rows', `more than ${MAX_STATS_ROWS} rows: count them in the table's own reports`)
+        return rows.filter((r) => canSee(r, u)).map((r) => ({ status: String(r[table.status] ?? '') }))
+      },
+      measures: { count: { kind: 'count' } },
+      dimensions: { status: { field: 'status' } },
+      filters: { status: { field: 'status', values: [...config.statuses] } },
+    }))
   }
 
   // approvals on the web (the same rule as the chat card)

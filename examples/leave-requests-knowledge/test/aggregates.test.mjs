@@ -2,7 +2,7 @@
 // the same numbers as the list screen for every person, on the web and through their AI delegation; nothing undeclared.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aggregateInputSchema, defineAggregate } from '@dsh-bridge/aggregates'
+import { aggregateInputSchema, defineAggregate } from '@dsh-bridge/server-kit'
 import { loadManifest } from '@dsh-bridge/server-kit'
 import { LEAVE_STATS, MANIFEST_FILE, leaveDays } from '../src/app.mjs'
 import { S, startWithPeople } from './helpers.mjs'
@@ -69,4 +69,25 @@ test('only declared measures, cuts and filters; the answer has numbers and group
 test('who may ask: people and their AI; not the service alone, not without credentials', async () => {
   assert.equal((await stats({}, 'measure=count')).status, 401)
   assert.equal((await stats(S, 'measure=count')).status, 403)
+})
+
+test('framework checks: the counts agree with each person\'s list (testing checkAggregateCounts); the model gets the field meanings; no advice on the tools', async () => {
+  const { checkAggregateCounts } = await import('@dsh-bridge/testing/aggregates')
+  const { manifestToolText } = await import('@dsh-bridge/dsh-core')
+  const { validateManifest } = await import('@dsh-bridge/protocol')
+  const askers = {}
+  for (const who of ['admin', 'manager', 'staff1', 'staff2']) {
+    askers[who] = env.people[who].web
+    askers[`${who} (AI)`] = await env.delegated(env.people[who])
+  }
+  const problems = await checkAggregateCounts({
+    call: (method, path, o) => env.call(method, path, o),
+    askers, aggregate: '/bridge/v1/aggregates/leave-requests', list: '/api/leave-requests', items: (b) => b.leaveRequests,
+    cases: [{}, { status: 'pending' }], groupBy: 'status',
+  })
+  assert.deepEqual(problems, [])
+  const manifest = loadManifest({ file: MANIFEST_FILE }).manifest
+  assert.deepEqual(validateManifest(manifest).advice, [], 'every tool says what it returns and when to use it')
+  const stats = manifest.tools.find((t) => t.name === 'leave_request_stats')
+  assert.match(manifestToolText(stats), /Returns: value — the number asked for .*calendar days/)
 })

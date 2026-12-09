@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   apply, createApplicationRegistry, createDelegationGate, createToolRequester, currentPrincipal, defineTool, guardTool, manifestTools,
-  registerManifestTools, registerTools, runWithPrincipal,
+  manifestToolText, registerManifestTools, registerTools, runWithPrincipal,
 } from '../src/index.js'
 import { makeSource, miniManifest, silentLogger, startFakeApi } from './helpers.mjs'
 import { enableCareBillingPaths } from '../src/compat/care-billing-paths.js'
@@ -303,4 +303,14 @@ test('bridge-apps plugin: with bridge-tools loaded, generated tools are authoriz
   } finally {
     await env.close()
   }
+})
+
+test('manifestToolText: the description, then what the returned fields mean (manifest returns)', () => {
+  assert.equal(manifestToolText({ name: 'x_list', description: 'Orders the employee may see' }), 'Orders the employee may see')
+  assert.equal(manifestToolText({ name: 'x_list' }), 'x_list')
+  assert.equal(
+    manifestToolText({ name: 'x_list', description: 'Orders the employee may see.', returns: { total: 'amount in yen, tax included', 'items.qty': 'units', bad: 3 } }),
+    'Orders the employee may see. Returns: total — amount in yen, tax included; items.qty — units.',
+  )
+  assert.equal(manifestToolText({ description: '申請の一覧。', returns: { days: '日数（営業日）' } }), '申請の一覧。 Returns: days — 日数（営業日）.')
 })

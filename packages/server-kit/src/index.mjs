@@ -35,3 +35,7 @@ export { aiProfileEtag, AI_PROFILE_REASON_MAX, AI_PROFILE_VERSIONS_SHOWN } from 
 export { defaultAttachmentRoles } from './routes/assistant-attachments.mjs'
 export { checkDocumentReadResult, DOCUMENT_READ_LIMITS, DOCUMENT_READ_ERRORS } from './routes/document-reads.mjs'
 export { createConnectorService, registerConnectors, CONNECTOR_WRITE_KIND, CONNECTOR_RUNS_SHOWN } from './routes/connectors.mjs'
+export {
+  AGGREGATES_PATH, AGGREGATE_NAME_RE, MAX_GROUPS, AggregateError, aggregateEndpoint, aggregateInputSchema, computeAggregate, defineAggregate,
+  parseAggregateQuery, registerAggregate,
+} from './aggregates.mjs'

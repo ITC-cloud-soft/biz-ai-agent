@@ -253,7 +253,14 @@
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,59}$" },
-        "description": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 400, "description": "For the model: what the tool returns, who sees what, when to use it (and not a neighbouring tool)." },
+        "returns": {
+          "type": "object",
+          "maxProperties": 40,
+          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_.]{0,63}$" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "description": "What the returned fields mean, with units: { field: meaning } (a nested field as items.days). Given to the model with the description."
+        },
         "http": { "type": "string", "pattern": "^(GET|POST|PUT|PATCH|DELETE) /[^\\s]*$", "description": "Primary business endpoint, e.g. GET /api/visit-records (path parameters as {name})." },
         "alsoCalls": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^(GET|POST|PUT|PATCH|DELETE) /[^\\s]*$" }, "description": "Further endpoints the tool calls." },
         "access": { "enum": ["read", "propose"], "description": "read | propose. Writes are always proposals a human accepts." },

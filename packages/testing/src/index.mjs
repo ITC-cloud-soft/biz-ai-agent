@@ -10,3 +10,4 @@ export {
 } from './dsh-home.mjs'
 export { loadTemplates, installAutoTaskTemplates } from './auto-task-templates.mjs'
 export { expectedDshVersion, dshVersionAt, localDshBin, ensureLocalDsh, pickDshBin, renameWithRetry, removeStaleInstalls } from './dsh-cli.mjs'
+export { checkAggregateCounts } from './aggregates.mjs'

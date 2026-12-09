@@ -44,6 +44,7 @@ function checkManifest(file) {
   console.log(`${r.valid ? 'ok  ' : 'FAIL'} ${file} (${s})`)
   printIssues('', r.errors, 'error')
   printIssues('', r.warnings, 'warn ')
+  printIssues('', r.advice ?? [], 'hint ') // advice never changes the exit code, --strict included
   if (strict && r.valid && r.warnings.length) console.log(`FAIL ${file}: ${r.warnings.length} warning(s) with --strict`)
   return r.valid && !(strict && r.warnings.length)
 }

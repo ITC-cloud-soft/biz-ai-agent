@@ -2,7 +2,7 @@
 // system: the same numbers as the list screen for every person, on the web and through their AI delegation; nothing undeclared.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aggregateInputSchema, defineAggregate } from '@dsh-bridge/aggregates'
+import { aggregateInputSchema, defineAggregate } from '@dsh-bridge/server-kit'
 import { addDays, loadManifest, todayIn } from '@dsh-bridge/server-kit'
 import { MANIFEST_FILE, OVERTIME_STATS } from '../src/app.mjs'
 import { S, startWithPeople } from './helpers.mjs'

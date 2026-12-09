@@ -17,7 +17,6 @@
   "dependencies": {
     "@dsh-bridge/agent-settings": "0.3.0",
     "@dsh-bridge/gateway": "^0.1.1",
-    "@dsh-bridge/aggregates": "0.0.1",
     "@dsh-bridge/graph": "0.0.1",
     "@dsh-bridge/knowledge": "0.0.1",
     "@dsh-bridge/protocol": "^0.1.1",
@@ -28,6 +27,7 @@
     "@dsh-bridge/dsh-core": "^0.2.0",
     "@dsh-bridge/plugin-graph": "0.0.1",
     "@dsh-bridge/plugin-knowledge": "0.0.1",
+    "@dsh-bridge/testing": "^0.1.0",
     "@electric-sql/pglite": "^0.3.16",
     "pg": "^8.23.1"
   }

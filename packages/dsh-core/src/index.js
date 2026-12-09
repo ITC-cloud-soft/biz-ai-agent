@@ -41,7 +41,7 @@ export {
 } from './apps.js'
 export {
   TOOL_ACCESS, currentPrincipal, runWithPrincipal, sessionIdOf, toolError, createToolRequester, createDelegationGate, guardTool,
-  defineTool, inNamespace, registerTools, manifestTools, registerManifestTools, autoTaskSessionChecker, autoTaskRunResolver, DEFAULT_DENY_HINTS,
+  defineTool, inNamespace, registerTools, manifestTools, manifestToolText, registerManifestTools, autoTaskSessionChecker, autoTaskRunResolver, DEFAULT_DENY_HINTS,
   DELEGATION_SPEC_RE, parseDelegationSpec,
 } from './tools-sdk.js'
 export {

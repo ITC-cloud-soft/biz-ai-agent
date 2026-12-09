@@ -184,7 +184,7 @@ a name in an event payload).
 import { validateManifest, validateEvent, validateEventPage, checkPayloadWhitelist, checkNotificationParams, loadManifestFile } from '@dsh-bridge/protocol'
 
 const manifest = loadManifestFile('bridge.manifest.yaml')
-validateManifest(manifest)                                   // { valid, errors: [{ path, message, code }], warnings }
+validateManifest(manifest)                                   // { valid, errors: [{ path, message, code }], warnings, advice }
 validateEvent(event, { manifest, probes: ['Taro Yamada'] })  // envelope + declared type + whitelist + no personal data
 checkPayloadWhitelist('report.submitted', payload, manifest)
 checkNotificationParams('report.submitted', params, { manifest })
@@ -192,6 +192,12 @@ checkNotificationParams('report.submitted', params, { manifest })
 
 CLI: `bridge-validate manifest|event|openapi|aliases|all|readme|conformance` (exit 0 valid, 1 invalid, 2 usage). `--strict` (manifest / all): a warning
 fails too (exit 1) — use it in CI, where only the exit code is read.
+
+`advice` holds hints for the model's side that never make a manifest invalid or add a warning (so `--strict` and existing CI stay as
+they are; the CLI prints them as `hint`): a tool without a description (`tool.no_description`), or one too short to say what it
+returns and when to use it — under `MIN_TOOL_DESCRIPTION` (20) characters, a CJK character counting double, or only the tool's name
+(`tool.short_description`). A tool may also declare `returns: { <field>: <meaning, with the unit> }` (up to 40 fields, a field
+nested as `items.days`): the generated DSH tools give it to the model after the description (dsh-core `manifestToolText`).
 
 `validateManifest` warns (`event.internal_missing` / `event.internal_payload` / `event.internal_owner`) when one of `INTERNAL_EVENTS` —
 `approval.requested`, `approval.decided` (internal `approvals_im`), `sns_identity.unlinked` (internal `identity`) — is missing, lacks its fixed

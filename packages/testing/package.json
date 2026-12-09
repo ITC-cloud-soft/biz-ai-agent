@@ -8,6 +8,7 @@
   "main": "src/index.mjs",
   "exports": {
     ".": "./src/index.mjs",
+    "./aggregates": "./src/aggregates.mjs",
     "./mock-llm": "./src/mock-llm.mjs",
     "./mock-line": "./src/mock-line.mjs",
     "./mock-ilink": "./src/mock-ilink.mjs",

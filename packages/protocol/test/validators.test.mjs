@@ -271,3 +271,24 @@ describe('pii heuristics', () => {
     for (const k of ['recordId', 'commentId', 'staffUserId', 'count', 'plannedStart', 'documentType', 'summary', 'channel']) assert.ok(!isPiiLikeKey(k), k)
   })
 })
+
+describe('tool descriptions for the model (advice) and returns', () => {
+  const withTool = (tool) => { const m = base(); m.tools = [{ ...m.tools[0], ...tool }]; return validateManifest(m) }
+  test('advice, never a warning or an error: no description, too short (CJK counts double), only the name', () => {
+    const none = withTool({})
+    assert.deepEqual([none.valid, none.warnings, none.advice.map((a) => a.code)], [true, [], ['tool.no_description']])
+    assert.deepEqual(withTool({ description: 'Orders.' }).advice.map((a) => a.code), ['tool.short_description'])
+    assert.deepEqual(withTool({ description: 'list orders' }).advice.map((a) => a.code), ['tool.short_description'])
+    assert.deepEqual(withTool({ description: '棟の一覧。' }).advice.map((a) => a.code), ['tool.short_description'])
+    assert.deepEqual(withTool({ description: '督促状の起案の提案。' }).advice, [], 'ten CJK characters say enough')
+    assert.deepEqual(withTool({ description: 'Orders the employee may see (ID, date, status, total).' }).advice, [])
+  })
+  test('returns: { field: meaning } — up to 40 fields, a meaning of 1 to 160 characters', () => {
+    const ok = withTool({ description: 'Orders the employee may see (ID, date, status).', returns: { id: 'order ID', total: 'amount in yen, tax included', 'items.qty': 'units' } })
+    assert.deepEqual([ok.valid, ok.warnings, ok.advice], [true, [], []])
+    assert.equal(withTool({ returns: { id: '' } }).valid, false)
+    assert.equal(withTool({ returns: { id: 'x'.repeat(161) } }).valid, false)
+    assert.equal(withTool({ returns: { '1bad': 'x' } }).valid, false)
+    assert.equal(withTool({ returns: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`f${i}`, 'x'])) }).valid, false)
+  })
+})

@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { listen } from '@dsh-bridge/server-kit'
 import { ConfigError, fieldValue, loadConfig } from '../src/index.mjs'
 import { BFF_SECRET, bitableApp, EXAMPLE, exampleApp, SERVICE_TOKEN } from './helpers.mjs'
+// the consistency check of @dsh-bridge/testing, by path (table-bridge does not depend on the testing package)
+import { checkAggregateCounts } from '../../testing/src/aggregates.mjs'
 
 const ENV = { TABLE_BRIDGE_SERVICE_TOKEN: SERVICE_TOKEN, TABLE_BRIDGE_BFF_SECRET: BFF_SECRET }
 
@@ -87,6 +89,38 @@ for (const kind of ['sqlite', 'bitable']) {
       assert.equal((await api.call('GET', `/api/records/${mine}`, { headers: amy })).status, 200)
       const mgr = await api.login('mgr1', pw)
       assert.equal((await api.call('GET', `/api/records/${theirs}`, { headers: mgr })).status, 200, 'a manager sees every row')
+    })
+
+    test('the count tool: per asker, on the web and through the AI delegation, it counts exactly the rows that the asker list shows', async () => {
+      await ctx.table.insert({ title: 'Count A', status: 'open', assignee: ref('amy') })
+      await ctx.table.insert({ title: 'Count B', status: 'done', assignee: ref('amy') })
+      await ctx.table.insert({ title: 'Count C', status: 'open', assignee: ref('ben') })
+      await ctx.app.poll()
+      const amy = await api.login('amy', pw)
+      const ben = await api.login('ben', pw)
+      const mgr = await api.login('mgr1', pw)
+      const code = await api.call('POST', '/bridge/v1/me/link-codes', { headers: ben, body: {} })
+      const source = { platform: 'slack', teamId: 'T1', userId: `U-${kind}-ben-stats` }
+      await api.call('POST', '/bridge/v1/identities/link', { headers: api.service, body: { code: code.body.code, source } })
+      const d = (await api.call('POST', '/bridge/v1/delegations', { headers: api.service, body: { source } })).body
+      const name = `${ctx.config.table.entity.replace(/_/g, '-')}-stats`
+      const problems = await checkAggregateCounts({
+        call: api.call,
+        askers: { amy, ben, mgr1: mgr, 'ben (AI)': { ...api.service, 'x-delegation-token': d.token } },
+        aggregate: `/bridge/v1/aggregates/${name}`,
+        list: '/api/records?limit=200',
+        items: (b) => b.records,
+        cases: [{}, { status: 'open' }, { status: 'done' }],
+        groupBy: 'status', groupField: ctx.config.table.status,
+      })
+      assert.deepEqual(problems, [])
+      const manifest = (await api.call('GET', '/bridge/v1/manifest', { headers: api.service })).body
+      const tool = manifest.tools.find((t) => t.name === `${ctx.config.table.entity}_stats`)
+      assert.equal(tool.http, `GET /bridge/v1/aggregates/${name}`)
+      assert.ok(tool.returns.value && tool.roles.includes('staff'))
+      const r = await api.call('GET', `/bridge/v1/aggregates/${name}?measure=count&groupBy=title`, { headers: mgr })
+      assert.equal(r.status, 400, 'only the declared cuts')
+      assert.equal((await api.call('GET', `/bridge/v1/aggregates/${name}?measure=count`)).status, 401)
     })
 
     test('waiting for approval: a card for the approvers (never the requester); the decision is written back and becomes its own event', async () => {

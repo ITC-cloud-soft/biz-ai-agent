@@ -25,7 +25,7 @@ import {
 } from '@dsh-bridge/server-kit'
 import { createAgentSettings, feedbackProposalKind, signInPage, redirectToSignIn } from '@dsh-bridge/agent-settings'
 import { createDshGateway, gatewayOptionsFromEnv } from '@dsh-bridge/gateway'
-import { registerAggregate } from '@dsh-bridge/aggregates'
+import { registerAggregate } from '@dsh-bridge/server-kit'
 import { registerGraph } from '@dsh-bridge/graph'
 import { bridgePiiScreen, buildKnowledgeIndex, canSee, readKnowledgeDir, registerKnowledge } from '@dsh-bridge/knowledge'
 

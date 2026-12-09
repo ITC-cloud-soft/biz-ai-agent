@@ -9,6 +9,7 @@
 //     tool module for it (plugins/tools/src/examples/equipment-inspection.js).
 // The business system still checks every proposal (its proposalKinds validate) and a person accepts it; this only shapes the call.
 import { args, defineProposeTool, PROPOSALS_PATH } from './propose.js'
+import { manifestToolText } from '@dsh-bridge/dsh-core'
 
 const TOOL_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/
 const KIND_RE = /^[a-z][a-z0-9_.-]{1,63}$/
@@ -100,7 +101,7 @@ export function manifestProposeTools(app, { requestJson, skip = new Set(), kinds
     out.tools.push(defineProposeTool({
       name,
       kind,
-      description: `${String(entry.description ?? name).trim()} (${app.name}; generated from the business manifest)`,
+      description: `${manifestToolText(entry, name)} (${app.name}; generated from the business manifest)`,
       parameters: { type: 'object', properties, required: [...required] },
       validate(input, tool) {
         const payload = {}

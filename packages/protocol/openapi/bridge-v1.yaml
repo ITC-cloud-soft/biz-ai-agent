@@ -122,6 +122,7 @@ tags:
   - { name: help, description: "How-to questions answered from the business system's manual (optional)." }
   - { name: connectors, description: "External connectors of the AI employee (optional): own and third-party APIs, run by the business system." }
   - { name: document-reads, description: "Scanned documents read by the AI model (optional): page images the business system hands out, text back." }
+  - { name: llm-completions, description: "One-shot model calls the business system asks for (optional): DSH answers with its default model, or the fallback model." }
 security: []
 paths:
   /health:
@@ -1607,6 +1608,64 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /llm-completions:
+    get:
+      tags: [llm-completions]
+      operationId: claimLlmCompletions
+      summary: Claim model calls the business system asked for (optional)
+      description: |
+        Optional capability (docs/LLM_COMPLETIONS.md). The business system cannot reach DSH, so it leaves a call (system prompt +
+        prompt + max tokens) here; DSH (bridge-completions) claims a few and runs each as one request with DSH's default model (no
+        conversation). If that fails and the call names a `fallback` model, DSH runs it once more with the fallback. The prompt must not
+        contain personal data (the business system's promise: codes instead of names). A claim older than 10 minutes may be handed out
+        again (the old claim's answer is then refused, 409 completion_not_claimed). A system without the capability answers 404.
+      x-invariants: []
+      x-optional: true
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 4, default: 2 } }
+      responses:
+        '200':
+          description: The claimed calls (possibly none).
+          headers: { bridge-protocol: { $ref: '#/components/headers/BridgeProtocol' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LlmCompletionsClaimed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /llm-completions/{id}/result:
+    post:
+      tags: [llm-completions]
+      operationId: answerLlmCompletion
+      summary: The model's answer, or why there is none (optional)
+      description: |
+        Optional capability. `{ text, model, usedFallback }` (model = `provider/model` that answered) or `{ error }` (`model_failed`
+        both models failed, `no_model` no model is configured, `timeout`, `too_long`, `refused`). Only for a call this caller claimed and that is
+        still claimed.
+      x-invariants: []
+      x-optional: true
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LlmCompletionResult' }
+      responses:
+        '200':
+          description: Accepted.
+          headers: { bridge-protocol: { $ref: '#/components/headers/BridgeProtocol' } }
+          content:
+            application/json:
+              schema: { type: object, required: [ok], properties: { ok: { const: true } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     serviceToken:
@@ -2527,6 +2586,45 @@ components:
                     data: { type: string, contentEncoding: base64 }
             additionalProperties: true
       additionalProperties: true
+    LlmCompletionsClaimed:
+      type: object
+      required: [ok, completions]
+      properties:
+        ok: { const: true }
+        completions:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [id, system, prompt, maxTokens]
+            properties:
+              id: { type: string, format: uuid }
+              purpose: { type: string, maxLength: 41, description: "What the call is for, e.g. shift.day (the business system's own word)." }
+              system: { type: string, maxLength: 20000 }
+              prompt: { type: string, maxLength: 400000, description: "No personal data (codes instead of names)." }
+              maxTokens: { type: integer, minimum: 1, maximum: 65536 }
+              fallback:
+                description: "The model to use when the default model fails (null: none)."
+                oneOf:
+                  - { type: 'null' }
+                  - { type: object, required: [provider, model], additionalProperties: false, properties: { provider: { type: string, maxLength: 100 }, model: { type: string, maxLength: 100 } } }
+            additionalProperties: true
+      additionalProperties: true
+    LlmCompletionResult:
+      oneOf:
+        - type: object
+          required: [text]
+          additionalProperties: false
+          properties:
+            text: { type: string, maxLength: 1000000 }
+            model: { type: string, maxLength: 200, description: "provider/model that answered." }
+            usedFallback: { type: boolean }
+        - type: object
+          required: [error]
+          additionalProperties: false
+          properties:
+            error: { type: string, enum: [model_failed, no_model, timeout, too_long, refused] }
+            model: { type: string, maxLength: 200 }
     DocumentReadResult:
       oneOf:
         - type: object

@@ -19,6 +19,7 @@ import { identityOf, PERSONAL_BOT_PLATFORMS, registerIdentity } from './routes/i
 import { registerMisc } from './routes/misc.mjs'
 import { registerHelp } from './routes/help.mjs'
 import { registerDocumentReads } from './routes/document-reads.mjs'
+import { registerLlmCompletions } from './routes/llm-completions.mjs'
 import { registerNotify } from './routes/notify.mjs'
 
 const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
@@ -63,6 +64,8 @@ function requireHook(cond, message) {
  *     reports: { kind?, compute(viewer, ctx) -> { sections, attention, date? } }
  *     documentReads?: { claim({ limit }, ctx) -> { reads }, answer(readId, { pages } | { error }, ctx) }   scanned documents read by the
  *                         AI model (routes/document-reads.mjs, docs/DOCUMENT_READS.md). Absent = 404 after the service-only gate
+ *     llmCompletions?: { claim({ limit }, ctx) -> { completions }, answer(id, { text, model?, usedFallback? } | { error }, ctx) }   one-shot
+ *                         model calls DSH answers (routes/llm-completions.mjs, docs/LLM_COMPLETIONS.md). Absent = 404 after the service-only gate
  *     piiScan?(text, ctx) -> { kinds: string[] }   POST /pii-scan: the business system's own check (staff / client names in the
  *                         roster ...), added to the shape check (which skips plain prose). Throwing = 503 (callers keep nothing)
  *     eventDelegations: { [eventType]: { eligible(event, user, ctx) -> boolean, personOf?(event), maxAgeHours? } }
@@ -177,6 +180,7 @@ export async function createBridgeApp(options) {
   registerMisc(router, kit)
   registerHelp(router, kit)
   registerDocumentReads(router, kit)
+  registerLlmCompletions(router, kit)
   registerIdentity(router, kit)
   registerDelegation(router, kit)
   registerNotify(router, kit)
