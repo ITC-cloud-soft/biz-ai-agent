@@ -1,8 +1,8 @@
 {
   "note": "Copied from the Biz AI framework (ITC-cloud-soft/biz-ai) by scripts/sync-framework.mjs. Change these files in the framework, then sync again.",
-  "commit": "c7953f94a3d6e6bd794f09a80d06d949ff603bc9",
-  "subject": "server-kit: declared aggregates (registerAggregate); table-bridge: the <entity>_stats count tool; testing: checkAggregateCounts",
-  "syncedAt": "2026-12-09T13:15:16.868Z",
+  "commit": "1d3d63d676fd65dc3be54cb74f8b2a8d14eca5f8",
+  "subject": "docs: LLM completions — the first adopter without the customer's name and private repository",
+  "syncedAt": "2026-12-09T13:33:59.301Z",
   "dirs": [
     "packages",
     "plugins",
