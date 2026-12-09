@@ -131,7 +131,7 @@ export async function askJson(chat, messages, { check = () => [], tries = 2 } = 
   throw Object.assign(new LlmError('bad_answer'), { problems: problems.slice(0, 5) })
 }
 
-export function createEmbedder(cfg, key, { fetch, sleep } = {}) {
+export function createEmbedder(cfg, key, { fetch, sleep, onRetry } = {}) {
   if (!key) throw new LlmError('no_key')
   return httpEmbedder({
     url: endpointOf(cfg, 'embeddings'),
@@ -141,6 +141,7 @@ export function createEmbedder(cfg, key, { fetch, sleep } = {}) {
     id: `${cfg.kind}:${cfg.model}${cfg.dimensions ? `:${cfg.dimensions}` : ''}`,
     ...(fetch ? { fetch } : {}),
     ...(sleep ? { sleep } : {}),
+    ...(onRetry ? { onRetry } : {}),
   })
 }
 

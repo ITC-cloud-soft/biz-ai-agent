@@ -24,6 +24,8 @@ import {
 } from './gate.mjs'
 import { GATEWAY_MAX_BODY_BYTES, GATEWAY_PATH, GATEWAY_TOKEN_ENV, createModelGatewayHandler, gatewayTokenFrom } from './model-gateway.mjs'
 import { ALERTS, createModelRouter, routedChat } from './model-router.mjs'
+import { checkLimit, createUsageMeter, meteredChat, meteredEmbedder } from './usage.mjs'
+import { graphModel } from './gate.mjs'
 import { masterKeyFrom, resolveKey } from './secrets.mjs'
 import { SettingsError, applySettingsPatch, defaultSettings, loadSettings, publicSettings, writeJson } from './settings.mjs'
 import { createDocumentStore, createFileVectorStore } from './stores.mjs'
@@ -126,6 +128,12 @@ export function createAgentSettings({
       backup: failoverOn() ? { cfg: settings.llm.backup, key: keyOf(settings.llm.backup) } : null,
     }),
   })
+  // the light model's and the embedding model's numbers (usage.mjs) and the limits of every slot (settings.limits)
+  const meter = createUsageMeter({ now: () => now().getTime() })
+  const limitOf = (slot) => () => settings.limits?.[slot] ?? null
+  // the base model's slot: the router's own numbers (the gateway and the graph build), and its limit before each request
+  const baseUse = () => { const h = modelRouter.health(); return { requests: h.requests, failed: h.failed, failovers: h.failovers } }
+  const limitedChat = (chat) => ({ model: chat.model, json: async (messages) => { checkLimit(modelRouter.health().requests, settings.limits?.base); return chat.json(messages) } })
   const gatewayToken = () => gatewayTokenFrom(env)
   const toKnowledgeDoc = (meta, text) => ({ id: meta.id, title: meta.title, link: `${linkPrefix}${meta.id}`, visibility: { roles: meta.roles }, keywords: meta.keywords ?? [], body: text })
   const publishedDocs = () => docs.list().filter((d) => d.status === 'published').map((d) => toKnowledgeDoc(d, docs.text(d.id) ?? '')).filter((d) => d.body)
@@ -145,7 +153,7 @@ export function createAgentSettings({
     let svc
     if (mode === 'rag') {
       try {
-        const embedder = createEmbedder(s.llm.embedding, keyOf(s.llm.embedding), { fetch, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
+        const embedder = meteredEmbedder(createEmbedder(s.llm.embedding, keyOf(s.llm.embedding), { fetch, onRetry: () => meter.retry('embedding'), ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) }), meter, limitOf('embedding'))
         const store = s.knowledge.vectorStore === 'pgvector' ? await pgvector() : vectors
         const keys = index.chunks.map((c) => `${embedder.id}\u0000${embeddingTextOf(c)}`)
         const cache = await store.cache(keys)
@@ -172,11 +180,15 @@ export function createAgentSettings({
       }
     } else if (mode === 'graph') {
       try {
-        if (!keyOf(s.llm.base)) throw Object.assign(new Error('no key'), { code: 'no_key' })
+        // the light model when it is on (its own slot, numbers and limit), else the base model
+        const gm = graphModel(s)
+        if (!keyOf(gm)) throw Object.assign(new Error('no key'), { code: 'no_key' })
+        const sleepOpt = routerOptions.sleep ? { sleep: routerOptions.sleep } : {}
+        let chat
+        if (gm !== s.llm.base) chat = meteredChat(createChat(gm, keyOf(gm), { fetch, retry: { onRetry: () => meter.retry('light') }, ...sleepOpt }), meter, 'light', limitOf('light'))
         // the router serves the APPLIED base model; a candidate with another base model extracts with that model directly
-        const chat = modelId(s.llm.base) === modelId(settings.llm.base)
-          ? routedChat(modelRouter, { model: s.llm.base.model, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
-          : createChat(s.llm.base, keyOf(s.llm.base), { fetch, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
+        else if (modelId(s.llm.base) === modelId(settings.llm.base)) chat = limitedChat(routedChat(modelRouter, { model: s.llm.base.model, ...sleepOpt }))
+        else chat = createChat(s.llm.base, keyOf(s.llm.base), { fetch, ...sleepOpt })
         const previous = existsSync(files.graph) ? JSON.parse(readFileSync(files.graph, 'utf8')) : null
         const { kg, stats: g } = await buildKnowledgeGraph(index, { chat, screen: ctx.screen, previous, now })
         writeJson(files.graph, kg)
@@ -283,8 +295,8 @@ export function createAgentSettings({
       canRollBack: Boolean(v.appliedAt && v.id !== versions.currentId && !['pending'].includes(v.status)),
     }
   }
-  const indexedOf = (x) => JSON.stringify([x.settings.knowledge, x.settings.llm.base, x.settings.llm.embedding, x.glossary])
-  const rebuildReason = (v) => (v.kind === 'rollback' ? 'rollback' : v.changes.every((c) => c === 'glossary' || !['knowledge.mode', 'knowledge.vectorStore', 'llm.base', 'llm.embedding'].includes(c)) && v.changes.includes('glossary') ? 'glossary' : 'settings')
+  const indexedOf = (x) => JSON.stringify([x.settings.knowledge, x.settings.llm.base, x.settings.llm.embedding, x.glossary, x.settings.knowledge.mode === 'graph' ? x.settings.llm.light ?? null : null])
+  const rebuildReason = (v) => (v.kind === 'rollback' ? 'rollback' : v.changes.every((c) => c === 'glossary' || !['knowledge.mode', 'knowledge.vectorStore', 'llm.base', 'llm.embedding', 'llm.light'].includes(c)) && v.changes.includes('glossary') ? 'glossary' : 'settings')
   /**
    * Puts a version into effect: the settings and the glossary files, the model router (it reads the settings), and — when the
    * index depends on the change — a rebuild (awaited, or queued when called inside a transaction).
@@ -704,7 +716,7 @@ export function createAgentSettings({
     router.add('POST', '/api/agent/settings/test', ADMIN, async ({ body }) => {
       const b = body ?? {}
       strictKeys(b, ['target'])
-      if (!['base', 'backup', 'embedding'].includes(b.target)) fail(400, 'invalid_target')
+      if (!['base', 'backup', 'embedding', 'light'].includes(b.target)) fail(400, 'invalid_target')
       const cfg = settings.llm[b.target]
       return { status: 200, body: { ok: true, result: await testConnection(b.target === 'embedding' ? 'embedding' : 'base', cfg, keyOf(cfg), { fetch }) } }
     })
@@ -714,9 +726,9 @@ export function createAgentSettings({
       return null
     })
     // the last 24 hours of the models in numbers (requests, success rate, failovers, the breaker): metadata only
-    router.add('GET', '/api/agent/models/health', ADMIN, async () => ({ status: 200, body: { ok: true, health: modelRouter.health(), failover: failoverOn(), gateway: Boolean(gatewayToken()) } }))
+    router.add('GET', '/api/agent/models/health', ADMIN, async () => ({ status: 200, body: { ok: true, health: modelRouter.health(), usage: { base: baseUse(), ...meter.summary() }, limits: { base: null, light: null, embedding: null, ...settings.limits }, failover: failoverOn(), gateway: Boolean(gatewayToken()) } }))
     // the model gateway for the AI plane (DSH): its own bearer token, checked by the handler — not a person, not a delegation
-    router.add('POST', `${GATEWAY_PATH}/chat/completions`, { public: true }, createModelGatewayHandler({ router: modelRouter, token: gatewayToken }), { maxBodyBytes: GATEWAY_MAX_BODY_BYTES })
+    router.add('POST', `${GATEWAY_PATH}/chat/completions`, { public: true }, createModelGatewayHandler({ router: modelRouter, token: gatewayToken, allow: () => { try { checkLimit(modelRouter.health().requests, settings.limits?.base); return true } catch { return false } } }), { maxBodyBytes: GATEWAY_MAX_BODY_BYTES })
     router.add('GET', '/api/agent/documents', ADMIN, async ({ principal }) => {
       const viewer = await kit.hooks.employees.get(principal.user.id)
       return { status: 200, body: { ok: true, documents: docs.list().map((d) => docJson(d, viewer)) } }

@@ -90,11 +90,12 @@ export async function embedQuery(embedder, question) {
  *
  * Retries are bounded (each one is billed): a timeout, an unreachable endpoint, 408, 429 and 5xx are tried again up to `retries`
  * times, with exponential backoff or the Retry-After the endpoint asks for — unless that is longer than maxWaitMs. Refusals
- * (400, 401, 403, 404, 413 …) are not retried. embed(texts, { retries: 0 }) for a question (an employee is waiting).
+ * (400, 401, 403, 404, 413 …) are not retried. embed(texts, { retries: 0 }) for a question (an employee is waiting). onRetry() is
+ * called before each retry (for the numbers on the settings screen).
  */
 export function httpEmbedder({
   url, model = undefined, headers = {}, dimensions = undefined, fetch: fetchImpl = globalThis.fetch, timeoutMs = 15_000, id = null,
-  retries = 2, backoffMs = 500, maxWaitMs = 10_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  retries = 2, backoffMs = 500, maxWaitMs = 10_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onRetry = () => {},
 } = {}) {
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new TypeError('httpEmbedder: url (http/https) is required')
   async function once(texts) {
@@ -131,6 +132,7 @@ export function httpEmbedder({
           if (!error.retry || i >= max) throw error
           const wait = Math.max(backoffMs * 2 ** i, error.wait ?? 0)
           if (wait > maxWaitMs) throw error
+          onRetry()
           await sleep(wait)
         }
       }

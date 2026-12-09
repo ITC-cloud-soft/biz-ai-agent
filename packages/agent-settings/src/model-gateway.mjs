@@ -32,13 +32,15 @@ const json = (res, status, body, headers = {}) => {
  * handler({ req, res, body }) for POST <mount>/v1/chat/completions (a server-kit route with the PUBLIC policy: the gate does not
  * know this token, the handler checks it). Always answers itself and returns null.
  */
-export function createModelGatewayHandler({ router, token }) {
+export function createModelGatewayHandler({ router, token, allow = () => true }) {
   return async function handle({ req, res, body }) {
     const expected = token()
     if (!expected) { json(res, 404, { error: { message: 'not found', type: 'invalid_request_error', code: 'not_found' } }); return null }
     const given = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1] ?? ''
     if (!same(given, expected)) { json(res, 401, { error: { message: 'invalid gateway token', type: 'invalid_request_error', code: 'invalid_api_key' } }); return null }
     if (!body || typeof body !== 'object' || !Array.isArray(body.messages)) { json(res, 400, { error: { message: 'messages is required', type: 'invalid_request_error', code: 'invalid_request' } }); return null }
+    // the administrator's limit on the base model (requests in the last 24 hours): refused before anything is sent or billed
+    if (!allow()) { json(res, 429, { error: { message: 'The model has reached its limit for now.', type: 'rate_limit_error', code: 'daily_limit' } }, { 'retry-after': '3600' }); return null }
     const ac = new AbortController()
     const onClose = () => { if (!res.writableEnded) ac.abort(new Error('client closed')) }
     res.on('close', onClose)

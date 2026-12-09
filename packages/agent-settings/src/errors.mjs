@@ -13,6 +13,16 @@ const M = {
     en: 'The knowledge graph needs the base model. Set it under Models (URL, model, key) and save it first.',
     zh: '要用知识图谱，请先在「模型」里设好基础模型（URL、模型、key）并保存。',
   },
+  light_model_required: {
+    ja: '軽作業モデルをオンにするには、URL・モデル・キーをすべて入れてください。',
+    en: 'To turn the light-task model on, give its URL, model and key.',
+    zh: '要打开轻任务模型，请填好 URL、模型和 key。',
+  },
+  daily_limit: {
+    ja: 'このモデルは、上限（直近 24 時間のリクエスト数）に達しています。「モデル」の「使用量と上限」で確認してください。',
+    en: 'This model has reached its limit (requests in the last 24 hours). See "Usage and limits" under Models.',
+    zh: '这个模型已达到上限（最近 24 小时的请求数）。请在「模型」的「用量和上限」里查看。',
+  },
   vector_db_unavailable: {
     ja: 'ベクトルデータベースがつながっていません（環境変数 AGENT_VECTOR_DB_URL）。「ファイル」を選んでください。',
     en: 'No vector database is connected (environment variable AGENT_VECTOR_DB_URL). Choose "File" instead.',

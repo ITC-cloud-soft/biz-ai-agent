@@ -3,6 +3,11 @@
 计划见 [`GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md)：§5 设计，§7 按周的路线图。接口见 [`KNOWLEDGE_API.md`](KNOWLEDGE_API.md)、[`GRAPH_API.md`](GRAPH_API.md)。下一步（草案，等 review）：[`MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md)，管理公司全部 agent 的控制面 Agent Hub。
 仓库：私有 [ITC-cloud-soft/biz-ai-agent](https://github.com/ITC-cloud-soft/biz-ai-agent)（main）。**framework 没有改动**，新包都是 `private`，没有发布到 npm。
 
+## 轻任务模型、用量和上限（2026-12-09，计划 4.6）
+
+- 「模型」页加了轻任务模型（知识图谱抽取用，可以用便宜的模型）和「用量和上限」（每个模型最近 24 小时的请求、失败、重试；可设上限，到上限就不再发送）。读图和评测裁判的槽没做（没有用到的功能）。
+- 验证：`packages/agent-settings/test/usage.test.mjs`（4 个）；试点 `test/model-slots.test.mjs`（2 个，HTTP，两个假模型：图谱由轻任务模型抽取、基础模型没被调用；轻任务模型到上限后不再发送、剩下的块算失败；网关到上限回 429 且没有发出请求；只有管理员能改）。在无头浏览器里看过日文画面。
+
 ## 设置画面里的数字核对（2026-12-09）
 
 - 「模型」页加了「回答的数字核对」（不发 / 加注 / 关），模式写进给 DSH 的 overlay。变弱算放宽规则（闸门打开时要另一位管理员批准）。试点和 overtime-requests 打开了（`numberCheck: true`）。

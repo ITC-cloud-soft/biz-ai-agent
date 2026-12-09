@@ -134,6 +134,7 @@ or with the model your administrator chooses.
 | **Change gate and versions** | a change of the model, the search method or the glossary waits until it passes its evals (the retrieval evals run by themselves; a new model needs its eval report); one that fails needs another administrator. Every change is a version you can go back to | settings screen → Evals |
 | **Answer feedback** | when an employee says an answer was wrong, the AI records the reason, the tools and the sources — never their words — for the administrators, who turn it into an eval case | settings screen → Evals |
 | **Model failover and reports** | when the base model's provider fails, a backup model answers — only after an administrator consented to that destination. The administrators get one chat report when it fails, when it is back and when a key is refused (counts only). The system's own model calls retry a bounded number of times, and a model answer of the wrong shape is asked again once | settings screen → Models / SNS |
+| **Model slots and limits** | a cheaper light-task model for the system's own work (knowledge-graph extraction); requests, failures and retries per model in the last 24 hours; an optional limit per model, after which nothing more is sent or billed | settings screen → Models |
 | **Word / Excel documents** | .docx / .xlsx become sections and pass the same personal-data and rights checks as any document | settings screen → Knowledge |
 
 Results with a real model (DeepSeek `deepseek-flash`) on a real DSH are in [`docs/STATUS.md`](docs/STATUS.md).

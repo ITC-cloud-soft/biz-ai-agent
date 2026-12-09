@@ -14,6 +14,8 @@ export class SettingsError extends Error {
   constructor(code, message = code) { super(message); this.code = code; this.status = 400 }
 }
 
+/** The model slots that can have a limit (requests in the last 24 hours). */
+export const LIMIT_SLOTS = Object.freeze(['base', 'light', 'embedding'])
 /** The number check's modes, strictest first (bridge-grounding-guard MODES). */
 export const NUMBER_CHECK_MODES = Object.freeze(['withhold', 'mark', 'off'])
 
@@ -23,7 +25,11 @@ export function defaultSettings({ adminRoles = ['admin'], vectorStore = 'file' }
     version: 1,
     // backup: the model that answers when the base model's provider is failing; failover.consent = an administrator confirmed that
     // conversations and documents may then go to the backup's endpoint (asked again whenever that endpoint changes)
-    llm: { base: model(), backup: model(), failover: { enabled: false, consent: false }, embedding: { enabled: false, ...model(), dimensions: null } },
+    // light: the model for the system's own light tasks (knowledge-graph extraction); off = the base model does them
+    llm: { base: model(), backup: model(), failover: { enabled: false, consent: false }, embedding: { enabled: false, ...model(), dimensions: null }, light: { enabled: false, ...model() } },
+    // requests per model slot in the last 24 hours at most (null = no limit; the default): base = the conversation through the
+    // gateway (and the graph build when there is no light model), light, embedding
+    limits: { base: null, light: null, embedding: null },
     knowledge: { mode: 'bm25f', vectorStore },
     sns: { requireApproval: true, approverRoles: [...adminRoles], reportRoles: [...adminRoles], reportOn: { rebuilt: true, failures: true, models: true } },
     // the number check of the AI plane's answers (bridge-grounding-guard): mark = the answer plus a note (default), withhold = a
@@ -52,8 +58,8 @@ function roleList(v, roles, where) {
   return [...new Set(v)]
 }
 
-function applyModel(cur, patch, where, { masterKey, embedding = false }) {
-  keys(patch, ['kind', 'baseUrl', 'model', 'apiKeyEnv', 'apiKey', ...(embedding ? ['enabled', 'dimensions'] : [])], where)
+function applyModel(cur, patch, where, { masterKey, embedding = false, toggle = false }) {
+  keys(patch, ['kind', 'baseUrl', 'model', 'apiKeyEnv', 'apiKey', ...(embedding ? ['enabled', 'dimensions'] : toggle ? ['enabled'] : [])], where)
   const out = { ...cur }
   if (patch.kind !== undefined) { if (!KINDS.includes(patch.kind)) throw new SettingsError('invalid_kind', `${where}.kind`); out.kind = patch.kind }
   if (patch.baseUrl !== undefined) out.baseUrl = url(patch.baseUrl, `${where}.baseUrl`)
@@ -67,7 +73,7 @@ function applyModel(cur, patch, where, { masterKey, embedding = false }) {
       out.apiKey = seal(masterKey, patch.apiKey)
     }
   }
-  if (embedding) {
+  if (embedding || toggle) {
     if (patch.enabled !== undefined) { if (typeof patch.enabled !== 'boolean') throw new SettingsError('invalid_settings', `${where}.enabled`); out.enabled = patch.enabled }
     if (patch.dimensions !== undefined) {
       if (patch.dimensions !== null && (!Number.isInteger(patch.dimensions) || patch.dimensions < 1 || patch.dimensions > 8192)) throw new SettingsError('invalid_settings', `${where}.dimensions`)
@@ -79,10 +85,10 @@ function applyModel(cur, patch, where, { masterKey, embedding = false }) {
 
 /** current + a change (PUT body) → the new settings. Throws SettingsError (400). */
 export function applySettingsPatch(current, patch, { roles, masterKey = null, vectorDbAvailable = false, gatewayAvailable = false } = {}) {
-  keys(patch, ['llm', 'knowledge', 'sns', 'gate', 'answers'], 'settings')
+  keys(patch, ['llm', 'knowledge', 'sns', 'gate', 'answers', 'limits'], 'settings')
   const next = structuredClone(current)
   if (patch.llm !== undefined) {
-    keys(patch.llm, ['base', 'backup', 'failover', 'embedding'], 'llm')
+    keys(patch.llm, ['base', 'backup', 'failover', 'embedding', 'light'], 'llm')
     if (patch.llm.base !== undefined) next.llm.base = applyModel(next.llm.base, patch.llm.base, 'llm.base', { masterKey })
     if (patch.llm.backup !== undefined) {
       const before = next.llm.backup
@@ -96,6 +102,7 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
       if (!next.llm.failover.consent) next.llm.failover.enabled = patch.llm.failover.enabled === true // refused below with a clear code
     }
     if (patch.llm.embedding !== undefined) next.llm.embedding = applyModel(next.llm.embedding, patch.llm.embedding, 'llm.embedding', { masterKey, embedding: true })
+    if (patch.llm.light !== undefined) next.llm.light = applyModel(next.llm.light ?? { enabled: false, kind: 'openai', baseUrl: '', model: '', apiKeyEnv: '', apiKey: null }, patch.llm.light, 'llm.light', { masterKey, toggle: true })
   }
   if (patch.knowledge !== undefined) {
     keys(patch.knowledge, ['mode', 'vectorStore'], 'knowledge')
@@ -105,6 +112,14 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
       next.knowledge.vectorStore = patch.knowledge.vectorStore
     }
     if (patch.knowledge.mode !== undefined) { if (!MODES.includes(patch.knowledge.mode)) throw new SettingsError('invalid_mode', 'knowledge.mode: bm25f | rag | graph'); next.knowledge.mode = patch.knowledge.mode }
+  }
+  if (patch.limits !== undefined) {
+    keys(patch.limits, LIMIT_SLOTS, 'limits')
+    next.limits = { ...next.limits }
+    for (const [k, v] of Object.entries(patch.limits)) {
+      if (v !== null && (!Number.isInteger(v) || v < 1 || v > 10_000_000)) throw new SettingsError('invalid_settings', `limits.${k}: null (no limit) or a whole number of requests from 1`)
+      next.limits[k] = v
+    }
   }
   if (patch.answers !== undefined) {
     keys(patch.answers, ['numberCheck'], 'answers')
@@ -139,9 +154,12 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
     }
   }
   if (next.knowledge.mode === 'rag' && patch.knowledge?.mode === 'rag' && !next.llm.embedding.enabled) throw new SettingsError('embedding_required', 'knowledge.mode rag needs an embedding model (llm.embedding.enabled)')
-  // the knowledge graph is built by the base model: refuse it, like RAG, until that model is set (URL, model and a key or its variable)
+  // the light model: only complete (URL, model and a key or its variable) can be turned on
+  const ready = (m) => Boolean(m?.baseUrl && m?.model && (m?.apiKeyEnv || m?.apiKey))
+  if (next.llm.light?.enabled && patch.llm?.light !== undefined && !ready(next.llm.light)) throw new SettingsError('light_model_required', 'llm.light.enabled needs the light model (llm.light: baseUrl, model, a key)')
+  // the knowledge graph is built by the light model when it is on, else by the base model: refuse it, like RAG, until that model is set
   const base = next.llm.base
-  if (next.knowledge.mode === 'graph' && patch.knowledge?.mode === 'graph' && !(base.baseUrl && base.model && (base.apiKeyEnv || base.apiKey))) throw new SettingsError('base_model_required', 'knowledge.mode graph needs the base model (llm.base: baseUrl, model, a key)')
+  if (next.knowledge.mode === 'graph' && patch.knowledge?.mode === 'graph' && !next.llm.light?.enabled && !ready(base)) throw new SettingsError('base_model_required', 'knowledge.mode graph needs the base model (llm.base: baseUrl, model, a key) or the light model')
   // failover: a complete backup model, the administrator's consent to its destination, and (for the AI plane) the gateway token
   if (next.llm.failover.enabled && (patch.llm?.failover !== undefined || patch.llm?.backup !== undefined)) {
     const b = next.llm.backup
@@ -158,13 +176,13 @@ export function publicSettings(s, { env, masterKey } = {}) {
     const { apiKey: _hidden, ...rest } = m
     return { ...rest, key: keyStatus(m, { env, masterKey }) }
   }
-  return { ...s, llm: { base: model(s.llm.base), backup: model(s.llm.backup), failover: { ...s.llm.failover }, embedding: model(s.llm.embedding) }, keyStorage: Boolean(masterKey) }
+  return { ...s, llm: { base: model(s.llm.base), backup: model(s.llm.backup), failover: { ...s.llm.failover }, embedding: model(s.llm.embedding), light: model(s.llm.light ?? { enabled: false, kind: 'openai', baseUrl: '', model: '', apiKeyEnv: '', apiKey: null }) }, keyStorage: Boolean(masterKey) }
 }
 
 export function loadSettings(file, defaults) {
   if (!existsSync(file)) return structuredClone(defaults)
   const s = JSON.parse(readFileSync(file, 'utf8'))
-  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns, reportOn: { ...defaults.sns.reportOn, ...s.sns?.reportOn } }, gate: { ...defaults.gate, ...s.gate }, answers: { ...defaults.answers, ...s.answers } }
+  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns, reportOn: { ...defaults.sns.reportOn, ...s.sns?.reportOn } }, gate: { ...defaults.gate, ...s.gate }, answers: { ...defaults.answers, ...s.answers }, limits: { ...defaults.limits, ...s.limits } }
 }
 
 /** Atomic write (temp file + rename). */

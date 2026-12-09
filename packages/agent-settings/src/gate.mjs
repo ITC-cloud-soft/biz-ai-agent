@@ -24,6 +24,9 @@ const normUrl = (u) => String(u ?? '').trim().replace(/\/+$/, '').toLowerCase()
 export const modelId = (m) => `${normUrl(m?.baseUrl)}|${String(m?.model ?? '').trim()}`
 const complete = (m) => Boolean(m?.baseUrl && m?.model)
 
+/** The model that builds the knowledge graph: the light model when it is on, else the base model. */
+export const graphModel = (s) => (s?.llm?.light?.enabled && complete(s.llm.light) ? s.llm.light : s?.llm?.base)
+
 /** The chat models that answer with these settings: the base model, and the backup while failover is on. */
 export function chatModelsInUse(s) {
   const out = []
@@ -37,12 +40,13 @@ export function changedSections(from, to) {
   const a = from.settings
   const b = to.settings
   const out = []
-  for (const k of ['base', 'backup', 'failover', 'embedding']) if (!same(a.llm?.[k], b.llm?.[k])) out.push(`llm.${k}`)
+  for (const k of ['base', 'backup', 'failover', 'embedding', 'light']) if (!same(a.llm?.[k], b.llm?.[k])) out.push(`llm.${k}`)
   for (const k of ['mode', 'vectorStore']) if (!same(a.knowledge?.[k], b.knowledge?.[k])) out.push(`knowledge.${k}`)
   if (!same(from.glossary, to.glossary)) out.push('glossary')
   if ((a.answers?.numberCheck ?? 'mark') !== (b.answers?.numberCheck ?? 'mark')) out.push('answers.numberCheck')
   for (const k of ['requireApproval', 'approverRoles', 'reportRoles', 'reportOn']) if (!same(a.sns?.[k], b.sns?.[k])) out.push(`sns.${k}`)
   if (!same(a.gate, b.gate)) out.push('gate')
+  if (!same(a.limits, b.limits)) out.push('limits')
   return out
 }
 
@@ -56,7 +60,7 @@ export function gateRequirements(from, to) {
   const b = to.settings
   const changes = changedSections(from, to)
   const knowledge = changes.some((c) => ['knowledge.mode', 'knowledge.vectorStore', 'llm.embedding', 'glossary'].includes(c))
-    || (b.knowledge?.mode === 'graph' && modelId(a.llm?.base) !== modelId(b.llm?.base))
+    || (b.knowledge?.mode === 'graph' && modelId(graphModel(a)) !== modelId(graphModel(b)))
   const answering = new Set(chatModelsInUse(a).map((m) => m.id))
   const models = chatModelsInUse(b).filter((m) => !answering.has(m.id))
   const policy = []

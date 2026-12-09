@@ -45,7 +45,8 @@ async function api<R = any>(method: string, path: string, body?: unknown): Promi
   return data as R
 }
 interface Settings {
-  llm: { base: ModelCfg; backup: ModelCfg; failover: { enabled: boolean; consent: boolean }; embedding: ModelCfg & { enabled: boolean; dimensions: number | null } }
+  llm: { base: ModelCfg; backup: ModelCfg; failover: { enabled: boolean; consent: boolean }; embedding: ModelCfg & { enabled: boolean; dimensions: number | null }; light?: ModelCfg & { enabled: boolean } }
+  limits?: Limits
   knowledge: { mode: 'bm25f' | 'rag' | 'graph'; vectorStore: 'file' | 'pgvector' }
   sns: { requireApproval: boolean; approverRoles: string[]; reportRoles: string[]; reportOn: { rebuilt: boolean; failures: boolean; models?: boolean } }
   keyStorage: boolean
@@ -55,6 +56,9 @@ interface Settings {
   numberCheck?: { available: boolean }
 }
 type NumberCheck = 'withhold' | 'mark' | 'off'
+type Slot = 'base' | 'light' | 'embedding'
+type Limits = Record<Slot, number | null>
+interface Use { requests: number; failed: number; retries?: number; failovers?: number }
 /** GET /api/agent/models/health: the last 24 hours in numbers, the breaker, the alerts, the recent failovers (metadata only). */
 interface Health {
   requests: number; ok: number; rejected: number; failed: number; failovers: number; successRate: number | null; avgMs: number | null
@@ -166,9 +170,11 @@ function Overview({ t, lang, settings, status, docs, sns, baseDocs, myLinks, go 
   )
 }
 
-function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which: 'base' | 'backup' | 'embedding'; cfg: Settings['llm']['embedding'] | ModelCfg; keyStorage: boolean; onSave: (patch: Record<string, unknown>) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
+function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which: 'base' | 'backup' | 'embedding' | 'light'; cfg: Settings['llm']['embedding'] | ModelCfg; keyStorage: boolean; onSave: (patch: Record<string, unknown>) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
   const emb = which === 'embedding'
-  const [draft, setDraft] = useState(() => ({ kind: cfg.kind, baseUrl: cfg.baseUrl, model: cfg.model, apiKeyEnv: cfg.apiKeyEnv, apiKey: '', enabled: emb ? (cfg as Settings['llm']['embedding']).enabled : true, dimensions: emb ? (cfg as Settings['llm']['embedding']).dimensions : null, source: cfg.key.source === 'stored' ? 'stored' : 'env' }))
+  const light = which === 'light'
+  const toggled = emb || light
+  const [draft, setDraft] = useState(() => ({ kind: cfg.kind, baseUrl: cfg.baseUrl, model: cfg.model, apiKeyEnv: cfg.apiKeyEnv, apiKey: '', enabled: toggled ? (cfg as Settings['llm']['embedding']).enabled : true, dimensions: emb ? (cfg as Settings['llm']['embedding']).dimensions : null, source: cfg.key.source === 'stored' ? 'stored' : 'env' }))
   const [busy, setBusy] = useState<'' | 'save' | 'test'>('')
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null)
   const set = (k: string, v: unknown) => setDraft((d) => ({ ...d, [k]: v }))
@@ -178,6 +184,7 @@ function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which:
       const patch: Record<string, unknown> = { kind: draft.kind, baseUrl: draft.baseUrl.trim(), model: draft.model.trim(), apiKeyEnv: draft.source === 'env' ? draft.apiKeyEnv.trim() : '' }
       if (draft.source === 'stored' && draft.apiKey) patch.apiKey = draft.apiKey
       if (emb) { patch.enabled = draft.enabled; patch.dimensions = draft.dimensions }
+      if (light) patch.enabled = draft.enabled
       await onSave(patch)
       set('apiKey', '')
       notify(t('saved'))
@@ -190,11 +197,12 @@ function ModelCard({ t, which, cfg, keyStorage, onSave, notify }: { t: T; which:
       setTest({ ok: result.ok, text: result.ok ? t('testOk', { ms: result.ms }) : t('testNg', { error: result.error ?? '' }) })
     } catch (e) { setTest({ ok: false, text: (e as Error).message }) } finally { setBusy('') }
   }
-  const disabled = emb && !draft.enabled
+  const disabled = toggled && !draft.enabled
   return (
-    <Section icon={emb ? 'vector' : which === 'backup' ? 'shield' : 'sparkle'} title={emb ? t('emb') : which === 'backup' ? t('backup') : t('base')} desc={emb ? t('embDesc') : which === 'backup' ? t('backupDesc') : t('baseDesc')}
+    <Section icon={emb ? 'vector' : light ? 'cpu' : which === 'backup' ? 'shield' : 'sparkle'} title={emb ? t('emb') : light ? t('light') : which === 'backup' ? t('backup') : t('base')} desc={emb ? t('embDesc') : light ? t('lightDesc') : which === 'backup' ? t('backupDesc') : t('baseDesc')}
       actions={<Pill tone={cfg.key.set ? 'ok' : 'neutral'}><Icon name="key" size={13} />{cfg.key.set ? `${t('keySet')} · ${cfg.key.source === 'env' ? t('keyFromEnv') : t('keyFromStore')}${cfg.key.hint ? ` ${cfg.key.hint}` : ''}` : t('keyUnset')}</Pill>}>
       {emb ? <Toggle checked={draft.enabled} onChange={(v) => set('enabled', v)} label={t('useEmb')} /> : null}
+      {light ? <Toggle checked={draft.enabled} onChange={(v) => set('enabled', v)} label={t('useLight')} hint={t('useLightHint')} /> : null}
       <fieldset className="as-fieldset" disabled={disabled}>
         <Field label={t('provider')}><Segmented label={t('provider')} value={draft.kind} onChange={(v) => set('kind', v)} options={[{ value: 'openai', label: t('openai') }, { value: 'azure-openai', label: t('azure') }]} /></Field>
         <div className="as-grid">
@@ -310,6 +318,56 @@ function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lan
   )
 }
 
+/** The use of each model slot in the last 24 hours (numbers only) and its limit (requests; empty = no limit). */
+function UsageCard({ t, settings, saveSettings }: { t: T; settings: Settings; saveSettings: (patch: unknown) => Promise<void> }) {
+  const [data, setData] = useState<{ usage: Record<Slot, Use>; limits: Limits } | null>(null)
+  const saved: Limits = { base: null, light: null, embedding: null, ...settings.limits }
+  const [draft, setDraft] = useState<Record<Slot, string>>(() => ({ base: String(saved.base ?? ''), light: String(saved.light ?? ''), embedding: String(saved.embedding ?? '') }))
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => {
+    try { const r = await api<{ usage: Record<Slot, Use>; limits: Limits }>('GET', '/api/agent/models/health'); setData({ usage: r.usage, limits: r.limits }) } catch { setData(null) }
+  }, [])
+  useEffect(() => { void load(); const id = setInterval(() => void load(), 30_000); return () => clearInterval(id) }, [load, settings.limits])
+  useEffect(() => { setDraft({ base: String(saved.base ?? ''), light: String(saved.light ?? ''), embedding: String(saved.embedding ?? '') }) }, [saved.base, saved.light, saved.embedding])
+  const parsed = Object.fromEntries((['base', 'light', 'embedding'] as Slot[]).map((s) => [s, draft[s].trim() ? Number(draft[s]) : null])) as Limits
+  const valid = Object.values(parsed).every((v) => v === null || (Number.isInteger(v) && v >= 1))
+  const changed = (['base', 'light', 'embedding'] as Slot[]).some((s) => parsed[s] !== saved[s])
+  const save = async () => {
+    setBusy(true)
+    try { await saveSettings({ limits: parsed }); await load() } finally { setBusy(false) }
+  }
+  const rows: { slot: Slot; label: string }[] = [{ slot: 'base', label: t('base') }, { slot: 'light', label: t('light') }, { slot: 'embedding', label: t('emb') }]
+  return (
+    <Section icon="gauge" title={t('useTitle')} desc={t('useDesc')} actions={<Btn kind="ghost" icon="refresh" onClick={() => void load()}>{t('foRefresh')}</Btn>}>
+      <div className="as-table-wrap">
+        <table className="as-table">
+          <thead><tr><th>{t('useSlot')}</th><th>{t('foRequests')}</th><th>{t('foFailed')}</th><th>{t('useRetries')}</th><th>{t('useLimit')}</th></tr></thead>
+          <tbody>
+            {rows.map(({ slot, label }) => {
+              const u = data?.usage[slot]
+              const lim = data?.limits[slot] ?? null
+              const over = lim !== null && u !== undefined && u.requests >= lim
+              return (
+                <tr key={slot}>
+                  <td>{label}{over ? <> <Pill tone="bad">{t('useOver')}</Pill></> : null}</td>
+                  <td>{u?.requests ?? '—'}</td>
+                  <td>{u?.failed ?? '—'}</td>
+                  <td>{slot === 'base' ? '—' : u?.retries ?? '—'}</td>
+                  <td><input className="as-input as-input--sm" type="number" min={1} inputMode="numeric" aria-label={`${t('useLimit')}: ${label}`} placeholder={t('useNoLimit')} value={draft[slot]} onChange={(e) => setDraft({ ...draft, [slot]: e.target.value })} /></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="as-actions">
+        <span className="as-muted">{t('useHint')}</span>
+        <div className="as-actions__buttons"><Btn kind="primary" busy={busy} disabled={!changed || !valid} onClick={save}>{busy ? t('saving') : t('save')}</Btn></div>
+      </div>
+    </Section>
+  )
+}
+
 /** The number check of the AI's answers (bridge-grounding-guard): mark / withhold / off. It reaches DSH with the overlay below. */
 function NumberCheckCard({ t, settings, saveSettings }: { t: T; settings: Settings; saveSettings: (patch: unknown) => Promise<void> }) {
   const saved = settings.answers?.numberCheck ?? 'mark'
@@ -348,6 +406,8 @@ function Models({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lang;
       <ModelCard t={t} which="backup" cfg={settings.llm.backup} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { backup: p } })} />
       <Failover t={t} lang={lang} settings={settings} saveSettings={saveSettings} notify={notify} />
       <ModelCard t={t} which="embedding" cfg={settings.llm.embedding} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { embedding: p } })} />
+      {settings.llm.light ? <ModelCard t={t} which="light" cfg={settings.llm.light} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { light: p } })} /> : null}
+      <UsageCard t={t} settings={settings} saveSettings={saveSettings} />
       {settings.numberCheck?.available ? <NumberCheckCard t={t} settings={settings} saveSettings={saveSettings} /> : null}
       <Section icon="chat" title={t('dshTitle')} desc={settings.llm.failover.enabled ? t('dshDescGateway') : t('dshDesc')} actions={<Btn kind="ghost" onClick={showYaml}>{yaml === null ? t('showYaml') : t('hideYaml')}</Btn>}>
         {yaml !== null ? (
@@ -371,7 +431,7 @@ function Knowledge({ t, lang, cfg, settings, status, docs, saveSettings, reload,
   // the method needs a model that is not set yet: say so before Apply (the API refuses it the same way)
   const base = settings.llm.base
   const needs = mode === 'rag' && !settings.llm.embedding.enabled ? 'embedding_required'
-    : mode === 'graph' && !(base.baseUrl && base.model && base.key.set) ? 'base_model_required' : null
+    : mode === 'graph' && !(base.baseUrl && base.model && base.key.set) && !settings.llm.light?.enabled ? 'base_model_required' : null
   const methods = [
     { id: 'bm25f' as const, icon: 'search', title: t('mBm25f'), desc: t('mBm25fDesc'), tag: t('mBm25fTag') },
     { id: 'rag' as const, icon: 'vector', title: t('mRag'), desc: t('mRagDesc'), tag: t('mRagTag') },

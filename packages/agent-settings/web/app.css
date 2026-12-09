@@ -300,3 +300,6 @@ body { font-family: var(--dbw-font); font-size: 14px; line-height: 1.55; color: 
 .as-reply { margin-top: 4px; padding: 6px 10px; border-left: 3px solid var(--dbw-border-strong); color: var(--dbw-text-2); white-space: pre-wrap; }
 .as-fb-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .as-fb-head .as-row-actions { margin-left: auto; }
+
+/* a small number input inside a table cell (usage limits) */
+.as-input--sm { max-width: 9rem; padding-top: 6px; padding-bottom: 6px; }

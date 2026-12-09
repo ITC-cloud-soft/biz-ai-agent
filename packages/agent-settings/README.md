@@ -68,6 +68,19 @@ request to another model. The switch therefore sits below DSH, in this plugin:
   (`agent.model_unavailable`, at most every 30 minutes). Counts only. The router sees what goes through it: the gateway and the
   knowledge-graph build; with failover off DSH talks to the provider directly and only DSH's logs see its failures.
 
+## Model slots: a light-task model, usage and limits
+
+- **Light-task model** (`llm.light`, the Models page; off by default, only a complete one can be turned on): the model for the
+  system's own light tasks — today the knowledge-graph extraction — usually a cheaper one. On, it extracts the graph and the base
+  model is not asked. It never answers employees, so changing it needs no agent-eval report; with the knowledge graph it needs
+  the retrieval evals, like the base model. Connection test: `POST /api/agent/settings/test { target: 'light' }`.
+- **Usage** (`GET /api/agent/models/health` → `usage`, the Models page): requests, failures and retries in the last 24 hours per
+  slot — `base` (the router: the gateway's conversations, and the graph build without a light model), `light`, `embedding`.
+  Numbers only, in memory.
+- **Limits** (`limits: { base, light, embedding }`, requests in the last 24 hours, `null` = none, the default): at the limit
+  nothing more is sent, so nothing more is billed — the gateway answers 429 `daily_limit` (Retry-After 3600), a question is
+  answered with BM25F, a chunk of the graph build counts as failed (`src/usage.mjs`).
+
 ## Retries and structured output (the business side's own model calls)
 
 - **Bounded retries** (`withRetries`, `createChat`, and `httpEmbedder` in `@dsh-bridge/knowledge`): unreachable, timeout, 408, 429
