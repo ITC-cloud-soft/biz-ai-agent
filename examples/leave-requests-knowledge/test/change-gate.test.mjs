@@ -194,3 +194,29 @@ test('a restart keeps the versions, the eval records and what is in effect', asy
   }
   assert.ok(existsSync(join(dir, 'evals.json')))
 })
+
+test('the number check on the Models page: its mode reaches DSH through the overlay; with the gate on, weaker needs another administrator', async () => {
+  const s = (await call('GET', '/api/agent/settings')).body.settings
+  assert.deepEqual([s.numberCheck, s.answers], [{ available: true }, { numberCheck: 'mark' }])
+  const overlay = async () => (await fetch(`${env.srv.base}/api/agent/settings/dsh-overlay`, { headers: admin() })).text()
+  assert.match(await overlay(), /- id: bridge-grounding-guard\n {2}config:\n {4}mode: mark\n/)
+  assert.equal((await call('PUT', '/api/agent/settings', { gate: { enabled: true } })).status, 200)
+  // stricter: at once
+  let r = await call('PUT', '/api/agent/settings', { answers: { numberCheck: 'withhold' } })
+  assert.equal(r.status, 200)
+  assert.match(await overlay(), /mode: withhold/)
+  // weaker: another administrator decides
+  r = await call('PUT', '/api/agent/settings', { answers: { numberCheck: 'off' } })
+  assert.equal(r.status, 202)
+  const p = (await versions()).pending
+  assert.deepEqual([p.changes, p.verdict.items.map((i) => i.reason)], [['answers.numberCheck'], ['number_check_loosened']])
+  assert.match(await overlay(), /mode: withhold/, 'nothing changed before the decision')
+  await call('POST', `/api/agent/versions/${p.id}/request-approval`)
+  assert.equal((await call('POST', `/api/agent/versions/${p.id}/decision`, { action: 'approve' })).status, 403, 'not the author')
+  assert.equal((await call('POST', `/api/agent/versions/${p.id}/decision`, { action: 'approve' }, admin2)).status, 200)
+  assert.match(await overlay(), /mode: off/)
+  // only administrators change it
+  for (const headers of [env.people.manager.web, env.people.staff1.web, await env.delegated(env.people.manager)]) {
+    assert.ok([401, 403].includes((await call('PUT', '/api/agent/settings', { answers: { numberCheck: 'mark' } }, headers)).status))
+  }
+})

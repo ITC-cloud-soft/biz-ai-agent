@@ -110,3 +110,17 @@ test('reportFor and gateVerdict: the newest young report for exactly that model 
   assert.equal(GATE_DEFAULTS.enabled, false, 'off by default: existing systems keep working as before')
   assert.deepEqual(chatModelsInUse(defaultSettings()), [], 'an empty base model answers nothing')
 })
+
+test('the number check: a change is named; making it weaker (withhold → mark → off) needs another administrator, stricter does not', () => {
+  const nc = (m) => (s) => { s.answers = { numberCheck: m }; return on(s) }
+  const mark = state(on)
+  assert.deepEqual(changedSections(mark, state(nc('withhold'))), ['answers.numberCheck'])
+  assert.deepEqual(gateRequirements(mark, state(nc('withhold'))), { knowledge: false, models: [], policy: [] })
+  assert.deepEqual(gateRequirements(mark, state(nc('off'))).policy, ['number_check_loosened'])
+  assert.deepEqual(gateRequirements(state(nc('withhold')), state(nc('mark'))).policy, ['number_check_loosened'])
+  assert.deepEqual(gateRequirements(state(nc('off')), state(nc('mark'))).policy, [])
+  // a settings file from before the setting existed counts as "mark"
+  const old = state(on)
+  delete old.settings.answers
+  assert.deepEqual(changedSections(old, state(nc('mark'))), [])
+})

@@ -14,6 +14,9 @@ export class SettingsError extends Error {
   constructor(code, message = code) { super(message); this.code = code; this.status = 400 }
 }
 
+/** The number check's modes, strictest first (bridge-grounding-guard MODES). */
+export const NUMBER_CHECK_MODES = Object.freeze(['withhold', 'mark', 'off'])
+
 export function defaultSettings({ adminRoles = ['admin'], vectorStore = 'file' } = {}) {
   const model = () => ({ kind: 'openai', baseUrl: '', model: '', apiKeyEnv: '', apiKey: null })
   return {
@@ -23,6 +26,9 @@ export function defaultSettings({ adminRoles = ['admin'], vectorStore = 'file' }
     llm: { base: model(), backup: model(), failover: { enabled: false, consent: false }, embedding: { enabled: false, ...model(), dimensions: null } },
     knowledge: { mode: 'bm25f', vectorStore },
     sns: { requireApproval: true, approverRoles: [...adminRoles], reportRoles: [...adminRoles], reportOn: { rebuilt: true, failures: true, models: true } },
+    // the number check of the AI plane's answers (bridge-grounding-guard): mark = the answer plus a note (default), withhold = a
+    // fixed sentence instead of an answer with an unchecked figure, off. It reaches DSH through the overlay (dshOverlay)
+    answers: { numberCheck: 'mark' },
     // the change gate (gate.mjs): off by default — every change then takes effect at once and is only recorded as a version
     gate: { ...GATE_DEFAULTS },
   }
@@ -73,7 +79,7 @@ function applyModel(cur, patch, where, { masterKey, embedding = false }) {
 
 /** current + a change (PUT body) → the new settings. Throws SettingsError (400). */
 export function applySettingsPatch(current, patch, { roles, masterKey = null, vectorDbAvailable = false, gatewayAvailable = false } = {}) {
-  keys(patch, ['llm', 'knowledge', 'sns', 'gate'], 'settings')
+  keys(patch, ['llm', 'knowledge', 'sns', 'gate', 'answers'], 'settings')
   const next = structuredClone(current)
   if (patch.llm !== undefined) {
     keys(patch.llm, ['base', 'backup', 'failover', 'embedding'], 'llm')
@@ -99,6 +105,13 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
       next.knowledge.vectorStore = patch.knowledge.vectorStore
     }
     if (patch.knowledge.mode !== undefined) { if (!MODES.includes(patch.knowledge.mode)) throw new SettingsError('invalid_mode', 'knowledge.mode: bm25f | rag | graph'); next.knowledge.mode = patch.knowledge.mode }
+  }
+  if (patch.answers !== undefined) {
+    keys(patch.answers, ['numberCheck'], 'answers')
+    if (patch.answers.numberCheck !== undefined) {
+      if (!NUMBER_CHECK_MODES.includes(patch.answers.numberCheck)) throw new SettingsError('invalid_settings', `answers.numberCheck: one of ${NUMBER_CHECK_MODES.join(', ')}`)
+      next.answers = { ...next.answers, numberCheck: patch.answers.numberCheck }
+    }
   }
   if (patch.sns !== undefined) {
     keys(patch.sns, ['requireApproval', 'approverRoles', 'reportRoles', 'reportOn'], 'sns')
@@ -151,7 +164,7 @@ export function publicSettings(s, { env, masterKey } = {}) {
 export function loadSettings(file, defaults) {
   if (!existsSync(file)) return structuredClone(defaults)
   const s = JSON.parse(readFileSync(file, 'utf8'))
-  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns, reportOn: { ...defaults.sns.reportOn, ...s.sns?.reportOn } }, gate: { ...defaults.gate, ...s.gate } }
+  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns, reportOn: { ...defaults.sns.reportOn, ...s.sns?.reportOn } }, gate: { ...defaults.gate, ...s.gate }, answers: { ...defaults.answers, ...s.answers } }
 }
 
 /** Atomic write (temp file + rename). */

@@ -383,7 +383,7 @@ export async function createLeaveApp({
     launchToken: dsh.launchToken,
     logger: { info() {}, warn: (...m) => log('[dsh-gateway]', ...m), error: (...m) => log('[dsh-gateway]', ...m) },
   }) : null
-  await agent.register(bridge, { baseDocuments, buildIndex, webBase, knowledgeOptions, screen: bridgePiiScreen({ hooks, ctx: () => kit.ctx() }), gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout', evals: { knowledge: knowledgeEvals }, feedback: { kind: 'leave_answer_feedback' } })
+  await agent.register(bridge, { baseDocuments, buildIndex, webBase, knowledgeOptions, screen: bridgePiiScreen({ hooks, ctx: () => kit.ctx() }), gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout', evals: { knowledge: knowledgeEvals }, feedback: { kind: 'leave_answer_feedback' }, numberCheck: true })
   const knowledge = agent.knowledge
   registerKnowledge(bridge, knowledge)
   /** Rebuilds the index (documents added or changed; e.g. a document for one employee: visibility { users: [id] }). */

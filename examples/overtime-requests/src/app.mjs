@@ -463,7 +463,7 @@ export async function createOvertimeApp({
   await agent.register(bridge, {
     baseDocuments, buildIndex, webBase, knowledgeOptions: { synonyms: KNOWLEDGE_SYNONYMS, ...knowledgeOptions }, screen,
     gateway: gateway ? { rpcBase: '/dsh/api/dsh-im' } : null, signOut: '/api/auth/logout',
-    evals: { knowledge: knowledgeEvals }, feedback: { kind: 'overtime_answer_feedback' },
+    evals: { knowledge: knowledgeEvals }, feedback: { kind: 'overtime_answer_feedback' }, numberCheck: true,
   })
   const knowledge = agent.knowledge
   registerKnowledge(bridge, knowledge)

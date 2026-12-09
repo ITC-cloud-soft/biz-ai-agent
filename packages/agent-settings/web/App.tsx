@@ -51,7 +51,10 @@ interface Settings {
   keyStorage: boolean
   vectorDb: { available: boolean; source: string | null }
   gateway: { available: boolean; tokenEnv: string; path: string }
+  answers?: { numberCheck: NumberCheck }
+  numberCheck?: { available: boolean }
 }
+type NumberCheck = 'withhold' | 'mark' | 'off'
 /** GET /api/agent/models/health: the last 24 hours in numbers, the breaker, the alerts, the recent failovers (metadata only). */
 interface Health {
   requests: number; ok: number; rejected: number; failed: number; failovers: number; successRate: number | null; avgMs: number | null
@@ -307,6 +310,29 @@ function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lan
   )
 }
 
+/** The number check of the AI's answers (bridge-grounding-guard): mark / withhold / off. It reaches DSH with the overlay below. */
+function NumberCheckCard({ t, settings, saveSettings }: { t: T; settings: Settings; saveSettings: (patch: unknown) => Promise<void> }) {
+  const saved = settings.answers?.numberCheck ?? 'mark'
+  const [mode, setMode] = useState<NumberCheck>(saved)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setMode(saved) }, [saved])
+  const save = async () => {
+    setBusy(true)
+    try { await saveSettings({ answers: { numberCheck: mode } }) } finally { setBusy(false) }
+  }
+  return (
+    <Section icon="check" title={t('ncTitle')} desc={t('ncDesc')}>
+      <Segmented label={t('ncTitle')} value={mode} onChange={setMode} options={[{ value: 'withhold', label: t('ncWithhold') }, { value: 'mark', label: t('ncMark') }, { value: 'off', label: t('ncOff') }]} />
+      <p className="as-muted">{t(mode === 'withhold' ? 'ncHintWithhold' : mode === 'off' ? 'ncHintOff' : 'ncHintMark')}</p>
+      {mode === 'off' ? <div className="as-alert as-alert--warn" role="note"><Icon name="alert" /><div>{t('ncOffWarn')}</div></div> : null}
+      <div className="as-actions">
+        <span className="as-muted">{t('ncApply')}</span>
+        <div className="as-actions__buttons"><Btn kind="primary" busy={busy} disabled={mode === saved} onClick={save}>{busy ? t('saving') : t('save')}</Btn></div>
+      </div>
+    </Section>
+  )
+}
+
 function Models({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lang; settings: Settings; saveSettings: (patch: unknown) => Promise<void>; notify: (text: string, tone?: 'ok' | 'bad') => void }) {
   const [yaml, setYaml] = useState<string | null>(null)
   const showYaml = async () => {
@@ -315,13 +341,14 @@ function Models({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lang;
     setYaml(await res.text())
   }
   // the YAML changes with the failover switch (the provider directly, or this system's gateway): never show a stale one
-  useEffect(() => { setYaml(null) }, [settings.llm.failover.enabled, settings.llm.base.baseUrl, settings.llm.base.model])
+  useEffect(() => { setYaml(null) }, [settings.llm.failover.enabled, settings.llm.base.baseUrl, settings.llm.base.model, settings.answers?.numberCheck])
   return (
     <>
       <ModelCard t={t} which="base" cfg={settings.llm.base} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { base: p } })} />
       <ModelCard t={t} which="backup" cfg={settings.llm.backup} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { backup: p } })} />
       <Failover t={t} lang={lang} settings={settings} saveSettings={saveSettings} notify={notify} />
       <ModelCard t={t} which="embedding" cfg={settings.llm.embedding} keyStorage={settings.keyStorage} notify={notify} onSave={(p) => saveSettings({ llm: { embedding: p } })} />
+      {settings.numberCheck?.available ? <NumberCheckCard t={t} settings={settings} saveSettings={saveSettings} /> : null}
       <Section icon="chat" title={t('dshTitle')} desc={settings.llm.failover.enabled ? t('dshDescGateway') : t('dshDesc')} actions={<Btn kind="ghost" onClick={showYaml}>{yaml === null ? t('showYaml') : t('hideYaml')}</Btn>}>
         {yaml !== null ? (
           <div className="as-code">

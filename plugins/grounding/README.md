@@ -45,6 +45,10 @@ List the package in the product profile's `package.json` (`dependencies` and `ds
     withoutTools: check   # check (default): an answer of a turn without tool results is checked too · skip
 ```
 
+With the settings plugin (`@dsh-bridge/agent-settings`), the administrator picks the mode on the Models page instead: pass
+`numberCheck: true` to `agent.register(...)`, and the DSH overlay the page shows carries `bridge-grounding-guard` with that mode.
+Making it weaker (withhold → mark → off) is a policy change: with the change gate on, another administrator approves it.
+
 Add the figure rules to the AI employee's persona (next to `knowledgeRules`):
 
 ```js

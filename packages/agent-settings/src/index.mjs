@@ -589,8 +589,10 @@ export function createAgentSettings({
    * signOut: the system's sign-out path (POST, e.g. '/api/auth/logout'): the screens show a Sign out button that calls it and opens /login.
    * gateway: { rpcBase } when the system mounts a DSH gateway (@dsh-bridge/gateway, admins only) — the SNS page then shows the
    * organisation's IM bots with dsh-im's own settings screens (web-kit ImBotsShell); rpcBase default '/dsh/api/dsh-im'.
+   * numberCheck: true when the AI plane runs the number check (@dsh-bridge/plugin-grounding's bridge-grounding-guard) — the
+   * Models page then sets its mode, and the DSH overlay carries it.
    */
-  async function register(bridge, { baseDocuments = [], buildIndex, webBase = '', knowledgeOptions = {}, screen = null, gateway = null, signOut = null, evals = {}, feedback = null } = {}) {
+  async function register(bridge, { baseDocuments = [], buildIndex, webBase = '', knowledgeOptions = {}, screen = null, gateway = null, signOut = null, evals = {}, feedback = null, numberCheck = false } = {}) {
     if (!bridge?.kit || !bridge?.router) throw new TypeError('agent-settings: pass the result of createBridgeApp')
     if (typeof buildIndex !== 'function') throw new TypeError('agent-settings: buildIndex(documents, options) is required (the system\'s own roles, routes and screen)')
     kit = bridge.kit
@@ -611,7 +613,7 @@ export function createAgentSettings({
     const PEOPLE = { allow: ['user'] }
     const { router } = bridge
     const gatewayUrl = () => `${String(webBase || '').replace(/\/+$/, '') || '<this system\'s URL as DSH reaches it>'}${GATEWAY_PATH}`
-    const pub = () => ({ ...publicSettings(settings, { env, masterKey }), vectorDb: { available: Boolean(vectorDbSource), source: vectorDbSource, table: vectorTable }, gateway: { available: Boolean(gatewayToken()), tokenEnv: GATEWAY_TOKEN_ENV, path: GATEWAY_PATH } })
+    const pub = () => ({ ...publicSettings(settings, { env, masterKey }), vectorDb: { available: Boolean(vectorDbSource), source: vectorDbSource, table: vectorTable }, gateway: { available: Boolean(gatewayToken()), tokenEnv: GATEWAY_TOKEN_ENV, path: GATEWAY_PATH }, numberCheck: { available: Boolean(numberCheck) } })
 
     const gw = gateway ? { rpcBase: String(gateway.rpcBase ?? '/dsh/api/dsh-im') } : null
     // the screens' headers; a language chosen with ?lang= is remembered (agent_lang), so the next screen keeps it
@@ -708,7 +710,7 @@ export function createAgentSettings({
     })
     router.add('GET', '/api/agent/settings/dsh-overlay', ADMIN, async ({ res }) => {
       res.writeHead(200, { 'content-type': 'text/yaml; charset=utf-8', 'cache-control': 'no-store' })
-      res.end(dshOverlay(settings.llm.base, { gateway: failoverOn() && gatewayToken() ? { url: gatewayUrl(), tokenEnv: GATEWAY_TOKEN_ENV } : null }))
+      res.end(dshOverlay(settings.llm.base, { gateway: failoverOn() && gatewayToken() ? { url: gatewayUrl(), tokenEnv: GATEWAY_TOKEN_ENV } : null, numberCheck: numberCheck ? settings.answers.numberCheck : null }))
       return null
     })
     // the last 24 hours of the models in numbers (requests, success rate, failovers, the breaker): metadata only

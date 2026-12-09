@@ -40,6 +40,7 @@ export function changedSections(from, to) {
   for (const k of ['base', 'backup', 'failover', 'embedding']) if (!same(a.llm?.[k], b.llm?.[k])) out.push(`llm.${k}`)
   for (const k of ['mode', 'vectorStore']) if (!same(a.knowledge?.[k], b.knowledge?.[k])) out.push(`knowledge.${k}`)
   if (!same(from.glossary, to.glossary)) out.push('glossary')
+  if ((a.answers?.numberCheck ?? 'mark') !== (b.answers?.numberCheck ?? 'mark')) out.push('answers.numberCheck')
   for (const k of ['requireApproval', 'approverRoles', 'reportRoles', 'reportOn']) if (!same(a.sns?.[k], b.sns?.[k])) out.push(`sns.${k}`)
   if (!same(a.gate, b.gate)) out.push('gate')
   return out
@@ -64,6 +65,9 @@ export function gateRequirements(from, to) {
   if (ga.enabled && (!gb.enabled || gb.knowledgeMinPassRate < ga.knowledgeMinPassRate || gb.reportMaxAgeDays > ga.reportMaxAgeDays)) policy.push('gate_relaxed')
   if (a.sns?.requireApproval && !b.sns?.requireApproval) policy.push('document_approval_off')
   if (!same([...(a.sns?.approverRoles ?? [])].sort(), [...(b.sns?.approverRoles ?? [])].sort())) policy.push('approver_roles_changed')
+  // the number check made weaker (withhold → mark → off): fewer answers are checked, so another administrator decides
+  const strict = (m) => ['off', 'mark', 'withhold'].indexOf(m ?? 'mark')
+  if (strict(b.answers?.numberCheck) < strict(a.answers?.numberCheck)) policy.push('number_check_loosened')
   return { knowledge, models, policy }
 }
 

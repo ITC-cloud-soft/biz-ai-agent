@@ -172,10 +172,14 @@ export async function testConnection(target, cfg, key, { fetch } = {}) {
  * gateway = { url, tokenEnv } (failover is on): DSH talks to this system's model gateway instead of the provider. The gateway
  * sends each request to the base model and, when that provider is failing, to the backup model; DSH holds the gateway token only.
  * Either way the retry policy is written out and bounded (every retry is another billed request).
+ *
+ * numberCheck = 'withhold' | 'mark' | 'off' (the AI plane has bridge-grounding-guard): its mode, written whether or not a model
+ * is configured yet.
  */
 export const DSH_RETRY_POLICY = Object.freeze(['        retryPolicy:', '          mode: normal', '          maxRetries: 3'])
-export function dshOverlay(base, { gateway = null } = {}) {
-  if (!base?.baseUrl || !base?.model) return '# the base model is not configured yet\n'
+export function dshOverlay(base, { gateway = null, numberCheck = null } = {}) {
+  const check = numberCheck ? ['- id: bridge-grounding-guard', '  config:', `    mode: ${numberCheck}`] : []
+  if (!base?.baseUrl || !base?.model) return ['# the base model is not configured yet', ...check, ''].join('\n')
   const env = gateway ? gateway.tokenEnv : base.apiKeyEnv || 'BIZ_AI_AGENT_LLM_KEY'
   const baseURL = gateway ? gateway.url : base.kind === 'azure-openai' ? `${base.baseUrl}/openai/deployments/${base.model}` : base.baseUrl
   return [
@@ -201,6 +205,7 @@ export function dshOverlay(base, { gateway = null } = {}) {
     '  config:',
     '    provider: biz-ai-agent',
     `    model: ${base.model}`,
+    ...check,
     '',
   ].join('\n')
 }

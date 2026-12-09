@@ -168,3 +168,28 @@ test('the model reports: on by default, also for a settings file written before 
   assert.equal(applySettingsPatch(d, { sns: { reportOn: { models: false } } }, { roles: ROLES }).sns.reportOn.models, false)
   assert.throws(() => applySettingsPatch(d, { sns: { reportOn: { models: 'no' } } }, { roles: ROLES }), /sns\.reportOn\.models/)
 })
+
+test('the number check: "mark" by default and for older files; only its three modes; the DSH overlay carries it', async () => {
+  const { loadSettings, writeJson, NUMBER_CHECK_MODES } = await import('../src/settings.mjs')
+  const d = defaultSettings()
+  assert.deepEqual(d.answers, { numberCheck: 'mark' })
+  assert.deepEqual(NUMBER_CHECK_MODES, ['withhold', 'mark', 'off'])
+  const dir = mkdtempSync(join(tmpdir(), 'agent-settings-answers-'))
+  try {
+    const file = join(dir, 'agent-settings.json')
+    const { answers: _old, ...before } = d
+    writeJson(file, before)
+    assert.deepEqual(loadSettings(file, d).answers, { numberCheck: 'mark' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  assert.equal(applySettingsPatch(d, { answers: { numberCheck: 'withhold' } }, { roles: ROLES }).answers.numberCheck, 'withhold')
+  assert.throws(() => applySettingsPatch(d, { answers: { numberCheck: 'strict' } }, { roles: ROLES }), /answers\.numberCheck/)
+  assert.throws(() => applySettingsPatch(d, { answers: { min: 2 } }, { roles: ROLES }), /unknown key/)
+
+  assert.equal(dshOverlay({ baseUrl: '', model: '' }), '# the base model is not configured yet\n')
+  assert.equal(dshOverlay({ baseUrl: '', model: '' }, { numberCheck: 'withhold' }), '# the base model is not configured yet\n- id: bridge-grounding-guard\n  config:\n    mode: withhold\n')
+  const y = dshOverlay({ kind: 'openai', baseUrl: 'https://m.example/v1', model: 'm1', apiKeyEnv: 'K' }, { numberCheck: 'off' })
+  assert.match(y, /- id: agent-default-model[\s\S]*- id: bridge-grounding-guard\n {2}config:\n {4}mode: off\n$/)
+  assert.doesNotMatch(dshOverlay({ kind: 'openai', baseUrl: 'https://m.example/v1', model: 'm1', apiKeyEnv: 'K' }), /grounding/)
+})

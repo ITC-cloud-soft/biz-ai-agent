@@ -467,7 +467,8 @@ item 5 apply only when you start from the template. Copy the pilot's `test/dsh-p
    - **The number check** (`plugins/grounding/README.md`): add `"@dsh-bridge/plugin-grounding":
      "file:{{FRAMEWORK_ROOT}}/plugins/grounding"` to `dsh-profile/package.json` `dependencies` and push it to
      `dsh.profile.bundles` after `@dsh-bridge/plugin-knowledge` (its bundle inserts `bridge-grounding-guard`), and add the text
-     of `groundingRules('<en|ja|zh>')` to the same persona. On DSH, a figure in an answer that is in no tool result of the recent
+     of `groundingRules('<en|ja|zh>')` to the same persona; pass `numberCheck: true` to `agent.register(...)` so the
+     administrator picks the mode on the Models page (it reaches DSH with the overlay). On DSH, a figure in an answer that is in no tool result of the recent
      turns and not in the employee's own words gets a visible note (default `mark`; `withhold` replaces the answer). It is
      deterministic and sends nothing anywhere.
    - **What follows for your tools: a figure the AI should state must come out of a tool.** A total, a balance, a count of rows:

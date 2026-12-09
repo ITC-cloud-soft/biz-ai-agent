@@ -3,6 +3,11 @@
 计划见 [`GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md)：§5 设计，§7 按周的路线图。接口见 [`KNOWLEDGE_API.md`](KNOWLEDGE_API.md)、[`GRAPH_API.md`](GRAPH_API.md)。下一步（草案，等 review）：[`MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md)，管理公司全部 agent 的控制面 Agent Hub。
 仓库：私有 [ITC-cloud-soft/biz-ai-agent](https://github.com/ITC-cloud-soft/biz-ai-agent)（main）。**framework 没有改动**，新包都是 `private`，没有发布到 npm。
 
+## 设置画面里的数字核对（2026-12-09）
+
+- 「模型」页加了「回答的数字核对」（不发 / 加注 / 关），模式写进给 DSH 的 overlay。变弱算放宽规则（闸门打开时要另一位管理员批准）。试点和 overtime-requests 打开了（`numberCheck: true`）。
+- 验证：`gate.test.mjs`、`settings.test.mjs` 各新增 1 个；试点 `change-gate.test.mjs` 新增 1 个（HTTP：overlay 里的模式、变严立即生效、变弱要另一位管理员、只有管理员能改）。在无头浏览器里看过中文画面。
+
 ## 模型的 SNS 报告、业务侧的重试、结构化输出（2026-12-09，计划第 1 周和 4.6 的遗留）
 
 - **SNS 报告：** 基础模型连续失败、恢复、key 被拒、两个模型都不回答时，发给收报告的角色。每次状态变化一条（不是每个请求一条），内容只有次数和分钟数。业务系统的 manifest 声明了事件 `agent.model_alert`（和 6 个模板）才发；SNS 页可以关掉。四个用设置插件的示例都声明了。
