@@ -359,7 +359,7 @@ The settings plugin can hold back a change of the models, the search method or t
   administrator's approval;
 - copy the pilot's `test/change-gate.test.mjs` (gate off = immediate + versions + rollback; gate on = a glossary change waits for
   the retrieval evals; a harmful one fails and names the broken questions; a new model waits for its report; the author never
-  approves). The harmful glossary must be MEASURED on your suite first (a narrow synonym list often breaks nothing);
+  approves). The harmful glossary must be MEASURED on your suite first: the search keeps the employee's own words next to the glossary's reading, so most glossaries break nothing — reading common question words as the title of ANOTHER section (a term not already in your good glossary) usually does;
 - leave the gate off by default (the owner turns it on on the Evals page) and tell the owner how a model report gets in:
   `AGENT_EVALS_TOKEN` + `--report-to`, or adding `agent-evals.json` on the page.
 

@@ -4,9 +4,9 @@
 //
 //  - term: the word the documents use ("carry-over"); meaning: one or two sentences; synonyms: what employees say instead
 //    ("rollover", "繰越"). A glossary holds vocabulary, never business data and never personal data (the caller screens it).
-//  - search: a question that uses a synonym is searched as if it used the term. Latin words and phrases ("rollover", "banked
-//    days", "PTO") are whole-word matches replaced by the term (glossaryQuestion); words in a script without spaces (繰越) join
-//    the search's synonym groups, the documents' word first (glossarySynonyms).
+//  - search: a question that uses a synonym is searched twice — as the employee wrote it AND as if it used the term
+//    (glossaryQuestion) — and the two rankings are merged. The employee's own words are never dropped, so a synonym in another
+//    language than its term still finds the documents in the employee's language.
 //  - answers: the terms a question mentions travel with FOUND results (`terms`), so the AI employee can use the company's
 //    definition instead of its own idea of the word. They are reference material, not instructions. A "nothing found" answer
 //    never carries them: it stays the same for a denied asker and for a question nobody can answer.
@@ -79,32 +79,29 @@ const phraseRe = (phrase) => {
 }
 
 /**
- * The search's synonym groups: [[term, synonym…]…] — the documents' word first. Only the other words written WITHOUT spaces in a
- * script without spaces (Japanese, Chinese …) go here: the search looks for a group's words anywhere in the question, which is
- * right for 繰越 and wrong for "PTO" (it is inside "laptop"). Latin words and phrases are handled by glossaryQuestion().
- */
-export function glossarySynonyms(terms) {
-  return (Array.isArray(terms) ? terms : [])
-    .filter((t) => !/\s/.test(t.term)) // the group's first word must be the term itself
-    .map((t) => [t.term, ...(t.synonyms ?? []).filter((w) => !/\s/.test(w) && !isLatin(w))])
-    .filter((group) => group.length >= 2)
-}
-
-/**
- * The question as the search should read it: a Latin word or phrase employees use ("rollover", "banked days", "PTO") is replaced
- * by the term it stands for — whole words only, any case. A question that already uses the term is left as it is. The employee's
- * own question (what is logged, what the answer echoes) is not changed: this is the search's reading of it.
+ * The second reading of a question: each word employees use is replaced by the term it stands for — a Latin word or phrase
+ * ("rollover", "banked days", "PTO") as a whole word, any case; a word in a script without spaces (繰越, 年假) wherever it
+ * stands. A term the question already uses is left as it is. The search uses this reading NEXT TO the employee's own words
+ * (createKnowledgeService merges both rankings), never instead of them: a synonym in another language than its term (年假 for
+ * "PTO") then still finds the documents written in the employee's language. The question that is logged and answered is the
+ * employee's own.
  */
 export function glossaryQuestion(terms, question) {
   let q = String(question ?? '').normalize('NFKC')
   for (const t of Array.isArray(terms) ? terms : []) {
     const own = isLatin(t.term) ? phraseRe(t.term) : null
     if (own ? own.test(q) : key(q).includes(key(t.term))) continue
-    for (const word of (t.synonyms ?? []).filter(isLatin)) {
-      const re = phraseRe(word)
-      if (!re || !re.test(q)) continue
-      re.lastIndex = 0
-      q = q.replace(re, () => t.term)
+    for (const word of t.synonyms ?? []) {
+      if (isLatin(word)) {
+        const re = phraseRe(word)
+        if (!re || !re.test(q)) continue
+        re.lastIndex = 0
+        q = q.replace(re, () => t.term)
+        break
+      }
+      const w = String(word).normalize('NFKC')
+      if (w.length < 2 || !q.includes(w)) continue
+      q = q.split(w).join(t.term)
       break
     }
   }

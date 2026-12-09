@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  GLOSSARY_LIMITS, GlossaryError, buildKnowledgeIndex, checkGlossary, createKnowledgeService, glossaryFromManifest, glossaryQuestion, glossarySynonyms,
+  GLOSSARY_LIMITS, GlossaryError, buildKnowledgeIndex, checkGlossary, createKnowledgeService, glossaryFromManifest, glossaryQuestion,
   matchGlossary, parseKnowledgeMarkdown,
 } from '../src/index.mjs'
 
@@ -61,19 +61,16 @@ test('glossaryFromManifest: the manifest\'s { term: meaning } as a first glossar
   assert.deepEqual(glossaryFromManifest(['not', 'a', 'map']).length, 0)
 })
 
-test('the search\'s reading: Latin words and phrases are replaced by the term (whole words); Japanese / Chinese words join the synonym groups', () => {
+test('the second reading: words employees use are replaced by the term — Latin ones as whole words, Japanese / Chinese ones where they stand', () => {
   const terms = checkGlossary(TERMS)
-  assert.deepEqual(glossarySynonyms(terms), [['carry-over', '繰越', '結転']], 'Latin words are not looked for inside other words')
   assert.equal(glossaryQuestion(terms, 'How does the Rollover work?'), 'How does the carry-over work?')
   assert.equal(glossaryQuestion(terms, 'How many banked-days do I have?'), 'How many carry-over do I have?', 'a phrase, whatever separates its words')
   assert.equal(glossaryQuestion(terms, 'paid leave rules'), 'PTO rules')
   assert.equal(glossaryQuestion(terms, 'My laptop is broken'), 'My laptop is broken', '"pto" inside "laptop" is not the word')
   assert.equal(glossaryQuestion(terms, 'rollover or carry-over?'), 'rollover or carry-over?', 'a question that already uses the term is left alone')
-  assert.equal(glossaryQuestion(terms, '繰越は何日？'), '繰越は何日?', 'NFKC only: Japanese words go through the synonym groups')
+  assert.equal(glossaryQuestion(terms, '繰越は何日？'), 'carry-overは何日?', 'a Japanese word where it stands (NFKC)')
   assert.equal(glossaryQuestion([{ term: '年假', meaning: 'm', synonyms: ['PTO'] }], 'PTO 还剩几天'), '年假 还剩几天')
   assert.equal(glossaryQuestion(null, 'x'), 'x')
-  assert.deepEqual(glossarySynonyms([{ term: 'special leave', meaning: 'm', synonyms: ['compassionate'] }]), [], 'a term of two words cannot head a group')
-  assert.deepEqual(glossarySynonyms(null), [])
 })
 
 test('matchGlossary: by the term or a synonym; a Latin word must stand alone; Japanese and Chinese are found inside a sentence', () => {
@@ -117,4 +114,19 @@ test('the service: a synonym finds the section that uses the term; the mentioned
   // answer) — the terms travel with found results only
   assert.deepEqual(await withTerms.search('PTO', { asker: staff }), await plain.search('PTO', { asker: staff }))
   assert.deepEqual(await withTerms.search('PTO zzqx', { asker: staff }), await plain.search('PTO zzqx', { asker: staff }))
+})
+
+test('a synonym in another language than its term keeps the employee\'s own words: the documents in their language are still found', async () => {
+  const index = await buildKnowledgeIndex([parseKnowledgeMarkdown(MD)], { roles: ROLES })
+  const plain = createKnowledgeService(index)
+  // 繰越 is the Japanese section's own word, and here also a synonym of the English term "carry-over"
+  const withTerms = createKnowledgeService(index, { glossary: checkGlossary([{ term: 'carry-over', meaning: 'Unused leave moved on.', synonyms: ['rollover', '繰越'] }]) })
+  const ja = '使わなかった年次休暇の繰越は何日までですか'
+  const before = await plain.search(ja, { asker: staff })
+  const after = await withTerms.search(ja, { asker: staff })
+  assert.equal(before.results[0].source.url, '/handbook/leave-policy#kurikoshi')
+  assert.ok(after.results.some((r) => r.source.url === '/handbook/leave-policy#kurikoshi'), JSON.stringify(after.results.map((r) => r.source.url)))
+  assert.equal(after.results[0].source.url, '/handbook/leave-policy#kurikoshi', 'still first: the employee\'s own reading leads')
+  assert.ok(after.results.some((r) => r.source.url === '/handbook/leave-policy#carry-over'), 'and the term\'s section comes in as well')
+  assert.deepEqual(after.terms, [{ term: 'carry-over', meaning: 'Unused leave moved on.' }])
 })

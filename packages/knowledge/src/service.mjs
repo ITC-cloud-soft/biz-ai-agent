@@ -1,8 +1,8 @@
 // The knowledge service of a business system: an index and its searcher, for the route (routes.mjs) or the system's own code.
-import { candidatesFor, createKnowledgeSearcher, resultsOf } from './search.mjs'
+import { DEFAULT_MIN_COVERAGE, DEFAULT_MIN_SCORE, candidatesFor, createKnowledgeSearcher, resultsOf } from './search.mjs'
 import { DEFAULT_MIN_SIMILARITY, embedChunks, embedQuery } from './hybrid.mjs'
 import { checkKnowledgeGraph, kgRank } from './kg.mjs'
-import { glossaryQuestion, glossarySynonyms, matchGlossary } from './glossary.mjs'
+import { glossaryQuestion, matchGlossary } from './glossary.mjs'
 
 export const RERANK_POOL = 20
 
@@ -26,7 +26,7 @@ export const RERANK_POOL = 20
  * graph (optional): a knowledge graph (kg.mjs: names, types, chunk IDs); its ranking (kgRank, permissions first) is fused with
  *   BM25F (and the vectors) by RRF.
  * glossary (optional): the company's terms (glossary.mjs: [{ term, meaning, synonyms }]). A question that uses a synonym is searched
- *   as if it used the term (Latin words and phrases: whole words, replaced by the term; Japanese / Chinese words: synonym groups), and, with found results only, the terms the question mentions are returned with the result (`terms`: [{ term, meaning }]).
+ *   twice — as written and as if it used the term (glossaryQuestion) — and the two rankings are merged (RRF), and, with found results only, the terms the question mentions are returned with the result (`terms`: [{ term, meaning }]).
  * rerank (optional): async (question, candidates[{ chunk, score }]) -> candidates in a new order. It sees only the asker's
  *   permitted candidates (at most RERANK_POOL) and may reorder or drop them, never add: anything else it returns is ignored.
  */
@@ -36,7 +36,7 @@ export function createKnowledgeService(index, {
   const cache = embedder ? (vectorCache ?? new Map()) : null
   const kg = graph ? checkKnowledgeGraph(graph) : null
   const terms = Array.isArray(glossary) ? glossary : []
-  const searchOptions = { synonyms: [...synonyms, ...glossarySynonyms(terms)], ...(fillers ? { fillers } : {}), ...(stopWords ? { stopWords } : {}) }
+  const searchOptions = { synonyms, ...(fillers ? { fillers } : {}), ...(stopWords ? { stopWords } : {}) }
   const lexical = (idx) => ({ index: idx, searcher: createKnowledgeSearcher(idx, searchOptions), vectors: null })
   async function prepare(idx) {
     const p = lexical(idx)
@@ -80,13 +80,17 @@ export function createKnowledgeService(index, {
       await pending
       const { searcher } = current
       const q = String(question ?? '').slice(0, 200)
-      // the search's reading of the question: a word employees use is read as the term it stands for (the glossary). The
-      // vectors and the reranker get the employee's own words
-      const read = terms.length ? glossaryQuestion(terms, q) : question
-      const more = kg ? [kgRank(kg, searcher, terms.length ? read : q, asker)] : []
+      const more = kg ? [kgRank(kg, searcher, q, asker)] : []
+      // the glossary's reading of the question (each word employees use replaced by the term it stands for) is one MORE ranking,
+      // merged with the employee's own words — never instead of them: a synonym in another language than its term must not
+      // take away the documents written in the employee's language. Its candidates pass the same thresholds.
+      const read = terms.length ? glossaryQuestion(terms, q) : q
+      if (read !== q.normalize('NFKC')) {
+        more.push(searcher.rank(read, asker).filter((r) => r.score >= (minScore ?? DEFAULT_MIN_SCORE) && r.coverage >= (minCoverage ?? DEFAULT_MIN_COVERAGE)))
+      }
       const useDb = embedder && current.vectors && typeof vectorSearch === 'function'
       if (useDb) more.unshift(await vectorDbList(q, searcher, asker))
-      let list = candidatesFor(searcher, read, { asker, minCoverage, minScore, vector: useDb ? null : await vectorFor(question), more })
+      let list = candidatesFor(searcher, question, { asker, minCoverage, minScore, vector: useDb ? null : await vectorFor(question), more })
       if (typeof rerank === 'function' && list.length > 1) {
         const pool = list.slice(0, RERANK_POOL)
         const allowed = new Map(pool.map((x) => [x.chunk.id, x]))

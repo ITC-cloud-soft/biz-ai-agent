@@ -56,7 +56,7 @@ administrators, in English, Japanese and Chinese. Models, knowledge, evals and S
 
 <table>
 <tr><td width="50%" valign="top"><a href="docs/images/settings-glossary-en.png"><img src="docs/images/settings-glossary-en.png" alt="Knowledge page: the glossary editor and the document upload"></a></td><td width="50%" valign="top"><a href="docs/images/settings-evals-en.png"><img src="docs/images/settings-evals-en.png" alt="Evals page: a waiting glossary change that failed its retrieval evals"></a></td></tr>
-<tr><td width="50%" valign="top"><b>Knowledge</b> — the search method, the glossary (the company's words and what employees say instead), documents in Word, Excel or Markdown with approval</td><td width="50%" valign="top"><b>Evals</b> — the change gate: this glossary change breaks two questions, so it waits; only another administrator can let it through. Versions, eval reports and answer feedback are here too</td></tr>
+<tr><td width="50%" valign="top"><b>Knowledge</b> — the search method, the glossary (the company's words and what employees say instead), documents in Word, Excel or Markdown with approval</td><td width="50%" valign="top"><b>Evals</b> — the change gate: this glossary change breaks a question that passes today, so it waits; only another administrator can let it through. Versions, eval reports and answer feedback are here too</td></tr>
 </table>
 
 The fourth page, **SNS**, manages the IM bots (13 SNS), document approvals and reports. The screenshots are made with fictional

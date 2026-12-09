@@ -10,9 +10,10 @@ import { startWithPeople } from './helpers.mjs'
 const TOKEN = 'evals-token-for-tests-0123456789abcdef'
 const MODEL_URL = 'https://models.example/v1'
 const GOOD_TERMS = [{ term: 'carry-over', meaning: 'Unused annual leave moved to the next year.', synonyms: ['rollover'] }]
-// a glossary whose term swallows common words ("days", "annual", "paid" … read as "overtime"): measured on the pilot's suite, two
-// English questions that pass today stop finding their answer (a narrower list, e.g. only "leave" and "vacation", breaks none)
-const BAD_TERMS = [{ term: 'overtime', meaning: 'Hours worked beyond the schedule.', synonyms: ['leave', 'vacation', 'days', 'annual', 'paid', 'holiday', 'approve', 'manager', 'request', 'sick'] }]
+// a glossary that reads common words ("leave", "days", "paid" …) as the managers' section "Approval rules for managers". The search
+// keeps the employee's own words next to the glossary's reading, so most such mistakes break nothing; measured on the pilot's
+// suite, this one still pushes the right section of one English question (en-05) out of the first three
+const BAD_TERMS = [{ term: 'Approval rules for managers', meaning: 'What a manager may approve.', synonyms: ['leave', 'vacation', 'days', 'annual', 'paid', 'holiday', 'approve', 'request', 'sick'] }]
 let env
 let dir
 let admin2

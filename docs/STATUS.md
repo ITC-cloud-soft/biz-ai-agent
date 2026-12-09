@@ -3,6 +3,13 @@
 计划见 [`GENERAL_AGENT_FRAMEWORK.md`](GENERAL_AGENT_FRAMEWORK.md)：§5 设计，§7 按周的路线图。接口见 [`KNOWLEDGE_API.md`](KNOWLEDGE_API.md)、[`GRAPH_API.md`](GRAPH_API.md)。下一步（草案，等 review）：[`MULTI_AGENT_PLATFORM.md`](MULTI_AGENT_PLATFORM.md)，管理公司全部 agent 的控制面 Agent Hub。
 仓库：私有 [ITC-cloud-soft/biz-ai-agent](https://github.com/ITC-cloud-soft/biz-ai-agent)（main）。**framework 没有改动**，新包都是 `private`，没有发布到 npm。
 
+## 术语表检索的修正（2026-12-09）
+
+- **问题：** 别称和术语不是同一种语言时（例如给英文术语 `PTO` 加中文别称「年假」），中文问题里的「年假」会被换成「PTO」去检索；中文文档里没有「PTO」，就找不到了。为 README 截图准备数据时发现：试点的中文检索正确率从 80% 降到 65%。日文和中文都写汉字，所以「只让同一种文字的别称生效」也区分不开「繰越」和「结转」。
+- **改法：** 不再用术语替换员工的原话。检索同时用两种问法——员工的原话，和把别称换成术语后的问法——两边的排名合并（RRF，和向量检索、知识图谱的合并方式一样），过同样的门槛。
+- **结果（试点 60 题）：** 上面那份跨语言的术语表现在 en 16 / ja 18 / zh 16，和不用术语表时完全一样；`rollover` 这类原话找不到的问题照样能找到。原来用来演示「有害术语表」的那份也不再造成损害（员工的原话把正确的段落留在前 3 条里），所以变更闸门的测试和 README 截图换成仍然有害的一份：把常用词读成经理专用段落的标题，en-05 掉出前 3 条（同时 en-07、en-08 变对；闸门照样判为不通过，因为「现在答对的题不能变错」）。
+- **改了什么：** `packages/knowledge` 的 `glossaryQuestion` 也处理日文 / 中文的别称，`glossarySynonyms` 删掉了（它就是丢掉原话的那条路），检索服务把第二种问法作为一个额外的排名合并进来。新测试：日文问题里的「繰越」同时是英文术语的别称时，日文段落仍然排第一，英文术语的段落也一起出现。
+
 ## 统计工具、回答反馈、Word / Excel、skill（2026-12-09，计划第 4 周）
 
 **做了什么**（没有改 framework 的文件）

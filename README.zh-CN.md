@@ -54,7 +54,7 @@ LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里�
 
 <table>
 <tr><td width="50%" valign="top"><a href="docs/images/settings-glossary-zh.png"><img src="docs/images/settings-glossary-zh.png" alt="知识页：术语表的编辑和文档上传"></a></td><td width="50%" valign="top"><a href="docs/images/settings-evals-zh.png"><img src="docs/images/settings-evals-zh.png" alt="评测页：一个检索评测没通过、正在等待的术语表修改"></a></td></tr>
-<tr><td width="50%" valign="top"><b>知识</b> — 检索方式、术语表（公司的说法和员工平时的叫法）、Word / Excel / Markdown 文档（带审批）</td><td width="50%" valign="top"><b>评测</b> — 变更闸门：这次术语表修改会让 2 道题答错，所以停在待生效，只有另一位管理员能放行。版本、评测报告和回答反馈也在这里</td></tr>
+<tr><td width="50%" valign="top"><b>知识</b> — 检索方式、术语表（公司的说法和员工平时的叫法）、Word / Excel / Markdown 文档（带审批）</td><td width="50%" valign="top"><b>评测</b> — 变更闸门：这次术语表修改会让 1 道现在答对的题答错，所以停在待生效，只有另一位管理员能放行。版本、评测报告和回答反馈也在这里</td></tr>
 </table>
 
 第四页 **SNS** 管理 IM 机器人（13 SNS）、文档审批和报告。画面截图用虚构数据，由

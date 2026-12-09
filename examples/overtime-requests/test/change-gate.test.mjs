@@ -10,10 +10,10 @@ import { startWithPeople } from './helpers.mjs'
 const TOKEN = 'evals-token-for-tests-0123456789abcdef'
 const MODEL_URL = 'https://models.example/v1'
 const GOOD_TERMS = [{ term: 'time off in lieu', meaning: 'Time off instead of overtime pay.', synonyms: ['TOIL'] }]
-// a glossary whose term swallows common words ("overtime", "hours", "night" … read as "payroll"): measured on this suite, one
-// English question that passes today (en-11, the night rate) stops finding its answer (a narrower list, e.g. only "salary" and
-// "wage", breaks none)
-const BAD_TERMS = [{ term: 'payroll', meaning: 'Pay for hours worked beyond the schedule.', synonyms: ['overtime', 'hours', 'extra', 'request', 'month', 'paid', 'rate', 'night', 'manager', 'approve'] }]
+// a glossary that reads common words ("overtime", "hours", "request" …) as the title of another section ("Workload review"). The
+// search keeps the employee's own words next to the glossary's reading, so most such mistakes break nothing; measured on this
+// suite, this one still pushes the right section of two English questions (en-16, en-19) out of the first three
+const BAD_TERMS = [{ term: 'Workload review', meaning: 'A check of how much overtime a team works.', synonyms: ['overtime', 'hours', 'extra', 'request', 'month', 'paid', 'rate', 'night', 'approve', 'limit'] }]
 let env
 let dir
 let admin2
@@ -111,7 +111,7 @@ test('gate on: a glossary that breaks questions fails; the author cannot apply o
   assert.equal(r.status, 202)
   const p = await settled()
   assert.equal(p.verdict.state, 'fail', JSON.stringify(p.verdict))
-  assert.deepEqual(p.knowledge.result.newlyFailing, ['en-11'], 'the questions it breaks are named')
+  assert.deepEqual(p.knowledge.result.newlyFailing, ['en-16', 'en-19'], 'the questions it breaks are named')
   assert.equal((await call('POST', `/api/agent/versions/${p.id}/apply`)).body.error, 'gate_not_passed')
 
   assert.equal((await call('POST', `/api/agent/versions/${p.id}/request-approval`)).status, 200)

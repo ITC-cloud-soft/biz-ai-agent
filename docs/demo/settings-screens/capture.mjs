@@ -76,7 +76,7 @@ try {
   await put({ gate: { enabled: true } })
   await call('PUT', '/api/agent/glossary', { cookie: admin, body: { terms: [
     { term: 'carry-over', meaning: 'Unused annual leave moved to the next year (up to 5 days, used by 31 March).', synonyms: ['rollover', 'banked days'] },
-    { term: 'overtime', meaning: 'Hours worked beyond the schedule.', synonyms: ['leave', 'vacation', 'days', 'annual', 'paid', 'holiday', 'approve', 'manager', 'request', 'sick'] },
+    { term: 'Approval rules for managers', meaning: 'What a manager may approve.', synonyms: ['leave', 'vacation', 'days', 'annual', 'paid', 'holiday', 'approve', 'request', 'sick'] },
   ] } })
   for (let i = 0; i < 200; i++) {
     const p = (await call('GET', '/api/agent/versions', { cookie: admin })).data.pending
