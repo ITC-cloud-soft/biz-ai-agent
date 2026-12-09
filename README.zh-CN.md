@@ -31,6 +31,7 @@ LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里�
 ▶ **[在浏览器里直接看 Biz AI —— 无需安装](https://biz-ai.myaiportal.net/zh/demo/speaks-first-zh.html)**
 
 [2 分钟看懂核心](#不装-dsh2-分钟看懂核心) ·
+[设置画面](#设置画面) ·
 [让回答可信](#让回答可信) ·
 [用 AI 编程工具造 agent](#用-ai-编程工具造-agent) ·
 [快速开始](#快速开始) ·
@@ -42,6 +43,19 @@ LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里�
 **像 Web 应用一样开放。** 就像 Web 应用归你自己所有一样，AI agent 也归你自己：代码在你自己的 git 里，运行在你的服务器上、
 用你选的模型；就像任何浏览器都能打开 Web 应用一样，员工从任何聊天工具（13 种 SNS）都能使用它。没有封闭平台，也没有拖拽式
 流程编辑器。
+
+## 设置画面
+
+用 biz-ai-agent 造出来的每个 agent，在业务系统里都带一个专用的设置画面 **`/agent-settings`**（给管理员用，中文、日文、英文）。
+模型、知识、评测和 SNS 都在这里设置，不用改文件。
+
+<table>
+<tr><td width="33%" valign="top"><a href="docs/images/settings-models-zh.png"><img src="docs/images/settings-models-zh.png" alt="模型页：基础模型和备用模型的地址与 key 的环境变量"></a></td><td width="33%" valign="top"><a href="docs/images/settings-glossary-zh.png"><img src="docs/images/settings-glossary-zh.png" alt="知识页：术语表的编辑和文档上传"></a></td><td width="33%" valign="top"><a href="docs/images/settings-evals-zh.png"><img src="docs/images/settings-evals-zh.png" alt="评测页：一个检索评测没通过、正在等待的术语表修改"></a></td></tr>
+<tr><td width="33%" valign="top"><b>模型</b> — 基础模型，和提供方出故障时接替回答的备用模型（只有管理员同意后才会切换）；key 留在环境变量里</td><td width="33%" valign="top"><b>知识</b> — 检索方式、术语表（公司的说法和员工平时的叫法）、Word / Excel / Markdown 文档（带审批）</td><td width="33%" valign="top"><b>评测</b> — 变更闸门：这次术语表修改会让 2 道题答错，所以停在待生效，只有另一位管理员能放行。版本、评测报告和回答反馈也在这里</td></tr>
+</table>
+
+第四页 **SNS** 管理 IM 机器人（13 SNS）、文档审批和报告。画面截图用虚构数据，由
+[`docs/demo/settings-screens/capture.mjs`](docs/demo/settings-screens/capture.mjs) 生成。
 
 biz-ai-agent 是一个完整的 AI agent 框架。agent 是在员工平常用的聊天工具（LINE、Slack、Teams、企业微信、钉钉、飞书等 13 种
 SNS）里工作的 AI 员工：**以员工本人的权限**根据公司文档回答问题，把审批卡片发给该批的人，解释"这件事为什么发给我？"，并做报告。

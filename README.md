@@ -33,6 +33,7 @@ limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh)
 ▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**
 
 [See it in 2 minutes](#see-it-in-2-minutes-without-dsh) ·
+[The settings screen](#the-settings-screen) ·
 [Trustworthy answers](#trustworthy-answers) ·
 [Build an agent with an AI coding tool](#build-an-agent-with-an-ai-coding-tool) ·
 [Quick start](#quick-start) ·
@@ -44,6 +45,19 @@ limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh)
 **Open, like a web app.** You own an AI agent the way you own a web application: the code is in your git, it runs on your
 server with the model you choose, and staff reach it from any chat (13 SNS) the way people reach a web app from any browser.
 No closed platform, no drag-and-drop flow editor.
+
+## The settings screen
+
+Every agent built with biz-ai-agent has its own settings screen, **`/agent-settings`**, inside the business system — for
+administrators, in English, Japanese and Chinese. Models, knowledge, evals and SNS are set here, not in files.
+
+<table>
+<tr><td width="33%" valign="top"><a href="docs/images/settings-models-en.png"><img src="docs/images/settings-models-en.png" alt="Models page: base model and backup model with their endpoints and key variables"></a></td><td width="33%" valign="top"><a href="docs/images/settings-glossary-en.png"><img src="docs/images/settings-glossary-en.png" alt="Knowledge page: the glossary editor and the document upload"></a></td><td width="33%" valign="top"><a href="docs/images/settings-evals-en.png"><img src="docs/images/settings-evals-en.png" alt="Evals page: a waiting glossary change that failed its retrieval evals"></a></td></tr>
+<tr><td width="33%" valign="top"><b>Models</b> — the base model and a backup that answers when the provider fails (only after an administrator consents); keys stay in environment variables</td><td width="33%" valign="top"><b>Knowledge</b> — the search method, the glossary (the company's words and what employees say instead), documents in Word, Excel or Markdown with approval</td><td width="33%" valign="top"><b>Evals</b> — the change gate: this glossary change breaks two questions, so it waits; only another administrator can let it through. Versions, eval reports and answer feedback are here too</td></tr>
+</table>
+
+The fourth page, **SNS**, manages the IM bots (13 SNS), document approvals and reports. The screenshots are made with fictional
+data by [`docs/demo/settings-screens/capture.mjs`](docs/demo/settings-screens/capture.mjs).
 
 biz-ai-agent is a complete AI agent framework. An agent is an AI employee that works in your staff's own chat (LINE, Slack,
 Teams, WeCom, DingTalk, Feishu and more — 13 SNS): it answers from company documents **with each employee's own rights**, sends
