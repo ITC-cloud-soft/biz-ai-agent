@@ -50,9 +50,12 @@ git に、動くのは自社のサーバーと自分で選んだモデルの上�
 biz-ai-agent で作るエージェントには、業務システムの中に専用の設定画面 **`/agent-settings`** が付きます（管理者用、日本語・英語・中国語）。
 モデル、知識、評価、SNS はファイルではなく、ここで設定します。
 
+<p align="center"><a href="docs/images/settings-models-ja.png"><img src="docs/images/settings-models-ja.png" alt="モデルページ：基本モデルと予備モデルの送信先とキーの変数"></a></p>
+<p><b>モデル</b> — 基本モデルと、提供元が落ちたときに答える予備モデル（管理者が同意したときだけ）。キーは環境変数のまま</p>
+
 <table>
-<tr><td width="33%" valign="top"><a href="docs/images/settings-models-ja.png"><img src="docs/images/settings-models-ja.png" alt="モデルページ：基本モデルと予備モデルの送信先とキーの変数"></a></td><td width="33%" valign="top"><a href="docs/images/settings-glossary-ja.png"><img src="docs/images/settings-glossary-ja.png" alt="知識ページ：用語集の編集と文書のアップロード"></a></td><td width="33%" valign="top"><a href="docs/images/settings-evals-ja.png"><img src="docs/images/settings-evals-ja.png" alt="評価ページ：検索の評価に不合格だった、反映待ちの用語集の変更"></a></td></tr>
-<tr><td width="33%" valign="top"><b>モデル</b> — 基本モデルと、提供元が落ちたときに答える予備モデル（管理者が同意したときだけ）。キーは環境変数のまま</td><td width="33%" valign="top"><b>知識</b> — 検索方式、用語集（会社の言葉と職員の言い換え）、Word・Excel・Markdown の文書（承認つき）</td><td width="33%" valign="top"><b>評価</b> — 変更ゲート：この用語集の変更は 2 問を正解しなくするので反映を待ち、ほかの管理者しか通せない。版、評価レポート、回答へのフィードバックもここ</td></tr>
+<tr><td width="50%" valign="top"><a href="docs/images/settings-glossary-ja.png"><img src="docs/images/settings-glossary-ja.png" alt="知識ページ：用語集の編集と文書のアップロード"></a></td><td width="50%" valign="top"><a href="docs/images/settings-evals-ja.png"><img src="docs/images/settings-evals-ja.png" alt="評価ページ：検索の評価に不合格だった、反映待ちの用語集の変更"></a></td></tr>
+<tr><td width="50%" valign="top"><b>知識</b> — 検索方式、用語集（会社の言葉と職員の言い換え）、Word・Excel・Markdown の文書（承認つき）</td><td width="50%" valign="top"><b>評価</b> — 変更ゲート：この用語集の変更は 2 問を正解しなくするので反映を待ち、ほかの管理者しか通せない。版、評価レポート、回答へのフィードバックもここ</td></tr>
 </table>
 
 4 つ目のページ **SNS** では、IM ボット（13 SNS）、文書の承認、報告を管理します。画面写真は架空のデータで
