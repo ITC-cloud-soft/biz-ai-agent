@@ -17,10 +17,19 @@
 // without waiting for the primary to fail first. After the cool-down ONE request probes the primary; success closes the breaker.
 //
 // Records: metadata only (time, model slot, outcome code, duration). Never a prompt, an answer, a key or a provider's error body.
-import { LlmError, endpointOf, headersOf } from './llm.mjs'
+//
+// Alerts (onAlert, for the SNS report to the administrators): one per change of state, never one per request —
+//   failover / failing   the breaker opened (`threshold` failures in a row): the backup answers now / there is no backup
+//   back                 the base model answers again after an alert ({ minutes } it was down)
+//   key_base / key_backup   the provider refused that model's key (401 / 403): once, until the model answers again
+//   unavailable          neither model answered a request (at most once per `unavailableEveryMs`)
+// The router sees what goes through it: the gateway (failover on) and the knowledge-graph build. Without failover DSH talks to
+// the provider directly, and only DSH's own logs see its failures.
+import { LlmError, endpointOf, headersOf, parseJsonAnswer } from './llm.mjs'
 
 export const FAILOVER_STATUS = Object.freeze([401, 403, 408, 500, 502, 503, 504, 529])
-export const DEFAULTS = Object.freeze({ threshold: 3, cooldownMs: 60_000, firstByteTimeoutMs: 30_000, idleTimeoutMs: 120_000, rateWaitMaxMs: 2_000, recent: 50 })
+export const DEFAULTS = Object.freeze({ threshold: 3, cooldownMs: 60_000, firstByteTimeoutMs: 30_000, idleTimeoutMs: 120_000, rateWaitMaxMs: 2_000, recent: 50, unavailableEveryMs: 30 * 60_000 })
+export const ALERTS = Object.freeze(['failover', 'failing', 'back', 'key_base', 'key_backup', 'unavailable'])
 const HOUR = 3_600_000
 
 /** Seconds or an HTTP date → milliseconds to wait; null when absent or unreadable. */
@@ -45,13 +54,18 @@ const sleepFor = (ms) => new Promise((r) => setTimeout(r, ms))
 export function createModelRouter({
   targets, fetch: fetchImpl = globalThis.fetch, now = () => Date.now(), sleep = sleepFor, log = () => {},
   threshold = DEFAULTS.threshold, cooldownMs = DEFAULTS.cooldownMs, firstByteTimeoutMs = DEFAULTS.firstByteTimeoutMs,
-  idleTimeoutMs = DEFAULTS.idleTimeoutMs, rateWaitMaxMs = DEFAULTS.rateWaitMaxMs,
+  idleTimeoutMs = DEFAULTS.idleTimeoutMs, rateWaitMaxMs = DEFAULTS.rateWaitMaxMs, unavailableEveryMs = DEFAULTS.unavailableEveryMs,
+  onAlert = () => {},
 } = {}) {
   if (typeof targets !== 'function') throw new TypeError('createModelRouter: targets() is required')
   const breaker = { failures: 0, openUntil: 0, probing: false }
   const buckets = new Map() // hour → { requests, ok, rejected, failed, failovers, errors: { code: n }, ms }
   const recent = [] // the last failovers / failures (metadata)
   const alerts = { primaryAuthAt: null, backupAuthAt: null }
+  const incident = { since: null, unavailableAt: -Infinity } // since: the time of the failing / failover alert
+  const alert = (kind, extra = {}) => {
+    try { Promise.resolve(onAlert({ kind, at: new Date(now()).toISOString(), ...extra })).catch(() => {}) } catch { /* a report never breaks a request */ }
+  }
 
   const bucket = () => {
     const h = Math.floor(now() / HOUR)
@@ -68,7 +82,14 @@ export function createModelRouter({
     breaker.probing = false
     const b = bucket()
     b.errors[code] = (b.errors[code] ?? 0) + 1
-    if (code === 'http_401' || code === 'http_403') alerts.primaryAuthAt = new Date(now()).toISOString()
+    if ((code === 'http_401' || code === 'http_403') && !alerts.primaryAuthAt) {
+      alerts.primaryAuthAt = new Date(now()).toISOString()
+      alert('key_base')
+    }
+    if (breaker.failures >= threshold && incident.since === null) {
+      incident.since = now()
+      alert(targets().backup ? 'failover' : 'failing', { failures: breaker.failures })
+    }
     if (breaker.failures >= threshold) {
       if (breaker.openUntil <= now()) log(`[model-router] primary failing (${code}, ${breaker.failures} in a row): backup first for ${Math.round(cooldownMs / 1000)} s`)
       breaker.openUntil = now() + cooldownMs
@@ -76,6 +97,8 @@ export function createModelRouter({
   }
   function primaryOk() {
     if (breaker.failures >= threshold) log('[model-router] primary is answering again')
+    if (incident.since !== null) alert('back', { minutes: Math.max(1, Math.round((now() - incident.since) / 60_000)) })
+    incident.since = null
     breaker.failures = 0
     breaker.openUntil = 0
     breaker.probing = false
@@ -193,11 +216,19 @@ export function createModelRouter({
         return { status: r.status, target: slot, stream: r.stream ?? null, text: r.text ?? null, contentType: r.contentType, attempts }
       }
       if (slot === 'primary') primaryFailed(r.code)
-      else if (r.code === 'http_401' || r.code === 'http_403') alerts.backupAuthAt = new Date(now()).toISOString()
+      else if ((r.code === 'http_401' || r.code === 'http_403') && !alerts.backupAuthAt) {
+        alerts.backupAuthAt = new Date(now()).toISOString()
+        alert('key_backup')
+      }
       last = r
     }
     b.failed += 1
     b.ms += now() - t0
+    // without a backup the failing alert already says it; with one, both models failed: report (not more than every 30 min)
+    if (backup && now() - incident.unavailableAt >= unavailableEveryMs) {
+      incident.unavailableAt = now()
+      alert('unavailable')
+    }
     note({ slot: order.at(-1)[0], outcome: 'failed', code: attempts.map((a) => `${a.slot}:${a.code}`).join(' '), ms: now() - t0 })
     // no model answered. Without a backup the caller sees the primary's own status (its retry rules can read it); with one, 503.
     const status = order.length === 1 && order[0][0] === 'primary' ? (last?.status || 502) : 503
@@ -252,11 +283,7 @@ export function routedChat(router, { model, retries = 2, backoffMs = 500, sleep 
       let text
       try { text = JSON.parse(out.text)?.choices?.[0]?.message?.content } catch { text = null }
       if (typeof text !== 'string') throw new LlmError('bad_answer')
-      try {
-        return JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''))
-      } catch {
-        throw new LlmError('bad_answer')
-      }
+      return parseJsonAnswer(text)
     },
   }
 }

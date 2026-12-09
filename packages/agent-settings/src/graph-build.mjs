@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto'
 import { KG_VERSION } from '@dsh-bridge/knowledge'
 import { normalize } from '@dsh-bridge/help/search'
+import { askJson } from './llm.mjs'
 
 export const MAX_ENTITIES = 20
 export const MAX_RELATIONS = 30
@@ -29,6 +30,25 @@ const cleanName = (v) => (typeof v === 'string' ? v.normalize('NFKC').replace(/\
 const cleanType = (v) => {
   const t = String(v ?? '').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '')
   return TYPE_RE.test(t) ? t : 'thing'
+}
+
+/**
+ * The shape the extraction prompt asks for → a list of problems ([] = usable). They go back to the model with the re-ask, so
+ * they are written for it. Values are never quoted (they come from a document).
+ */
+export function checkExtraction(raw) {
+  const problems = []
+  if (!Array.isArray(raw?.entities)) problems.push('"entities" must be an array')
+  if (raw?.relations !== undefined && !Array.isArray(raw.relations)) problems.push('"relations" must be an array')
+  if (problems.length) return problems
+  const bad = raw.entities.filter((e) => typeof e?.name !== 'string' || !e.name.trim() || typeof e?.type !== 'string').length
+  if (bad) problems.push(`${bad} entit${bad === 1 ? 'y has' : 'ies have'} no string "name" and "type"`)
+  const rel = raw.relations ?? []
+  const badRel = rel.filter((r) => typeof r?.from !== 'string' || typeof r?.to !== 'string' || typeof r?.type !== 'string').length
+  if (badRel) problems.push(`${badRel} relation(s) have no string "from", "to" and "type"`)
+  // a relation to an unlisted entity, or a list over the limit, is not asked again (another billed request): cleanExtraction
+  // drops / cuts those
+  return problems
 }
 
 /** One model answer → { entities, relations } with clean names / types and relations between known entities only. */
@@ -58,12 +78,13 @@ export function cleanExtraction(raw) {
  * @param {{ model, json(messages) }} o.chat   createChat(...)
  * @param {(text) => Promise<{kinds}>} [o.screen]   the personal-data screen (bridgePiiScreen): flagged names are dropped
  * @param {object} [o.previous]  the previous graph file (its extraction cache is reused)
- * @returns {Promise<{ kg, stats: { chunks, extracted, cached, failed, dropped } }>}
+ * @param {number} [o.tries]   requests per chunk at most (an answer of the wrong shape is asked again once by default)
+ * @returns {Promise<{ kg, stats: { chunks, extracted, cached, failed, dropped, reasked } }>}
  */
-export async function buildKnowledgeGraph(index, { chat, screen = null, previous = null, now = () => new Date() } = {}) {
+export async function buildKnowledgeGraph(index, { chat, screen = null, previous = null, now = () => new Date(), tries = 2 } = {}) {
   const cache = previous?.model === chat.model && previous?.extractions ? previous.extractions : {}
   const extractions = {}
-  const stats = { chunks: index.chunks.length, extracted: 0, cached: 0, failed: 0, dropped: 0 }
+  const stats = { chunks: index.chunks.length, extracted: 0, cached: 0, failed: 0, dropped: 0, reasked: 0 }
   const byKey = new Map()
   const relations = new Map()
   for (const c of index.chunks) {
@@ -72,10 +93,12 @@ export async function buildKnowledgeGraph(index, { chat, screen = null, previous
     if (ex) stats.cached += 1
     else {
       try {
-        ex = cleanExtraction(await chat.json([
+        const asked = await askJson(chat, [
           { role: 'system', content: EXTRACTION_PROMPT },
           { role: 'user', content: `Document: ${c.title}${c.heading ? `\nSection: ${c.heading}` : ''}\n\n${c.text}` },
-        ]))
+        ], { check: checkExtraction, tries })
+        stats.reasked += asked.tries - 1
+        ex = cleanExtraction(asked.value)
         if (screen) {
           const kept = []
           for (const e of ex.entities) {

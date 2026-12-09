@@ -52,7 +52,7 @@ before(async () => {
     m.url = `http://127.0.0.1:${m.server.address().port}/v1`
   }
   dir = mkdtempSync(join(tmpdir(), 'leave-failover-test-'))
-  env = await startWithPeople({ dataDir: dir, webBase: 'https://leave.example', agentEnv: { ...KEYS, AGENT_MODEL_GATEWAY_TOKEN: GATEWAY_TOKEN } })
+  env = await startWithPeople({ dataDir: dir, webBase: 'https://leave.example', agentEnv: { ...KEYS, AGENT_MODEL_GATEWAY_TOKEN: GATEWAY_TOKEN }, modelRouter: { cooldownMs: 300 } })
 })
 after(async () => {
   await env?.srv.stop()
@@ -169,4 +169,44 @@ test('failover turned off: the gateway still serves the base model, and its fail
   }
   const y = await (await fetch(`${env.srv.base}/api/agent/settings/dsh-overlay`, { headers: admin() })).text()
   assert.match(y, /apiKeyEnv: TEST_BASE_KEY/) // direct again
+})
+
+test('the administrators get an SNS report when the base model fails and when it is back — once each, counts only', async () => {
+  assert.equal((await put({ llm: { failover: { enabled: true, consent: true } } })).status, 200)
+  const alerts = async () => (await env.call('GET', '/bridge/v1/events?after=0', { headers: S })).body.events.filter((e) => e.type === 'agent.model_alert')
+  // the tests above left the base model failing (one alert per incident): it answers once, which closes that incident
+  await new Promise((r) => setTimeout(r, 350))
+  assert.equal((await gateway(chat())).headers.get('x-agent-model'), 'primary')
+  assert.deepEqual((await alerts()).map((e) => e.payload.alert), ['failover', 'back'], 'the graph build above opened the breaker once')
+  const before = (await alerts()).length
+  base.down = true
+  try {
+    for (let i = 0; i < 4; i += 1) assert.equal((await gateway(chat())).status, 200, 'the backup answers every time')
+  } finally {
+    base.down = false
+  }
+  let list = (await alerts()).slice(before)
+  assert.deepEqual(list.map((e) => [e.payload.alert, e.payload.failures]), [['failover', 3]])
+  const to = await env.srv.app.kit.hooks.recipientsFor({ type: 'agent.model_alert', payload: list[0].payload })
+  assert.equal(to.template, 'agent.model_failover')
+  assert.deepEqual(to.users.map((u) => u.role), ['admin'], 'the report roles (admin by default), nobody else')
+  assert.deepEqual(to.paramsFor(to.users[0]), { failures: 3, minutes: 0 })
+  assert.doesNotMatch(JSON.stringify(list), /PRIVATE QUESTION|key-not-real|echo/)
+
+  await new Promise((r) => setTimeout(r, 350)) // the cool-down is over: the next request probes the base model
+  assert.equal((await gateway(chat())).headers.get('x-agent-model'), 'primary')
+  list = (await alerts()).slice(before)
+  assert.deepEqual(list.map((e) => e.payload.alert), ['failover', 'back'])
+  assert.equal((await env.srv.app.kit.hooks.recipientsFor({ type: 'agent.model_alert', payload: list[1].payload })).template, 'agent.model_back')
+
+  // turned off on the SNS page: nothing is written
+  assert.equal((await put({ sns: { reportOn: { models: false } } })).status, 200)
+  base.down = true
+  try {
+    for (let i = 0; i < 3; i += 1) await gateway(chat())
+  } finally {
+    base.down = false
+  }
+  assert.equal((await alerts()).length - before, 2)
+  assert.equal((await put({ sns: { reportOn: { models: true } } })).status, 200)
 })

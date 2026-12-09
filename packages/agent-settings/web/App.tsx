@@ -47,7 +47,7 @@ async function api<R = any>(method: string, path: string, body?: unknown): Promi
 interface Settings {
   llm: { base: ModelCfg; backup: ModelCfg; failover: { enabled: boolean; consent: boolean }; embedding: ModelCfg & { enabled: boolean; dimensions: number | null } }
   knowledge: { mode: 'bm25f' | 'rag' | 'graph'; vectorStore: 'file' | 'pgvector' }
-  sns: { requireApproval: boolean; approverRoles: string[]; reportRoles: string[]; reportOn: { rebuilt: boolean; failures: boolean } }
+  sns: { requireApproval: boolean; approverRoles: string[]; reportRoles: string[]; reportOn: { rebuilt: boolean; failures: boolean; models?: boolean } }
   keyStorage: boolean
   vectorDb: { available: boolean; source: string | null }
   gateway: { available: boolean; tokenEnv: string; path: string }
@@ -676,6 +676,7 @@ function Sns({ t, cfg, lang, dark, settings, saveSettings, notify }: { t: T; cfg
           <div className="as-stack-sm">
             <Toggle checked={sns.reportOn.rebuilt} onChange={(v) => setSns({ ...sns, reportOn: { ...sns.reportOn, rebuilt: v } })} label={t('reportRebuilt')} />
             <Toggle checked={sns.reportOn.failures} onChange={(v) => setSns({ ...sns, reportOn: { ...sns.reportOn, failures: v } })} label={t('reportFailures')} />
+            <Toggle checked={sns.reportOn.models !== false} onChange={(v) => setSns({ ...sns, reportOn: { ...sns.reportOn, models: v } })} label={t('reportModels')} />
           </div>
         </Field>
         <div className="as-actions"><span /><Btn kind="primary" busy={busy} disabled={!sns.approverRoles.length || !sns.reportRoles.length} onClick={save}>{t('save')}</Btn></div>

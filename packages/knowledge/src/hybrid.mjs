@@ -77,32 +77,72 @@ export async function embedChunks(chunks, embedder, { cache = null, batch = EMBE
 
 /** The vector of a question (Float32Array). */
 export async function embedQuery(embedder, question) {
-  const [v] = checkVectors(await embedder.embed([String(question ?? '')]), 1, `embedder ${embedder.id ?? ''}`.trim())
+  // an employee is waiting: no retries (a failing question is answered with BM25F instead)
+  const [v] = checkVectors(await embedder.embed([String(question ?? '')], { retries: 0 }), 1, `embedder ${embedder.id ?? ''}`.trim())
   return v
 }
 
 /**
  * An embedder for an OpenAI-compatible POST /embeddings endpoint ({ input, model } → { data: [{ embedding, index }] }).
- *   httpEmbedder({ url, model?, headers?, dimensions?, fetch?, timeoutMs? })
+ *   httpEmbedder({ url, model?, headers?, dimensions?, fetch?, timeoutMs?, retries?, backoffMs?, maxWaitMs?, sleep? })
  * Azure OpenAI: url = https://<resource>.openai.azure.com/openai/deployments/<deployment>/embeddings?api-version=<v>,
  * headers = { 'api-key': <key from the environment> }. Keys come from the environment / secret store, never from git.
+ *
+ * Retries are bounded (each one is billed): a timeout, an unreachable endpoint, 408, 429 and 5xx are tried again up to `retries`
+ * times, with exponential backoff or the Retry-After the endpoint asks for — unless that is longer than maxWaitMs. Refusals
+ * (400, 401, 403, 404, 413 …) are not retried. embed(texts, { retries: 0 }) for a question (an employee is waiting).
  */
-export function httpEmbedder({ url, model = undefined, headers = {}, dimensions = undefined, fetch: fetchImpl = globalThis.fetch, timeoutMs = 15_000, id = null } = {}) {
+export function httpEmbedder({
+  url, model = undefined, headers = {}, dimensions = undefined, fetch: fetchImpl = globalThis.fetch, timeoutMs = 15_000, id = null,
+  retries = 2, backoffMs = 500, maxWaitMs = 10_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+} = {}) {
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new TypeError('httpEmbedder: url (http/https) is required')
-  return {
-    id: id ?? `http:${model ?? new URL(url).pathname}`,
-    async embed(texts) {
-      const res = await fetchImpl(url, {
+  async function once(texts) {
+    let res
+    try {
+      res = await fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...headers },
         body: JSON.stringify({ input: texts, ...(model ? { model } : {}), ...(dimensions ? { dimensions } : {}) }),
         signal: AbortSignal.timeout(timeoutMs),
       })
-      if (!res.ok) throw new Error(`embeddings endpoint answered ${res.status}`) // never the body: it may echo the input
-      const body = await res.json()
-      const data = Array.isArray(body?.data) ? [...body.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)) : null
-      if (!data || data.length !== texts.length) throw new Error('embeddings endpoint: unexpected answer')
-      return data.map((d) => d.embedding)
+    } catch (error) {
+      throw Object.assign(new Error(`embeddings endpoint ${error?.name === 'TimeoutError' ? 'timed out' : 'unreachable'}`), { retry: true })
+    }
+    if (!res.ok) {
+      await res.body?.cancel?.().catch(() => {})
+      // never the body: it may echo the input
+      throw Object.assign(new Error(`embeddings endpoint answered ${res.status}`), {
+        retry: res.status === 408 || res.status === 429 || res.status >= 500, wait: retryWait(res.headers?.get?.('retry-after')),
+      })
+    }
+    const body = await res.json()
+    const data = Array.isArray(body?.data) ? [...body.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)) : null
+    if (!data || data.length !== texts.length) throw new Error('embeddings endpoint: unexpected answer')
+    return data.map((d) => d.embedding)
+  }
+  return {
+    id: id ?? `http:${model ?? new URL(url).pathname}`,
+    async embed(texts, { retries: max = retries } = {}) {
+      for (let i = 0; ; i += 1) {
+        try {
+          return await once(texts)
+        } catch (error) {
+          if (!error.retry || i >= max) throw error
+          const wait = Math.max(backoffMs * 2 ** i, error.wait ?? 0)
+          if (wait > maxWaitMs) throw error
+          await sleep(wait)
+        }
+      }
     },
   }
+}
+
+/** Retry-After (seconds or an HTTP date) → milliseconds; null when absent or unreadable. */
+function retryWait(value) {
+  if (!value) return null
+  const s = Number(value)
+  if (Number.isFinite(s) && s >= 0) return Math.round(s * 1000)
+  const t = Date.parse(value)
+  return Number.isFinite(t) ? Math.max(0, t - Date.now()) : null
 }

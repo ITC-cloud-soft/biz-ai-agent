@@ -22,7 +22,7 @@ export function defaultSettings({ adminRoles = ['admin'], vectorStore = 'file' }
     // conversations and documents may then go to the backup's endpoint (asked again whenever that endpoint changes)
     llm: { base: model(), backup: model(), failover: { enabled: false, consent: false }, embedding: { enabled: false, ...model(), dimensions: null } },
     knowledge: { mode: 'bm25f', vectorStore },
-    sns: { requireApproval: true, approverRoles: [...adminRoles], reportRoles: [...adminRoles], reportOn: { rebuilt: true, failures: true } },
+    sns: { requireApproval: true, approverRoles: [...adminRoles], reportRoles: [...adminRoles], reportOn: { rebuilt: true, failures: true, models: true } },
     // the change gate (gate.mjs): off by default — every change then takes effect at once and is only recorded as a version
     gate: { ...GATE_DEFAULTS },
   }
@@ -106,7 +106,7 @@ export function applySettingsPatch(current, patch, { roles, masterKey = null, ve
     if (patch.sns.approverRoles !== undefined) next.sns.approverRoles = roleList(patch.sns.approverRoles, roles, 'sns.approverRoles')
     if (patch.sns.reportRoles !== undefined) next.sns.reportRoles = roleList(patch.sns.reportRoles, roles, 'sns.reportRoles')
     if (patch.sns.reportOn !== undefined) {
-      keys(patch.sns.reportOn, ['rebuilt', 'failures'], 'sns.reportOn')
+      keys(patch.sns.reportOn, ['rebuilt', 'failures', 'models'], 'sns.reportOn')
       for (const [k, v] of Object.entries(patch.sns.reportOn)) { if (typeof v !== 'boolean') throw new SettingsError('invalid_settings', `sns.reportOn.${k}`); next.sns.reportOn[k] = v }
     }
   }
@@ -151,7 +151,7 @@ export function publicSettings(s, { env, masterKey } = {}) {
 export function loadSettings(file, defaults) {
   if (!existsSync(file)) return structuredClone(defaults)
   const s = JSON.parse(readFileSync(file, 'utf8'))
-  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns }, gate: { ...defaults.gate, ...s.gate } }
+  return { ...structuredClone(defaults), ...s, llm: { ...structuredClone(defaults.llm), ...s.llm, failover: { ...defaults.llm.failover, ...s.llm?.failover } }, knowledge: { ...defaults.knowledge, ...s.knowledge }, sns: { ...defaults.sns, ...s.sns, reportOn: { ...defaults.sns.reportOn, ...s.sns?.reportOn } }, gate: { ...defaults.gate, ...s.gate } }
 }
 
 /** Atomic write (temp file + rename). */

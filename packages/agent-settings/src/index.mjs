@@ -23,7 +23,7 @@ import {
   GATE_DEFAULTS, REPORTS_KEPT, REPORT_MAX_BYTES, ReportError, VERSIONS_KEPT, changedSections, chatModelsInUse, checkAgentReport, compareKnowledge, gateRequirements, gateVerdict, knowledgeRunSummary, modelId,
 } from './gate.mjs'
 import { GATEWAY_MAX_BODY_BYTES, GATEWAY_PATH, GATEWAY_TOKEN_ENV, createModelGatewayHandler, gatewayTokenFrom } from './model-gateway.mjs'
-import { createModelRouter, routedChat } from './model-router.mjs'
+import { ALERTS, createModelRouter, routedChat } from './model-router.mjs'
 import { masterKeyFrom, resolveKey } from './secrets.mjs'
 import { SettingsError, applySettingsPatch, defaultSettings, loadSettings, publicSettings, writeJson } from './settings.mjs'
 import { createDocumentStore, createFileVectorStore } from './stores.mjs'
@@ -32,6 +32,8 @@ import { CSP, asset, langCookie, settingsShell } from './screen.mjs'
 
 export const SUBJECT_TYPE = 'knowledge_document'
 export const REPORT_EVENT = 'knowledge.updated'
+/** The model alert (model-router.mjs ALERTS): sent only when the system's manifest declares this event and its templates. */
+export const MODEL_ALERT_EVENT = 'agent.model_alert'
 export const MAX_DOCUMENT_BYTES = 200_000
 export const VECTOR_DB_URL_ENV = 'AGENT_VECTOR_DB_URL'
 /** The bearer token of the eval runner (e2e/agent-evals.mjs --report-to): it may hand in agent-eval reports, nothing else. */
@@ -104,8 +106,21 @@ export function createAgentSettings({
   // ── models: the base model, and the backup when failover is on (model-router.mjs). The knowledge-graph build and the AI plane
   // (through the gateway route) use the same router, so one breaker and one set of numbers describe the provider ──────────────
   const failoverOn = () => Boolean(settings.llm.failover?.enabled && settings.llm.failover?.consent)
+  // a model alert → the manifest event agent.model_alert → bridge-notify → the report roles (counts only, never a provider's text)
+  async function reportModelAlert(a) {
+    log(`[agent-settings] model alert: ${a.kind}`)
+    if (!kit || !kit.manifest.events?.[MODEL_ALERT_EVENT] || !settings.sns.reportOn.models) return
+    try {
+      await kit.tx(async (t) => kit.emitEvent(t, {
+        type: MODEL_ALERT_EVENT, aggregateType: 'agent_model', aggregateId: randomUUID(),
+        payload: { alertId: randomUUID(), alert: a.kind, ...(a.failures !== undefined ? { failures: a.failures } : {}), ...(a.minutes !== undefined ? { minutes: a.minutes } : {}) },
+      }))
+    } catch (error) {
+      log(`[agent-settings] model alert not recorded: ${error?.message?.slice(0, 120) ?? 'error'}`)
+    }
+  }
   const modelRouter = createModelRouter({
-    fetch, now: () => now().getTime(), log, ...routerOptions,
+    fetch, now: () => now().getTime(), log, onAlert: reportModelAlert, ...routerOptions,
     targets: () => ({
       primary: { cfg: settings.llm.base, key: keyOf(settings.llm.base) },
       backup: failoverOn() ? { cfg: settings.llm.backup, key: keyOf(settings.llm.backup) } : null,
@@ -130,7 +145,7 @@ export function createAgentSettings({
     let svc
     if (mode === 'rag') {
       try {
-        const embedder = createEmbedder(s.llm.embedding, keyOf(s.llm.embedding), { fetch })
+        const embedder = createEmbedder(s.llm.embedding, keyOf(s.llm.embedding), { fetch, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
         const store = s.knowledge.vectorStore === 'pgvector' ? await pgvector() : vectors
         const keys = index.chunks.map((c) => `${embedder.id}\u0000${embeddingTextOf(c)}`)
         const cache = await store.cache(keys)
@@ -161,12 +176,12 @@ export function createAgentSettings({
         // the router serves the APPLIED base model; a candidate with another base model extracts with that model directly
         const chat = modelId(s.llm.base) === modelId(settings.llm.base)
           ? routedChat(modelRouter, { model: s.llm.base.model, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
-          : createChat(s.llm.base, keyOf(s.llm.base), { fetch })
+          : createChat(s.llm.base, keyOf(s.llm.base), { fetch, ...(routerOptions.sleep ? { sleep: routerOptions.sleep } : {}) })
         const previous = existsSync(files.graph) ? JSON.parse(readFileSync(files.graph, 'utf8')) : null
         const { kg, stats: g } = await buildKnowledgeGraph(index, { chat, screen: ctx.screen, previous, now })
         writeJson(files.graph, kg)
         if (g.failed) failed.push(`graph:${g.failed}_chunk(s)_failed`)
-        stats = { entities: kg.entities.length, relations: kg.relations.length, extracted: g.extracted, cached: g.cached, dropped: g.dropped }
+        stats = { entities: kg.entities.length, relations: kg.relations.length, extracted: g.extracted, cached: g.cached, dropped: g.dropped, reasked: g.reasked }
         svc = createKnowledgeService(index, { ...options, graph: kg })
       } catch (error) {
         failed.push(`graph:${error?.code ?? 'failed'}`)
@@ -489,6 +504,17 @@ export function createAgentSettings({
   /** The knowledge.updated report: the report roles, numbers only. */
   function recipientsFor(own = null) {
     return async (event, c) => {
+      if (event.type === MODEL_ALERT_EVENT) {
+        const p = event.payload ?? {}
+        if (!ALERTS.includes(p.alert)) return null
+        return {
+          users: await kit.hooks.employees.list({ roles: settings.sns.reportRoles }),
+          template: `agent.model_${p.alert}`,
+          dedupeKey: `${MODEL_ALERT_EVENT}:${p.alertId}`,
+          link: '/agent-settings',
+          paramsFor: () => ({ failures: Number(p.failures) || 0, minutes: Number(p.minutes) || 0 }),
+        }
+      }
       if (event.type !== REPORT_EVENT) return own ? own(event, c) : null
       const users = await kit.hooks.employees.list({ roles: settings.sns.reportRoles })
       const p = event.payload ?? {}
@@ -841,10 +867,10 @@ export function createAgentSettings({
   }
 }
 
-export { buildKnowledgeGraph, cleanExtraction, EXTRACTION_PROMPT } from './graph-build.mjs'
-export { createChat, createEmbedder, dshOverlay, testConnection, endpointOf, LlmError, DSH_RETRY_POLICY } from './llm.mjs'
+export { buildKnowledgeGraph, checkExtraction, cleanExtraction, EXTRACTION_PROMPT } from './graph-build.mjs'
+export { askJson, createChat, createEmbedder, dshOverlay, testConnection, endpointOf, isRetryable, LlmError, parseJsonAnswer, DSH_RETRY_POLICY, RETRY_DEFAULTS, withRetries } from './llm.mjs'
 export { FEEDBACK_REASONS, evalCaseDraft, feedbackProposalKind, parseFeedback } from './feedback.mjs'
-export { createModelRouter, routedChat, classifyStatus, retryAfterMs, FAILOVER_STATUS } from './model-router.mjs'
+export { ALERTS, createModelRouter, routedChat, classifyStatus, retryAfterMs, FAILOVER_STATUS } from './model-router.mjs'
 export { createModelGatewayHandler, gatewayTokenFrom, GATEWAY_TOKEN_ENV, GATEWAY_PATH } from './model-gateway.mjs'
 export { MASTER_KEY_ENV, masterKeyFrom, seal, unseal, resolveKey, keyStatus } from './secrets.mjs'
 export { MODES, KINDS, SettingsError, applySettingsPatch, defaultSettings, publicSettings } from './settings.mjs'

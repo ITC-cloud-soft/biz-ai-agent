@@ -61,11 +61,29 @@ request to another model. The switch therefore sits below DSH, in this plugin:
 - **Health** (`GET /api/agent/models/health`, admins; shown on the Models page): the last 24 hours as numbers — requests, success
   rate, answers by the backup, failures, the breaker, a refused-key alert, the recent failovers with their codes. Metadata only:
   never a prompt, an answer, a key or a provider's error body. Kept in memory (a restart clears it).
+- **SNS reports** (the manifest event `agent.model_alert`, when the system declares it; "the AI's model has a problem, or recovers"
+  on the SNS page, on by default): one report per change of state, to the report roles — the breaker opened (`agent.model_failover`
+  with a backup, `agent.model_failing` without one), the base model is back (`agent.model_back`, with the minutes it was down), a
+  refused key (`agent.model_key_base` / `agent.model_key_backup`, once until that model answers again), neither model answered
+  (`agent.model_unavailable`, at most every 30 minutes). Counts only. The router sees what goes through it: the gateway and the
+  knowledge-graph build; with failover off DSH talks to the provider directly and only DSH's logs see its failures.
+
+## Retries and structured output (the business side's own model calls)
+
+- **Bounded retries** (`withRetries`, `createChat`, and `httpEmbedder` in `@dsh-bridge/knowledge`): unreachable, timeout, 408, 429
+  and 5xx are tried again at most 2 times (0.5 s, 1 s, or the provider's `Retry-After` when longer; a wait over 10 s is not waited
+  for). A refused request (400, 401, 403, 404, 413 …) is never sent again. An employee's question is embedded once, with no retry
+  (a failure is answered with BM25F); the connection test sends exactly one request.
+- **Structured output** (`askJson(chat, messages, { check, tries = 2 })`): one JSON object, checked by `check(value)` → a list of
+  problems. Not JSON, or problems: the model is asked again with its answer and the problems, at most `tries` requests in all (each
+  one is billed); still wrong → `LlmError('bad_answer')` with `.problems`. The knowledge-graph build uses it (`checkExtraction`):
+  only an unusable shape is asked again; a relation to an unlisted entity or a list over the limit is cut, as before, and costs no
+  second request. The build's numbers show `reasked`.
 
 Limits to know: a stream that breaks after its first bytes cannot be continued by another model — the caller sees a broken response
 and retries (the breaker has counted it); a request too long for the backup's context window fails there (the windows are not
 compared); request parameters are passed as they are (a parameter only one provider knows may be refused by the other); failovers
-are shown on the screen and logged, not yet reported over SNS. Verified on a real DSH by this repository's `npm run e2e` (DSH starts
+are shown on the screen, logged and reported over SNS (above). Verified on a real DSH by this repository's `npm run e2e` (DSH starts
 with the settings screen's own overlay, so every scenario runs through the gateway, streams and tool calls included; then the base
 model down, back, and both models down). The models in every test are mock OpenAI-compatible servers: **not yet run against a
 real provider**.

@@ -189,7 +189,10 @@ may use it through delegation). So write the business code and the manifest in t
     plugin, `knowledge_document` (`link: "/handbook/{id}"`). Copy them.
   - `events`: the three framework events (`approval.requested`, `approval.decided`, `sns_identity.unlinked`), `knowledge.updated`
     (aggregate `knowledge_document`, payload `[buildId, documents, chunks, rejected, failed]`, `notify: { template:
-    knowledge.updated }`, with its template of four integer params) and your business events. Payloads are IDs, dates, counts
+    knowledge.updated }`, with its template of four integer params), `agent.model_alert` (no aggregate, payload `[alertId, alert,
+    failures, minutes]`, `notify: { template: agent.model_failover, variants: [...] }` and its six templates — copy the block and
+    the templates from `examples/leave-requests-knowledge/bridge.manifest.yaml`; without it a failing model is reported on the
+    screen only) and your business events. Payloads are IDs, dates, counts
     and states only (never an amount, a name or a note); give each notifying event a `label` and a `description` (the employee's
     notification settings show them). `audienceRules` with `includes: [author]` when the requester is told too.
   - `tools`: one read tool per `/api/*` GET the AI may call, **plus** `<ns>_knowledge_search` (`GET /bridge/v1/knowledge/search`,

@@ -84,6 +84,13 @@ events:
     severity: info
     audience: { roles: [admin, manager] }
     notify: { template: knowledge.updated }
+  agent.model_alert:
+    label: AI model alert
+    description: The AI's model needs attention (the base model failing, back again, a key refused, no model answering). Sent once per change, counts only.
+    payload: [alertId, alert, failures, minutes]
+    severity: warning
+    audience: { roles: [admin] }
+    notify: { template: agent.model_failover, variants: [agent.model_failing, agent.model_back, agent.model_key_base, agent.model_key_backup, agent.model_unavailable] }
   sns_identity.unlinked:
     label: Chat link removed
     aggregate: sns_identity
@@ -96,6 +103,35 @@ templates:
     intent: info
     description: "The AI's knowledge was rebuilt: {documents} document(s), {chunks} section(s); {rejected} left out for personal data, {failed} problem(s)."
     params: { documents: { type: integer }, chunks: { type: integer }, rejected: { type: integer }, failed: { type: integer } }
+  agent.model_failover:
+    intent: action
+    action: Check the base model's provider (status page, key, quota) on the Models page.
+    description: "The AI's base model failed {failures} times in a row. The backup model is answering for now."
+    params: { failures: { type: integer } }
+  agent.model_failing:
+    intent: urgent
+    action: Check the base model's provider (status page, key, quota) on the Models page, or set a backup model.
+    description: "The AI's base model failed {failures} times in a row and no backup model is set: employees cannot get answers."
+    params: { failures: { type: integer } }
+  agent.model_back:
+    intent: info
+    description: "The AI's base model is answering again (after about {minutes} minute(s))."
+    params: { minutes: { type: integer } }
+  agent.model_key_base:
+    intent: urgent
+    action: Replace the base model's key on the Models page.
+    description: "The provider refused the key of the AI's base model."
+    params: {}
+  agent.model_key_backup:
+    intent: action
+    action: Replace the backup model's key on the Models page.
+    description: "The provider refused the key of the AI's backup model. Failover cannot work until it is replaced."
+    params: {}
+  agent.model_unavailable:
+    intent: urgent
+    action: Check both providers on the Models page.
+    description: "Neither the base model nor the backup model answered: employees were told the model is not available."
+    params: {}
   loan.overdue:
     intent: action
     action: Return the item, or agree a new due date in Equipment Loans.

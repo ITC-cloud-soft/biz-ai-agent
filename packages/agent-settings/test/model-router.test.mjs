@@ -318,3 +318,46 @@ test('the gateway endpoint: its own bearer token (404 without one configured, 40
   assert.equal(stream.headers.get('x-agent-model'), 'primary')
   assert.equal(await stream.text(), 'data: {"a":1}\n\ndata: [DONE]\n\n')
 })
+
+test('alerts: one per change of state — failover, back, a refused key, neither model answering (not more than every 30 min)', async () => {
+  const alerts = []
+  let primaryDown = true
+  let backupDown = false
+  const m = make({
+    [P]: () => (primaryDown ? new Response('down', { status: 503 }) : OK('p')),
+    [B]: () => (backupDown ? new Response('down', { status: 502 }) : OK('b')),
+  }, { onAlert: (a) => alerts.push(a) })
+  for (let i = 0; i < 5; i += 1) await m.router.request(body())
+  assert.deepEqual(alerts.map((a) => [a.kind, a.failures]), [['failover', 3]], 'the breaker opened once: one alert, not one per request')
+  m.tick(61_000)
+  primaryDown = false
+  await m.router.request(body())
+  assert.deepEqual(alerts.map((a) => a.kind), ['failover', 'back'])
+  assert.equal(alerts[1].minutes, 1)
+  await m.router.request(body())
+  assert.equal(alerts.length, 2, 'all quiet again: nothing more')
+
+  // both down: "unavailable" at most every 30 minutes
+  primaryDown = true
+  backupDown = true
+  for (let i = 0; i < 4; i += 1) await m.router.request(body())
+  assert.deepEqual(alerts.slice(2).map((a) => a.kind), ['unavailable', 'failover'])
+  m.tick(31 * 60_000)
+  await m.router.request(body())
+  assert.equal(alerts.filter((a) => a.kind === 'unavailable').length, 2)
+  assert.doesNotMatch(JSON.stringify(alerts), /SECRET QUESTION|key-not-real|down/)
+})
+
+test('alerts: a refused key is reported once per model; without a backup the breaker reports "failing"', async () => {
+  const alerts = []
+  const m = make({ [P]: () => new Response('no', { status: 401 }), [B]: () => new Response('no', { status: 403 }) }, { onAlert: (a) => alerts.push(a) })
+  for (let i = 0; i < 3; i += 1) await m.router.request(body())
+  assert.deepEqual(alerts.map((a) => a.kind), ['key_base', 'key_backup', 'unavailable', 'failover'])
+
+  const solo = []
+  const n = make({ [P]: () => new Response('busy', { status: 500 }) }, { backup: null, onAlert: (a) => solo.push(a) })
+  for (let i = 0; i < 4; i += 1) await n.router.request(body())
+  assert.deepEqual(solo.map((a) => [a.kind, a.failures]), [['failing', 3]], 'no backup: "failing", and no separate "unavailable"')
+  const thrower = make({ [P]: () => new Response('busy', { status: 500 }) }, { backup: null, onAlert: () => { throw new Error('report broke') } })
+  for (let i = 0; i < 3; i += 1) assert.equal((await thrower.router.request(body())).status, 500, 'a broken report never breaks a request')
+})

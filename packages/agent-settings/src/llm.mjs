@@ -18,38 +18,120 @@ export function endpointOf(cfg, path) {
 }
 export const headersOf = (cfg, key) => (cfg.kind === 'azure-openai' ? { 'api-key': key } : { authorization: `Bearer ${key}` })
 
-/** A chat call that must answer one JSON object (response_format json_object; ```json fences tolerated). */
-export function createChat(cfg, key, { fetch: fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
-  if (!key) throw new LlmError('no_key')
-  const url = endpointOf(cfg, 'chat/completions')
-  return {
-    model: cfg.model,
-    async json(messages) {
-      let res
-      try {
-        res = await fetchImpl(url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', ...headersOf(cfg, key) },
-          body: JSON.stringify({ ...(cfg.kind === 'azure-openai' ? {} : { model: cfg.model }), messages, temperature: 0, response_format: { type: 'json_object' } }),
-          signal: AbortSignal.timeout(timeoutMs),
-        })
-      } catch (error) {
-        throw new LlmError(error?.name === 'TimeoutError' ? 'timeout' : 'unreachable')
-      }
-      if (!res.ok) throw new LlmError(`http_${res.status}`)
-      const body = await res.json().catch(() => null)
-      const text = body?.choices?.[0]?.message?.content
-      if (typeof text !== 'string') throw new LlmError('bad_answer')
-      try {
-        return JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''))
-      } catch {
-        throw new LlmError('bad_answer')
-      }
-    },
+// ── retries: bounded, because every retry is another billed request ──────────────────────────────────────────────────────
+// Retried: the provider did not answer (timeout, unreachable), asked to wait (429, 408) or failed on its side (5xx). Never
+// retried: the request was refused (400, 401, 403, 404, 413, 422 …) — the same request would be refused again.
+export const RETRY_DEFAULTS = Object.freeze({ retries: 2, backoffMs: 500, maxWaitMs: 10_000 })
+const sleepFor = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** True for the codes worth another try. */
+export function isRetryable(code) {
+  return code === 'timeout' || code === 'unreachable' || code === 'http_408' || code === 'http_429' || /^http_5\d\d$/.test(String(code))
+}
+
+/** Seconds or an HTTP date → milliseconds; null when absent or unreadable. */
+export function waitFrom(value, now = Date.now()) {
+  if (!value) return null
+  const s = Number(value)
+  if (Number.isFinite(s) && s >= 0) return Math.round(s * 1000)
+  const t = Date.parse(value)
+  return Number.isFinite(t) ? Math.max(0, t - now) : null
+}
+
+/**
+ * Runs fn() and retries it on a retryable LlmError: exponential backoff (backoffMs, 2×, 4× …), or the wait the provider asked for
+ * (error.wait) when that is longer. A provider that asks to wait longer than maxWaitMs is not waited for: the error goes back.
+ * onRetry(code) is called before each retry.
+ */
+export async function withRetries(fn, { retries = RETRY_DEFAULTS.retries, backoffMs = RETRY_DEFAULTS.backoffMs, maxWaitMs = RETRY_DEFAULTS.maxWaitMs, sleep = sleepFor, onRetry = () => {} } = {}) {
+  for (let i = 0; ; i += 1) {
+    try {
+      return await fn()
+    } catch (error) {
+      if (!(error instanceof LlmError) || !isRetryable(error.code) || i >= retries) throw error
+      const wait = Math.max(backoffMs * 2 ** i, error.wait ?? 0)
+      if (wait > maxWaitMs) throw error
+      onRetry(error.code)
+      await sleep(wait)
+    }
   }
 }
 
-export function createEmbedder(cfg, key, { fetch } = {}) {
+/**
+ * A chat call that must answer one JSON object (response_format json_object; ```json fences tolerated), with bounded retries
+ * (withRetries). retry = false: exactly one request (the connection test).
+ */
+export function createChat(cfg, key, { fetch: fetchImpl = globalThis.fetch, timeoutMs = TIMEOUT_MS, retry = {}, sleep } = {}) {
+  if (!key) throw new LlmError('no_key')
+  const url = endpointOf(cfg, 'chat/completions')
+  async function once(messages) {
+    let res
+    try {
+      res = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headersOf(cfg, key) },
+        body: JSON.stringify({ ...(cfg.kind === 'azure-openai' ? {} : { model: cfg.model }), messages, temperature: 0, response_format: { type: 'json_object' } }),
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+    } catch (error) {
+      throw new LlmError(error?.name === 'TimeoutError' ? 'timeout' : 'unreachable')
+    }
+    if (!res.ok) {
+      await res.body?.cancel?.().catch(() => {})
+      throw Object.assign(new LlmError(`http_${res.status}`), { wait: waitFrom(res.headers?.get?.('retry-after')) })
+    }
+    const body = await res.json().catch(() => null)
+    const text = body?.choices?.[0]?.message?.content
+    if (typeof text !== 'string') throw new LlmError('bad_answer')
+    return parseJsonAnswer(text)
+  }
+  return {
+    model: cfg.model,
+    json: (messages) => (retry === false ? once(messages) : withRetries(() => once(messages), { ...retry, ...(sleep ? { sleep } : {}) })),
+  }
+}
+
+/** A model's text → the JSON object in it (```json fences tolerated); LlmError('bad_answer') otherwise. */
+export function parseJsonAnswer(text) {
+  let v
+  try {
+    v = JSON.parse(String(text).replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''))
+  } catch {
+    throw new LlmError('bad_answer')
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new LlmError('bad_answer')
+  return v
+}
+
+/**
+ * Structured output: asks chat (createChat / routedChat) for one JSON object and checks it. check(value) returns a list of
+ * problems (strings, [] = fine). Not JSON, or problems found: the model is asked again — its answer and the problems go with the
+ * question — at most `tries` requests in all (each one is billed). Still wrong: LlmError('bad_answer') with .problems.
+ * Returns { value, tries }.
+ */
+export async function askJson(chat, messages, { check = () => [], tries = 2 } = {}) {
+  let convo = [...messages]
+  let problems = []
+  for (let n = 1; n <= tries; n += 1) {
+    let value = null
+    try {
+      value = await chat.json(convo)
+      problems = check(value) ?? []
+    } catch (error) {
+      if (!(error instanceof LlmError) || error.code !== 'bad_answer') throw error
+      problems = ['the answer was not one JSON object']
+    }
+    if (!problems.length) return { value, tries: n }
+    convo = [
+      ...messages,
+      ...(value ? [{ role: 'assistant', content: JSON.stringify(value).slice(0, 4000) }] : []),
+      { role: 'user', content: `That answer cannot be used: ${problems.slice(0, 5).join('; ')}. Answer again with ONLY the JSON object described above.` },
+    ]
+  }
+  throw Object.assign(new LlmError('bad_answer'), { problems: problems.slice(0, 5) })
+}
+
+export function createEmbedder(cfg, key, { fetch, sleep } = {}) {
   if (!key) throw new LlmError('no_key')
   return httpEmbedder({
     url: endpointOf(cfg, 'embeddings'),
@@ -58,6 +140,7 @@ export function createEmbedder(cfg, key, { fetch } = {}) {
     dimensions: cfg.dimensions ?? undefined,
     id: `${cfg.kind}:${cfg.model}${cfg.dimensions ? `:${cfg.dimensions}` : ''}`,
     ...(fetch ? { fetch } : {}),
+    ...(sleep ? { sleep } : {}),
   })
 }
 
@@ -66,11 +149,11 @@ export async function testConnection(target, cfg, key, { fetch } = {}) {
   const t0 = Date.now()
   try {
     if (target === 'embedding') {
-      const [v] = await createEmbedder(cfg, key, { fetch }).embed(['connection test'])
+      const [v] = await createEmbedder(cfg, key, { fetch }).embed(['connection test'], { retries: 0 })
       if (!Array.isArray(v) || !v.length) throw new LlmError('bad_answer')
       return { ok: true, ms: Date.now() - t0, dimensions: v.length }
     }
-    const r = await createChat(cfg, key, { fetch, timeoutMs: 20_000 }).json([
+    const r = await createChat(cfg, key, { fetch, timeoutMs: 20_000, retry: false }).json([
       { role: 'system', content: 'Answer with the JSON object {"ok": true} and nothing else.' },
       { role: 'user', content: 'connection test' },
     ])

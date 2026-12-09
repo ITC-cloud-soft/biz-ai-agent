@@ -152,3 +152,19 @@ test('screen: the app shell — language, config as JSON that cannot close its s
   assert.equal(asset('chunks/../../package.json'), null)
   assert.equal(asset('nothing.js'), null)
 })
+
+test('the model reports: on by default, also for a settings file written before they existed; the patch accepts them', async () => {
+  const { loadSettings, writeJson } = await import('../src/settings.mjs')
+  const d = defaultSettings()
+  assert.deepEqual(d.sns.reportOn, { rebuilt: true, failures: true, models: true })
+  const dir = mkdtempSync(join(tmpdir(), 'agent-settings-reporton-'))
+  try {
+    const file = join(dir, 'agent-settings.json')
+    writeJson(file, { ...d, sns: { ...d.sns, reportOn: { rebuilt: false, failures: true } } })
+    assert.deepEqual(loadSettings(file, d).sns.reportOn, { rebuilt: false, failures: true, models: true })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  assert.equal(applySettingsPatch(d, { sns: { reportOn: { models: false } } }, { roles: ROLES }).sns.reportOn.models, false)
+  assert.throws(() => applySettingsPatch(d, { sns: { reportOn: { models: 'no' } } }, { roles: ROLES }), /sns\.reportOn\.models/)
+})

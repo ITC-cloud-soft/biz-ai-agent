@@ -58,7 +58,7 @@ biz-ai-agent 的设置界面。和 knowledge、graph 一样，它是**挂到任�
 |---|---|
 | 文档发布要审批 | 开 / 关（默认开）。开的时候，上传后生成一个审批（`approval.requested`），审批卡片通过 framework 发到审批人的 SNS（LINE / Slack / Teams …），在 SNS 上按按钮或回复审批码就能决定；网页上也能决定。批准后才进索引 |
 | 审批人角色 | 默认 `admin`；上传的人自己不能批（framework 的规则） |
-| 报告 | 收报告的角色（默认 `admin`）；报告时机：重建完成 / 图谱生成完成 / 失败。报告是 manifest 的事件 `knowledge.updated`，由 bridge-notify 发送，内容只有数字（文档数、块数、被拒数、失败数） |
+| 报告 | 收报告的角色（默认 `admin`）；报告时机：重建完成 / 图谱生成完成 / 失败 / 模型出问题或恢复（2.4）。报告是 manifest 的事件 `knowledge.updated` 和 `agent.model_alert`，由 bridge-notify 发送，内容只有数字（文档数、块数、被拒数、失败数；连续失败次数、停了几分钟） |
 | 我的 SNS 连携 | 「发行连携码」按钮（framework 的 `POST /bridge/v1/me/link-codes`），把「连携 123456」发给机器人就完成了。连携只能本人做 |
 
 ### 2.4 备用模型和故障时自动切换（2026-12-08 追加）
@@ -75,7 +75,23 @@ DSH 自带的是「同一个模型的重试」，而且一个步骤用哪个模�
 | 模型网关 | `POST /agent-gateway/v1/chat/completions`（OpenAI 兼容）。打开自动切换后，给 DSH 的 overlay 指向这里；DSH 只拿到网关 token，拿不到提供方的 key |
 | 看得见 | 「模型」页显示最近 24 小时的请求数、成功率、备用模型回答的次数、失败数，熔断状态，最近的切换和原因。只有数字和代码，没有对话内容 |
 
-还没做的：切换时通过 SNS 报告管理员（现在只在画面和日志里）；在真实 DSH 和真实提供方上的实测。
+**SNS 报告（2026-12-09 追加）：** 模型出问题时发给收报告的角色，每次状态变化一条，不是每个请求一条。manifest 声明了事件 `agent.model_alert` 才发（没声明就只在画面和日志里）；SNS 页的「AI 的模型出问题或恢复时」可以关掉（默认开）。
+
+| 什么时候 | 模板 | 文面（大意） |
+|---|---|---|
+| 熔断打开（连续失败 3 次），有备用模型 | `agent.model_failover` | 基础模型连续失败 N 次，现在由备用模型回答 |
+| 熔断打开，没有备用模型 | `agent.model_failing` | 基础模型连续失败 N 次，员工得不到回答（至急） |
+| 基础模型又能回答了 | `agent.model_back` | 停了大约 N 分钟后恢复 |
+| 提供方拒绝了 key（401 / 403） | `agent.model_key_base` / `agent.model_key_backup` | 换 key；同一个模型恢复之前只报一次 |
+| 两个模型都没回答 | `agent.model_unavailable` | 最多 30 分钟一次 |
+
+路由器只看得见经过它的请求：模型网关（自动切换打开时 DSH 的全部对话）和知识图谱的生成。自动切换关着的时候 DSH 直接连提供方，它的失败只在 DSH 自己的日志里。
+
+**业务侧调模型的重试（2026-12-09 追加）：** 知识图谱的抽取和 embedding 都有上限：连不上、超时、408、429、5xx 最多再试 2 次（0.5 秒、1 秒；提供方给了 Retry-After 就按它，超过 10 秒不等）；请求被拒绝（400、401、403、404、413 …）不重试。员工提问时的 embedding 不重试（失败就用 BM25F 回答），连接测试只发一次。
+
+**结构化输出（2026-12-09 追加）：** `askJson(chat, messages, { check, tries })`：要一个 JSON 对象，`check` 返回问题列表；不是 JSON 或有问题，就把它的回答和问题一起交回去重问，最多 `tries` 次（默认 2，每次都计费），还不行就是明确的错误 `bad_answer`。知识图谱的抽取先用上：形状不对（没有 `entities` 数组、实体没有名字…）才重问；关系指向没列出的实体、超出上限这类，照旧在清理时去掉，不重问。概要里的 `reasked` 是重问了几块。
+
+还没做的：在真实 DSH 和真实提供方上实测 SNS 报告。
 
 ### 2.5 术语表（2026-12-08 追加）
 
@@ -170,7 +186,7 @@ AI（委托）不能调用其中任何一个：都是 `{ allow: ['user'] }`。�
 
 - `createAgentSettings({ dataDir, … })` 在 `createBridgeApp` 之前创建，用它的 `approvals` / `recipientsFor` 包住业务系统自己的钩子（文档的审批和报告由插件处理，其余交给原来的钩子）。
 - `createBridgeApp` 之后调用 `agent.register(bridge, { baseDocuments, … })`：插件接管知识服务（按检索方式切换）和上面的路由。
-- manifest：实体 `knowledge_document`、事件 `knowledge.updated`（带 `notify` 模板）、`web.routes` 加 `/agent-settings`。
+- manifest：实体 `knowledge_document`、事件 `knowledge.updated`（带 `notify` 模板）、`web.routes` 加 `/agent-settings`。要模型的 SNS 报告，再加事件 `agent.model_alert` 和它的 6 个模板（照抄试点的 `bridge.manifest.yaml`）。
 
 ## 6. 以后的版本（候选）
 
