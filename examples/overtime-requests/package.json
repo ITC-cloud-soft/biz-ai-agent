@@ -1,0 +1,32 @@
+{
+  "name": "@biz-ai-agent/example-overtime-requests",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Overtime requests of a fictional company (memory store, one file, conformance 52 / 52), built with the agent-builder skill: the overtime policy (en / ja / zh) searched with each employee's own rights, statistics, proposals and answer feedback",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "validate": "bridge-validate manifest bridge.manifest.yaml --strict",
+    "evals": "node evals/run.mjs",
+    "test": "node --test --test-concurrency=1 test/app.test.mjs test/conformance.test.mjs test/knowledge.test.mjs test/plugin.test.mjs test/glossary.test.mjs test/graph.test.mjs test/evals.test.mjs test/agent-evals-suite.test.mjs test/agent-settings.test.mjs test/change-gate.test.mjs test/aggregates.test.mjs test/feedback.test.mjs test/dsh-profile.test.mjs"
+  },
+  "dependencies": {
+    "@dsh-bridge/agent-settings": "0.3.0",
+    "@dsh-bridge/gateway": "^0.1.1",
+    "@dsh-bridge/aggregates": "0.0.1",
+    "@dsh-bridge/graph": "0.0.1",
+    "@dsh-bridge/knowledge": "0.0.1",
+    "@dsh-bridge/protocol": "^0.1.1",
+    "@dsh-bridge/server-kit": "^0.1.1"
+  },
+  "devDependencies": {
+    "@dsh-bridge/agent-evals": "0.0.1",
+    "@dsh-bridge/dsh-core": "^0.2.0",
+    "@dsh-bridge/plugin-graph": "0.0.1",
+    "@dsh-bridge/plugin-knowledge": "0.0.1"
+  }
+}
