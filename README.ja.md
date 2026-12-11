@@ -26,7 +26,7 @@ LangChain や Dify は、新しいエージェントとその道具を作るた�
 
 **DSH なしで、2 分で核心を見る：** 2 人の社員が同じ質問をすると、管理職には「承認の上限」の節が出て、一般社員には出ません —— [試してみる](#dsh-なしで2-分で核心を見る)。
 
-⭐ 役に立ちそうなら、土台のフレームワーク **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** に Star をお願いします。ほかの DSH 開発者が見つけやすくなります。
+⭐ 役に立ちそうなら、**このリポジトリ**に Star をお願いします。ほかの DSH 開発者が見つけやすくなります。（土台のフレームワークは **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** です。）
 🍴 自分の agent を作るときは、まず **[このリポジトリを Fork](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)** してください。agent のコード・知識・設定が自分のリポジトリに入り、そのままデプロイできます。
 
 ▶ **[Biz AI をブラウザで見る — インストール不要](https://biz-ai.myaiportal.net/demo/speaks-first-ja.html)**

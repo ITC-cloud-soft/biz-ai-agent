@@ -27,7 +27,7 @@ Agent builders such as LangChain or Dify give you a new agent and its tools. Her
 **See the core idea in 2 minutes, without DSH:** two employees ask the same question; the manager gets the section on approval
 limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh).
 
-⭐ If this is useful, please star **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**, the framework this builds on — it helps other DSH developers find it.
+⭐ If this is useful, please star **this repository** — it helps other DSH developers find it. (It builds on the framework **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**.)
 🍴 To build your own agent, **[fork this repository](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)** first: your agent's code, knowledge and settings then live in your own repo, ready to deploy.
 
 ▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**
