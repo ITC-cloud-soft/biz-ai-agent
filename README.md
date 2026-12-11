@@ -12,6 +12,8 @@
 
 **Turn any IT system into an AI agent — one business system + one DSH = one AI employee.**
 
+⭐ If this is useful, please star **this repository** — it helps other DSH developers find it. (It builds on the framework **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**.)
+
 **What it is:** a Node.js project you clone to build an AI agent for your company — open it in Claude Code or Codex,
 describe the business, and the AI builds the agent with this framework and tests it. The agent runs on
 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), DeepSeek's agent runtime, as a set of plugins, and
@@ -27,7 +29,6 @@ Agent builders such as LangChain or Dify give you a new agent and its tools. Her
 **See the core idea in 2 minutes, without DSH:** two employees ask the same question; the manager gets the section on approval
 limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh).
 
-⭐ If this is useful, please star **this repository** — it helps other DSH developers find it. (It builds on the framework **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**.)
 🍴 To build your own agent, **[fork this repository](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)** first: your agent's code, knowledge and settings then live in your own repo, ready to deploy.
 
 ▶ **[Watch Biz AI in your browser — no install](https://biz-ai.myaiportal.net/en/demo/speaks-first-en.html)**

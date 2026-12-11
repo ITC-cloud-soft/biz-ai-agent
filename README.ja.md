@@ -12,6 +12,8 @@
 
 **どんな IT システムも AI エージェントに — 業務システム 1 つ + DSH 1 つ = AI 社員 1 人。**
 
+⭐ 役に立ちそうなら、**このリポジトリ**に Star をお願いします。ほかの DSH 開発者が見つけやすくなります。（土台のフレームワークは **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** です。）
+
 **これは何か：** 自社の AI エージェントを作るために clone する Node.js プロジェクトです。Claude Code や Codex で開き、業務を
 自分の言葉で伝えると、AI がこのフレームワークでエージェントを作り、テストまで済ませます。できたエージェントは
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek のエージェント実行環境）の上でプラグインとして動き、
@@ -26,7 +28,6 @@ LangChain や Dify は、新しいエージェントとその道具を作るた�
 
 **DSH なしで、2 分で核心を見る：** 2 人の社員が同じ質問をすると、管理職には「承認の上限」の節が出て、一般社員には出ません —— [試してみる](#dsh-なしで2-分で核心を見る)。
 
-⭐ 役に立ちそうなら、**このリポジトリ**に Star をお願いします。ほかの DSH 開発者が見つけやすくなります。（土台のフレームワークは **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** です。）
 🍴 自分の agent を作るときは、まず **[このリポジトリを Fork](https://github.com/ITC-cloud-soft/biz-ai-agent/fork)** してください。agent のコード・知識・設定が自分のリポジトリに入り、そのままデプロイできます。
 
 ▶ **[Biz AI をブラウザで見る — インストール不要](https://biz-ai.myaiportal.net/demo/speaks-first-ja.html)**
