@@ -5,7 +5,9 @@
 //   out = { status, target, stream: ReadableStream | null, text: string | null, contentType }
 //
 // What moves a request to the backup (the provider is failing, another model can still answer):
-//   unreachable / timeout / no first byte / 408 / 5xx / an empty answer / 401 / 403 (a broken key — reported as an alert)
+//   unreachable / timeout / no first byte / 408 / 5xx / an empty answer / 401 / 403 (a broken key) / 402 (the provider will not
+//   bill this key: no balance, or the project's spending limit — a backup in another project or provider can still answer);
+//   401 / 402 / 403 are reported as an alert
 //   429 when the provider asks to wait longer than rateWaitMaxMs (a shorter wait is waited once on the same model)
 // What never moves (another model would fail the same way, or must not be asked):
 //   400 / 404 / 413 / 422 … — the request itself is refused. This includes a provider's content-policy refusal: the backup is
@@ -21,13 +23,16 @@
 // Alerts (onAlert, for the SNS report to the administrators): one per change of state, never one per request —
 //   failover / failing   the breaker opened (`threshold` failures in a row): the backup answers now / there is no backup
 //   back                 the base model answers again after an alert ({ minutes } it was down)
-//   key_base / key_backup   the provider refused that model's key (401 / 403): once, until the model answers again
+//   key_base / key_backup   the provider refused that model's key or will not bill it (401 / 402 / 403): once, until the model
+//                           answers again
 //   unavailable          neither model answered a request (at most once per `unavailableEveryMs`)
 // The router sees what goes through it: the gateway (failover on) and the knowledge-graph build. Without failover DSH talks to
 // the provider directly, and only DSH's own logs see its failures.
 import { LlmError, endpointOf, headersOf, parseJsonAnswer } from './llm.mjs'
 
-export const FAILOVER_STATUS = Object.freeze([401, 403, 408, 500, 502, 503, 504, 529])
+export const FAILOVER_STATUS = Object.freeze([401, 402, 403, 408, 500, 502, 503, 504, 529])
+/** The provider refused this model's key or will not bill it: reported once as key_base / key_backup. */
+const KEY_CODES = new Set(['http_401', 'http_402', 'http_403'])
 export const DEFAULTS = Object.freeze({ threshold: 3, cooldownMs: 60_000, firstByteTimeoutMs: 30_000, idleTimeoutMs: 120_000, rateWaitMaxMs: 2_000, recent: 50, unavailableEveryMs: 30 * 60_000 })
 export const ALERTS = Object.freeze(['failover', 'failing', 'back', 'key_base', 'key_backup', 'unavailable'])
 const HOUR = 3_600_000
@@ -82,7 +87,7 @@ export function createModelRouter({
     breaker.probing = false
     const b = bucket()
     b.errors[code] = (b.errors[code] ?? 0) + 1
-    if ((code === 'http_401' || code === 'http_403') && !alerts.primaryAuthAt) {
+    if (KEY_CODES.has(code) && !alerts.primaryAuthAt) {
       alerts.primaryAuthAt = new Date(now()).toISOString()
       alert('key_base')
     }
@@ -135,11 +140,12 @@ export function createModelRouter({
     if (kind !== 'ok') {
       const wait = kind === 'rate' ? retryAfterMs(res.headers.get('retry-after'), now()) : null
       let text = null
-      if (kind === 'pass') text = await res.text().catch(() => '')
+      // 402: keep the provider's text — without a backup it goes back to the caller (it says what to fix: balance or limit)
+      if (kind === 'pass' || res.status === 402) text = await res.text().catch(() => '')
       else await res.body?.cancel?.().catch(() => {})
       done()
       if (kind === 'pass') return { kind: 'pass', status: res.status, code: `http_${res.status}`, text, contentType: res.headers.get('content-type') ?? 'application/json' }
-      return { kind: 'fail', status: res.status, code: `http_${res.status}`, rate: kind === 'rate', wait }
+      return { kind: 'fail', status: res.status, code: `http_${res.status}`, rate: kind === 'rate', wait, ...(text ? { text, contentType: res.headers.get('content-type') ?? 'application/json' } : {}) }
     }
     const contentType = res.headers.get('content-type') ?? (body?.stream ? 'text/event-stream' : 'application/json')
     if (!body?.stream) {
@@ -216,7 +222,7 @@ export function createModelRouter({
         return { status: r.status, target: slot, stream: r.stream ?? null, text: r.text ?? null, contentType: r.contentType, attempts }
       }
       if (slot === 'primary') primaryFailed(r.code)
-      else if ((r.code === 'http_401' || r.code === 'http_403') && !alerts.backupAuthAt) {
+      else if (KEY_CODES.has(r.code) && !alerts.backupAuthAt) {
         alerts.backupAuthAt = new Date(now()).toISOString()
         alert('key_backup')
       }
@@ -233,6 +239,7 @@ export function createModelRouter({
     // no model answered. Without a backup the caller sees the primary's own status (its retry rules can read it); with one, 503.
     const status = order.length === 1 && order[0][0] === 'primary' ? (last?.status || 502) : 503
     const code = order.length === 1 && order[0][0] === 'primary' ? `upstream_${last?.code ?? 'failed'}` : 'model_unavailable'
+    if (status === 402 && last?.text) return { status, target: null, stream: null, contentType: last.contentType, attempts, text: last.text }
     return {
       status, target: null, stream: null, contentType: 'application/json', attempts,
       ...(last?.rate && last.wait !== null ? { retryAfter: Math.ceil(last.wait / 1000) } : {}),

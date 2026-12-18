@@ -39,7 +39,7 @@ function make(script, { backup = BACKUP, ...o } = {}) {
 
 test('classification: what fails over, what waits, what goes back to the caller', () => {
   for (const s of [200, 201]) assert.equal(classifyStatus(s), 'ok')
-  for (const s of [401, 403, 408, 500, 502, 503, 504, 529, 599]) assert.equal(classifyStatus(s), 'failover', String(s))
+  for (const s of [401, 402, 403, 408, 500, 502, 503, 504, 529, 599]) assert.equal(classifyStatus(s), 'failover', String(s))
   assert.equal(classifyStatus(429), 'rate')
   for (const s of [400, 404, 413, 422]) assert.equal(classifyStatus(s), 'pass', String(s))
   assert.equal(retryAfterMs('2'), 2000)
@@ -360,4 +360,22 @@ test('alerts: a refused key is reported once per model; without a backup the bre
   assert.deepEqual(solo.map((a) => [a.kind, a.failures]), [['failing', 3]], 'no backup: "failing", and no separate "unavailable"')
   const thrower = make({ [P]: () => new Response('busy', { status: 500 }) }, { backup: null, onAlert: () => { throw new Error('report broke') } })
   for (let i = 0; i < 3; i += 1) assert.equal((await thrower.router.request(body())).status, 500, 'a broken report never breaks a request')
+})
+
+test('402 (no balance, or the project\'s spending limit): the backup answers, reported once as a key alert without the provider\'s text', async () => {
+  const alerts = []
+  const limit = () => Response.json({ message: 'Project p-1 has reached its monthly spending limit', code: 'ACCOUNT_QUOTA' }, { status: 402 })
+  const m = make({ [P]: limit, [B]: () => OK('from backup') }, { onAlert: (a) => alerts.push(a) })
+  const out = await m.router.request(body())
+  assert.equal(out.status, 200)
+  assert.equal(out.target, 'backup')
+  await m.router.request(body())
+  assert.deepEqual(alerts.map((a) => a.kind), ['key_base'], 'once, not once per request')
+  assert.doesNotMatch(JSON.stringify(alerts), /spending limit|ACCOUNT_QUOTA|p-1/)
+
+  // without a backup the caller still gets the provider's own 402 (its message says what to fix)
+  const n = make({ [P]: limit }, { backup: null })
+  const solo = await n.router.request(body())
+  assert.equal(solo.status, 402)
+  assert.match(solo.text, /monthly spending limit/)
 })
