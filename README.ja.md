@@ -14,6 +14,8 @@
 
 ⭐ 役に立ちそうなら、**このリポジトリ**に Star をお願いします。ほかの DSH 開発者が見つけやすくなります。（土台のフレームワークは **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)** です。）
 
+**最近の更新：** モデルゲートウェイが 402（残高不足・プロジェクトの月額上限）も予備のモデルに切り替え、1 回だけ通知するようになりました（[cbd08d1](https://github.com/ITC-cloud-soft/biz-ai-agent/commit/cbd08d1)、DSH コミュニティの報告から）· 新機能を知るには **Watch → Custom → Releases** · 参加するなら：[good first issue](https://github.com/ITC-cloud-soft/biz-ai-agent/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+
 **これは何か：** 自社の AI エージェントを作るために clone する Node.js プロジェクトです。Claude Code や Codex で開き、業務を
 自分の言葉で伝えると、AI がこのフレームワークでエージェントを作り、テストまで済ませます。できたエージェントは
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek のエージェント実行環境）の上でプラグインとして動き、

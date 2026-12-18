@@ -14,6 +14,8 @@
 
 ⭐ 如果觉得有用，请给**本仓库**点个 Star —— 这能帮其他 DSH 开发者找到它。（它所基于的框架是 **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**。）
 
+**最近更新：** 模型网关把 402（余额不足、项目月消费上限）也转到备用模型并告警一次（[cbd08d1](https://github.com/ITC-cloud-soft/biz-ai-agent/commit/cbd08d1)，来自 DSH 社区的报告）· 想在新功能发布时收到通知：**Watch → Custom → Releases** · 想参与：[good first issue](https://github.com/ITC-cloud-soft/biz-ai-agent/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+
 **它是什么：** 一个你 clone 下来、用来给公司造 AI agent 的 Node.js 项目。用 Claude Code 或 Codex 打开它，用自己的话描述业务，
 AI 就会用这个框架把 agent 造出来并测试好。造出来的 agent 以一组插件的形式运行在
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek 的 agent 运行环境）上，**按每位员工本人的权限**回答。

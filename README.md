@@ -14,6 +14,8 @@
 
 ⭐ If this is useful, please star **this repository** — it helps other DSH developers find it. (It builds on the framework **[Biz AI](https://github.com/ITC-cloud-soft/biz-ai)**.)
 
+**Latest:** the model gateway now moves a 402 (no balance, or the project's spending limit) to the backup model and alerts once ([cbd08d1](https://github.com/ITC-cloud-soft/biz-ai-agent/commit/cbd08d1), from a report in the DSH community) · to hear about new features: **Watch → Custom → Releases** · want to help: [good first issues](https://github.com/ITC-cloud-soft/biz-ai-agent/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+
 **What it is:** a Node.js project you clone to build an AI agent for your company — open it in Claude Code or Codex,
 describe the business, and the AI builds the agent with this framework and tests it. The agent runs on
 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), DeepSeek's agent runtime, as a set of plugins, and
