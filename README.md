@@ -16,6 +16,8 @@
 
 **Latest:** the model gateway now moves a 402 (no balance, or the project's spending limit) to the backup model and alerts once ([cbd08d1](https://github.com/ITC-cloud-soft/biz-ai-agent/commit/cbd08d1), from a report in the DSH community) · to hear about new features: **Watch → Custom → Releases** · want to help: [good first issues](https://github.com/ITC-cloud-soft/biz-ai-agent/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
+![An AI agent, as open as a web app: describe the business and an AI coding tool builds it; the code is an ordinary Node.js project in your git; deploy it like a website with the model you choose; staff use it in their own chat with their own rights](docs/images/open-agent-en.gif)
+
 **What it is:** a Node.js project you clone to build an AI agent for your company — open it in Claude Code or Codex,
 describe the business, and the AI builds the agent with this framework and tests it. The agent runs on
 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness), DeepSeek's agent runtime, as a set of plugins, and
@@ -42,8 +44,6 @@ limits, the staff member does not — [try it](#see-it-in-2-minutes-without-dsh)
 [Quick start](#quick-start) ·
 [Manual](docs/MANUAL.en.md) · [Slides](docs/MANUAL.pptx) ·
 [Framework: biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
-
-![An AI agent, as open as a web app: describe the business and an AI coding tool builds it; the code is an ordinary Node.js project in your git; deploy it like a website with the model you choose; staff use it in their own chat with their own rights](docs/images/open-agent-en.gif)
 
 **Open, like a web app.** You own an AI agent the way you own a web application: the code is in your git, it runs on your
 server with the model you choose, and staff reach it from any chat (13 SNS) the way people reach a web app from any browser.

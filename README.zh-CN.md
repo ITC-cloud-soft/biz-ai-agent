@@ -16,6 +16,8 @@
 
 **最近更新：** 模型网关把 402（余额不足、项目月消费上限）也转到备用模型并告警一次（[cbd08d1](https://github.com/ITC-cloud-soft/biz-ai-agent/commit/cbd08d1)，来自 DSH 社区的报告）· 想在新功能发布时收到通知：**Watch → Custom → Releases** · 想参与：[good first issue](https://github.com/ITC-cloud-soft/biz-ai-agent/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
+![AI Agent，像 Web 应用一样开放：用自己的话描述业务，AI 编程工具来构建；代码是你 git 里的普通 Node.js 项目；像网站一样部署，模型由你选；员工在常用的聊天里按本人权限使用](docs/images/open-agent-zh.gif)
+
 **它是什么：** 一个你 clone 下来、用来给公司造 AI agent 的 Node.js 项目。用 Claude Code 或 Codex 打开它，用自己的话描述业务，
 AI 就会用这个框架把 agent 造出来并测试好。造出来的 agent 以一组插件的形式运行在
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek 的 agent 运行环境）上，**按每位员工本人的权限**回答。
@@ -40,8 +42,6 @@ LangChain、Dify 这类工具给你一个新的 agent 和它的工具；这里�
 [快速开始](#快速开始) ·
 [使用手册](docs/MANUAL.md) · [幻灯片](docs/MANUAL.pptx) ·
 [框架：biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
-
-![AI Agent，像 Web 应用一样开放：用自己的话描述业务，AI 编程工具来构建；代码是你 git 里的普通 Node.js 项目；像网站一样部署，模型由你选；员工在常用的聊天里按本人权限使用](docs/images/open-agent-zh.gif)
 
 **像 Web 应用一样开放。** 就像 Web 应用归你自己所有一样，AI agent 也归你自己：代码在你自己的 git 里，运行在你的服务器上、
 用你选的模型；就像任何浏览器都能打开 Web 应用一样，员工从任何聊天工具（13 种 SNS）都能使用它。没有封闭平台，也没有拖拽式

@@ -16,6 +16,8 @@
 
 **最近の更新：** モデルゲートウェイが 402（残高不足・プロジェクトの月額上限）も予備のモデルに切り替え、1 回だけ通知するようになりました（[cbd08d1](https://github.com/ITC-cloud-soft/biz-ai-agent/commit/cbd08d1)、DSH コミュニティの報告から）· 新機能を知るには **Watch → Custom → Releases** · 参加するなら：[good first issue](https://github.com/ITC-cloud-soft/biz-ai-agent/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
+![AI エージェントを、Web アプリのようにオープンに：業務を言葉で伝えると AI コーディングツールが作り、コードは自社の git にある普通の Node.js プロジェクト。Web サイトと同じようにデプロイしてモデルも自分で選び、社員はいつものチャットで本人の権限のまま使う](docs/images/open-agent-ja.gif)
+
 **これは何か：** 自社の AI エージェントを作るために clone する Node.js プロジェクトです。Claude Code や Codex で開き、業務を
 自分の言葉で伝えると、AI がこのフレームワークでエージェントを作り、テストまで済ませます。できたエージェントは
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)（DeepSeek のエージェント実行環境）の上でプラグインとして動き、
@@ -41,8 +43,6 @@ LangChain や Dify は、新しいエージェントとその道具を作るた�
 [クイックスタート](#クイックスタート) ·
 [マニュアル（英語）](docs/MANUAL.en.md) · [中国語](docs/MANUAL.md) · [スライド](docs/MANUAL.pptx) ·
 [フレームワーク: biz-ai](https://github.com/ITC-cloud-soft/biz-ai)
-
-![AI エージェントを、Web アプリのようにオープンに：業務を言葉で伝えると AI コーディングツールが作り、コードは自社の git にある普通の Node.js プロジェクト。Web サイトと同じようにデプロイしてモデルも自分で選び、社員はいつものチャットで本人の権限のまま使う](docs/images/open-agent-ja.gif)
 
 **Web アプリと同じようにオープンに。** Web アプリを自社で持つのと同じように、AI エージェントも自社で持てます。コードは自社の
 git に、動くのは自社のサーバーと自分で選んだモデルの上。どのブラウザからでも Web アプリを開けるように、社員はどのチャット
