@@ -379,3 +379,96 @@ test('402 (no balance, or the project\'s spending limit): the backup answers, re
   assert.equal(solo.status, 402)
   assert.match(solo.text, /monthly spending limit/)
 })
+
+test('a key that answers again (DSH #15965): the failure is marked recovered once, one report, the history keeps it', async () => {
+  const alerts = []
+  let broke = true
+  const limit = () => Response.json({ message: 'insufficient balance' }, { status: 402 })
+  const m = make({ [P]: () => (broke ? limit() : OK('from primary')), [B]: () => OK('from backup') }, { onAlert: (a) => alerts.push(a) })
+  for (let i = 0; i < 4; i += 1) assert.equal((await m.router.request(body())).target, 'backup')
+  assert.deepEqual(alerts.map((a) => a.kind), ['key_base', 'failover'])
+  const failedAt = m.router.health().alerts.primaryAuthAt
+  assert.deepEqual(m.router.health().keyHistory, [{ slot: 'primary', code: 'http_402', at: failedAt, recoveredAt: null }])
+
+  // the balance is topped up: after the cool-down the probe reaches the base model, which answers
+  broke = false
+  m.tick(10 * 60_000)
+  assert.equal((await m.router.request(body())).target, 'primary')
+  await m.router.request(body())
+  await m.router.request(body())
+  assert.deepEqual(alerts.map((a) => a.kind), ['key_base', 'failover', 'key_base_recovered'], 'one report for the answer: no extra "back", nothing twice')
+  assert.equal(alerts[2].minutes, 10)
+  const h = m.router.health()
+  assert.equal(h.alerts.primaryAuthAt, null)
+  assert.ok(h.alerts.primaryRecoveredAt)
+  assert.equal(h.breaker.state, 'closed')
+  // (b) the failure is kept, with the time it recovered — never deleted
+  assert.deepEqual(h.keyHistory, [{ slot: 'primary', code: 'http_402', at: failedAt, recoveredAt: h.alerts.primaryRecoveredAt }])
+  assert.equal(h.recent[0].outcome, 'recovered')
+  assert.doesNotMatch(JSON.stringify(h) + JSON.stringify(alerts), /insufficient balance/)
+
+  // it breaks again: a new alert and a second history entry; the first one stays recovered
+  broke = true
+  await m.router.request(body())
+  assert.equal(alerts.at(-1).kind, 'key_base')
+  assert.equal(m.router.health().alerts.primaryRecoveredAt, null, 'an open alert again')
+  assert.deepEqual(m.router.health().keyHistory.map((e) => Boolean(e.recoveredAt)), [false, true])
+})
+
+test('a refused request (400) is not proof that the key works: the key alert stays open', async () => {
+  const alerts = []
+  let answer = () => new Response('no', { status: 401 })
+  const m = make({ [P]: (n) => answer(n), [B]: () => OK('from backup') }, { onAlert: (a) => alerts.push(a) })
+  await m.router.request(body())
+  answer = () => new Response('{"error":"bad request"}', { status: 400 })
+  assert.equal((await m.router.request(body())).status, 400)
+  assert.ok(m.router.health().alerts.primaryAuthAt)
+  assert.deepEqual(alerts.map((a) => a.kind), ['key_base'])
+})
+
+test('the backup model\'s key recovers too: key_backup_recovered once', async () => {
+  const alerts = []
+  let backupBroke = true
+  const m = make({ [P]: () => new Response('', { status: 503 }), [B]: () => (backupBroke ? new Response('no', { status: 403 }) : OK('from backup')) }, { onAlert: (a) => alerts.push(a) })
+  await m.router.request(body())
+  backupBroke = false
+  m.tick(31 * 60_000)
+  await m.router.request(body())
+  await m.router.request(body())
+  assert.deepEqual(alerts.map((a) => a.kind).filter((k) => k.startsWith('key_')), ['key_backup', 'key_backup_recovered'])
+  assert.equal(alerts.find((a) => a.kind === 'key_backup_recovered').minutes, 31)
+  assert.deepEqual(m.router.health().keyHistory.map((e) => [e.slot, e.code, Boolean(e.recoveredAt)]), [['backup', 'http_403', true]])
+})
+
+test('re-check now: one one-token request to one model; an answer marks it recovered, a refused key opens the alert', async () => {
+  const alerts = []
+  let broke = true
+  const m = make({ [P]: () => (broke ? Response.json({ m: 'quota' }, { status: 402 }) : OK('.')), [B]: () => OK('from backup') }, { onAlert: (a) => alerts.push(a) })
+  // (c) the re-check itself finds the broken key
+  const first = await m.router.recheck('primary')
+  assert.deepEqual([first.ok, first.slot, first.code], [false, 'primary', 'http_402'])
+  assert.ok(m.router.health().alerts.primaryAuthAt)
+  assert.equal(m.to(P).at(-1).body.max_tokens, 1)
+  assert.equal(m.to(P).at(-1).body.stream, undefined)
+  assert.equal(m.to(P).at(-1).body.model, 'big-model')
+  assert.equal(m.router.health().requests, 0, 'not counted in the 24-hour numbers')
+  assert.equal(m.router.health().breaker.failures, 0, 'nor in the breaker')
+
+  broke = false
+  assert.equal((await m.router.recheck('primary')).code, 'too_soon', 'every re-check is billed: not twice within seconds')
+  m.tick(5_000)
+  const again = await m.router.recheck('primary')
+  assert.equal(again.ok, true)
+  const h = m.router.health()
+  assert.equal(h.alerts.primaryAuthAt, null)
+  assert.ok(h.alerts.primaryRecoveredAt)
+  assert.equal(h.keyHistory[0].recoveredAt, h.alerts.primaryRecoveredAt)
+  assert.deepEqual(alerts.map((a) => a.kind), ['key_base', 'key_base_recovered'])
+  m.tick(5_000)
+  assert.equal((await m.router.recheck('primary')).ok, true)
+  assert.equal(alerts.length, 2, 'a healthy model re-checked again: no report')
+
+  const solo = make({ [P]: () => OK('.') }, { backup: null })
+  assert.deepEqual(await solo.router.recheck('backup'), { ok: false, slot: 'backup', ms: 0, code: 'not_configured' })
+  await assert.rejects(() => solo.router.recheck('nope'), TypeError)
+})

@@ -727,6 +727,15 @@ export function createAgentSettings({
     })
     // the last 24 hours of the models in numbers (requests, success rate, failovers, the breaker): metadata only
     router.add('GET', '/api/agent/models/health', ADMIN, async () => ({ status: 200, body: { ok: true, health: modelRouter.health(), usage: { base: baseUse(), ...meter.summary() }, limits: { base: null, light: null, embedding: null, ...settings.limits }, failover: failoverOn(), gateway: Boolean(gatewayToken()) } }))
+    // "re-check now" on the Models page: one one-token request to the base or the backup model; an answer marks its open key
+    // alert recovered (model-router.mjs recheck). → the result (a code, never a provider's body) and the health afterwards
+    router.add('POST', '/api/agent/models/recheck', ADMIN, async ({ body }) => {
+      const b = body ?? {}
+      strictKeys(b, ['slot'])
+      if (!['base', 'backup'].includes(b.slot)) fail(400, 'invalid_slot')
+      const result = await modelRouter.recheck(b.slot === 'base' ? 'primary' : 'backup')
+      return { status: 200, body: { ok: true, result, health: modelRouter.health() } }
+    })
     // the model gateway for the AI plane (DSH): its own bearer token, checked by the handler — not a person, not a delegation
     router.add('POST', `${GATEWAY_PATH}/chat/completions`, { public: true }, createModelGatewayHandler({ router: modelRouter, token: gatewayToken, allow: () => { try { checkLimit(modelRouter.health().requests, settings.limits?.base); return true } catch { return false } } }), { maxBodyBytes: GATEWAY_MAX_BODY_BYTES })
     router.add('GET', '/api/agent/documents', ADMIN, async ({ principal }) => {

@@ -63,8 +63,13 @@ interface Use { requests: number; failed: number; retries?: number; failovers?: 
 interface Health {
   requests: number; ok: number; rejected: number; failed: number; failovers: number; successRate: number | null; avgMs: number | null
   primaryErrors: Record<string, number>; breaker: { state: 'closed' | 'open' | 'probing'; failures: number; until: string | null }
-  backup: boolean; alerts: { primaryAuthAt: string | null; backupAuthAt: string | null }; recent: { at: string; slot: string; outcome: string; code: string; ms?: number }[]
+  backup: boolean; alerts: { primaryAuthAt: string | null; backupAuthAt: string | null; primaryRecoveredAt?: string | null; backupRecoveredAt?: string | null }
+  /** refused / unbilled keys (401 / 402 / 403), newest first: a failure stays, with recoveredAt once that model answered again */
+  keyHistory?: { slot: 'primary' | 'backup'; code: string; at: string; recoveredAt: string | null }[]
+  recent: { at: string; slot: string; outcome: string; code: string; ms?: number }[]
 }
+/** POST /api/agent/models/recheck: one one-token request to one model. */
+interface Recheck { ok: boolean; slot: 'primary' | 'backup'; ms: number; code?: string }
 interface ModelCfg { kind: 'openai' | 'azure-openai'; baseUrl: string; model: string; apiKeyEnv: string; key: { set: boolean; source: string | null; hint: string | null } }
 interface Status { state: string; service?: string; mode?: string; documents?: number; chunks?: number; rejected?: number; failed?: string[]; at?: string; stats?: Record<string, unknown> }
 interface Doc { id: string; title: string; roles: string[]; status: string; uploadedAt: string; link: string | null; canDecide: boolean; kinds?: string[] }
@@ -237,6 +242,7 @@ const reasonText = (t: T, code: string) => {
   if (first === 'empty_response') return t('whyEmpty')
   if (first === 'stream_broken') return t('whyStream')
   if (first === 'http_401' || first === 'http_403') return t('whyAuth')
+  if (first === 'http_402') return t('whyBilling')
   if (first === 'http_429') return t('whyRate')
   if (/^http_5\d\d$/.test(first)) return t('whyServer', { status: first.slice(5) })
   return code
@@ -254,6 +260,20 @@ function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lan
   const loadHealth = useCallback(async () => {
     try { setHealth((await api<{ health: Health }>('GET', '/api/agent/models/health')).health) } catch { setHealth(null) }
   }, [])
+  const [checking, setChecking] = useState<'base' | 'backup' | null>(null)
+  // "re-check now": one cheap request to that model's provider; an answer marks its key alert recovered, then the state is shown
+  const recheck = async (slot: 'base' | 'backup') => {
+    setChecking(slot)
+    try {
+      const r = await api<{ result: Recheck; health: Health }>('POST', '/api/agent/models/recheck', { slot })
+      setHealth(r.health)
+      const name = slot === 'base' ? t('foSlotBase') : t('foSlotBackup')
+      if (r.result.ok) notify(t('foRecheckOk', { slot: name, ms: r.result.ms }))
+      else notify(r.result.code === 'too_soon' ? t('foRecheckSoon') : t('foRecheckNg', { slot: name, error: reasonText(t, r.result.code ?? 'failed') }), 'bad')
+    } catch (e) { notify(`${t('failed')}: ${(e as Error).message}`, 'bad') } finally { setChecking(null) }
+  }
+  const recheckBtn = (slot: 'base' | 'backup') => <Btn kind="ghost" icon="refresh" busy={checking === slot} disabled={checking !== null} onClick={() => void recheck(slot)}>{checking === slot ? t('testing') : slot === 'base' ? t('foRecheckBase') : t('foRecheckBackup')}</Btn>
+  const al = health?.alerts
   // on entry, after a change of the switch, and every 30 s while the page is open (an outage shows without a reload)
   useEffect(() => { void loadHealth(); const id = setInterval(() => void loadHealth(), 30_000); return () => clearInterval(id) }, [loadHealth, failover.enabled])
   const backupReady = Boolean(backup.baseUrl && backup.model && backup.key.set)
@@ -272,7 +292,10 @@ function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lan
       actions={<Pill tone={failover.enabled ? 'ok' : 'neutral'}>{failover.enabled ? t('foOn') : t('foOff')}</Pill>}>
       {!settings.gateway.available ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div>{t('foNoGateway', { env: settings.gateway.tokenEnv })}</div></div> : null}
       {!backupReady ? <div className="as-alert as-alert--info"><Icon name="alert" /><div>{t('foNeedBackup')}</div></div> : null}
-      {failover.enabled && health?.alerts.primaryAuthAt ? <div className="as-alert as-alert--bad"><Icon name="key" /><div><strong>{t('foAuthAlert')}</strong><div>{t('foAuthAlertHint', { at: fmtTime(health.alerts.primaryAuthAt, lang) })}</div></div></div> : null}
+      {failover.enabled && al?.primaryAuthAt ? <div className="as-alert as-alert--bad"><Icon name="key" /><div><strong>{t('foAuthAlert')}</strong><div>{t('foAuthAlertHint', { at: fmtTime(al.primaryAuthAt, lang) })}</div><div className="as-actions__buttons">{recheckBtn('base')}</div></div></div> : null}
+      {failover.enabled && al?.backupAuthAt ? <div className="as-alert as-alert--bad"><Icon name="key" /><div><strong>{t('foAuthAlertBackup')}</strong><div>{t('foAuthAlertBackupHint', { at: fmtTime(al.backupAuthAt, lang) })}</div><div className="as-actions__buttons">{recheckBtn('backup')}</div></div></div> : null}
+      {!al?.primaryAuthAt && al?.primaryRecoveredAt ? <div className="as-alert as-alert--info"><Icon name="check" /><div>{t('foRecovered', { slot: t('foSlotBase'), at: fmtTime(al.primaryRecoveredAt, lang) })}</div></div> : null}
+      {!al?.backupAuthAt && al?.backupRecoveredAt ? <div className="as-alert as-alert--info"><Icon name="check" /><div>{t('foRecovered', { slot: t('foSlotBackup'), at: fmtTime(al.backupRecoveredAt, lang) })}</div></div> : null}
       {failover.enabled && state !== 'closed' ? <div className="as-alert as-alert--warn"><Icon name="alert" /><div><strong>{t('foBreakerOpen')}</strong><div>{state === 'open' ? t('foBreakerUntil', { at: fmtTime(health?.breaker.until ?? undefined, lang) }) : t('foBreakerProbing')}</div></div></div> : null}
       <ol className="as-fo-how">
         <li>{t('foHow1')}</li><li>{t('foHow2')}</li><li>{t('foHow3')}</li><li>{t('foHow4')}</li>
@@ -289,7 +312,7 @@ function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lan
         <div className="as-actions__buttons"><Btn kind="primary" busy={busy} onClick={save} disabled={!backupReady || (enabled && !consent)}>{busy ? t('saving') : t('save')}</Btn></div>
       </div>
       <div className="as-fo-health">
-        <div className="as-fo-health__head"><strong>{t('foHealth')}</strong><Btn kind="ghost" icon="refresh" onClick={() => void loadHealth()}>{t('foRefresh')}</Btn></div>
+        <div className="as-fo-health__head"><strong>{t('foHealth')}</strong><div className="as-actions__buttons">{recheckBtn('base')}{failover.enabled && backupReady ? recheckBtn('backup') : null}<Btn kind="ghost" icon="refresh" onClick={() => void loadHealth()}>{t('foRefresh')}</Btn></div></div>
         <dl className="as-stats">
           <div><dt>{t('foRequests')}</dt><dd>{health?.requests ?? '—'}</dd></div>
           <div><dt>{t('foSuccess')}</dt><dd>{pct(health?.successRate ?? null)}</dd></div>
@@ -305,14 +328,31 @@ function Failover({ t, lang, settings, saveSettings, notify }: { t: T; lang: Lan
                 {health.recent.slice(0, 8).map((r, i) => (
                   <tr key={`${r.at}-${i}`}>
                     <td className="as-nowrap">{fmtTime(r.at, lang)}</td>
-                    <td>{r.outcome === 'failed' ? <Pill tone="bad">{t('foOutFailed')}</Pill> : r.outcome === 'stream_broken' ? <Pill tone="warn">{t('foOutBroken')}</Pill> : <Pill tone="info">{t('foOutBackup')}</Pill>}</td>
-                    <td title={r.code}>{reasonText(t, r.code)}</td>
+                    <td>{r.outcome === 'failed' ? <Pill tone="bad">{t('foOutFailed')}</Pill> : r.outcome === 'stream_broken' ? <Pill tone="warn">{t('foOutBroken')}</Pill> : r.outcome === 'recovered' ? <Pill tone="ok">{t('foOutRecovered')}</Pill> : <Pill tone="info">{t('foOutBackup')}</Pill>}</td>
+                    <td title={r.code}>{r.outcome === 'recovered' ? `${r.slot === 'backup' ? t('foSlotBackup') : t('foSlotBase')} · ${reasonText(t, r.code)}` : reasonText(t, r.code)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : <p className="as-muted">{t('foNoEvents')}</p>}
+        {health?.keyHistory?.length ? (
+          <div className="as-table-wrap as-fo-keys">
+            <table className="as-table">
+              <thead><tr><th>{t('foKeyWhen')}</th><th>{t('foKeyModel')}</th><th>{t('foWhy')}</th><th>{t('foKeyState')}</th></tr></thead>
+              <tbody>
+                {health.keyHistory.slice(0, 8).map((k, i) => (
+                  <tr key={`${k.at}-${k.slot}-${i}`}>
+                    <td className="as-nowrap">{fmtTime(k.at, lang)}</td>
+                    <td className="as-nowrap">{k.slot === 'backup' ? t('foSlotBackup') : t('foSlotBase')}</td>
+                    <td title={k.code}>{reasonText(t, k.code)}</td>
+                    <td className="as-nowrap">{k.recoveredAt ? <Pill tone="ok">{t('foKeyRecoveredAt', { at: fmtTime(k.recoveredAt, lang) })}</Pill> : <Pill tone="bad">{t('foKeyOpen')}</Pill>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </div>
     </Section>
   )

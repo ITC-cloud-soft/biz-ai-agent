@@ -83,7 +83,10 @@ DSH 自带的是「同一个模型的重试」，而且一个步骤用哪个模�
 | 熔断打开，没有备用模型 | `agent.model_failing` | 基础模型连续失败 N 次，员工得不到回答（至急） |
 | 基础模型又能回答了 | `agent.model_back` | 停了大约 N 分钟后恢复 |
 | 提供方拒绝了 key（401 / 403），或不再扣费（402：余额不足、项目的月消费上限） | `agent.model_key_base` / `agent.model_key_backup` | 换 key，或到提供方查余额・消费上限；同一个模型恢复之前只报一次。402 也会转到备用模型（备用在另一个项目或另一个提供方时有用） |
+| 那个模型的 key 又能回答了（充值、提高上限、换 key 之后） | `agent.model_key_base_recovered` / `agent.model_key_backup_recovered` | 距 key 告警大约 N 分钟后恢复；每次告警只报一次恢复，同一个回答不再另发 `agent.model_back` |
 | 两个模型都没回答 | `agent.model_unavailable` | 最多 30 分钟一次 |
+
+**key 恢复和「再确认」（2026-12-22 追加，来自 DSH 社区 #15965 的建议）：** 401 / 402 / 403 的告警在那个模型下一次真正回答（2xx）时标记为「已恢复」：记录不删，留在 key 的记录里并带上恢复时间（`keyHistory[].recoveredAt`、`alerts.primaryRecoveredAt` / `backupRecoveredAt`），「模型」页显示「{时间} 恢复」。400 这类请求被拒绝不算恢复。不想等下一个请求时，「模型」页的「再确认」按钮（`POST /api/agent/models/recheck { slot: 'base' | 'backup' }`，只给管理员）向那个模型发一个 1 token 的请求并刷新状态；同一个模型 5 秒内只发一次，不计入 24 小时的数字。记录在内存里，重启就清空。
 
 路由器只看得见经过它的请求：模型网关（自动切换打开时 DSH 的全部对话）和知识图谱的生成。自动切换关着的时候 DSH 直接连提供方，它的失败只在 DSH 自己的日志里。
 

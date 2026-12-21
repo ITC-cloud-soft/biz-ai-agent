@@ -14,13 +14,14 @@ const KEYS = { TEST_BASE_KEY: 'base-key-not-real', TEST_BACKUP_KEY: 'backup-key-
 const QUESTION = 'PRIVATE QUESTION 8841'
 
 function mockModel(name) {
-  const m = { name, down: false, chats: 0, auth: new Set(), url: '' }
+  const m = { name, down: false, refuse: 0, chats: 0, auth: new Set(), url: '' }
   m.server = http.createServer((req, res) => {
     let raw = ''
     req.on('data', (d) => { raw += d })
     req.on('end', () => {
       m.auth.add(req.headers.authorization ?? '')
       if (m.down) { res.writeHead(503); return res.end(`down, echo: ${raw}`) }
+      if (m.refuse) { res.writeHead(m.refuse, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Insufficient Balance' } })) }
       m.chats += 1
       const body = JSON.parse(raw || '{}')
       if (body.stream) {
@@ -209,4 +210,47 @@ test('the administrators get an SNS report when the base model fails and when it
   }
   assert.equal((await alerts()).length - before, 2)
   assert.equal((await put({ sns: { reportOn: { models: true } } })).status, 200)
+})
+
+test('a key that answers again (DSH #15965): "re-check now" marks the 402 recovered, one report each way, the history keeps it', async () => {
+  const alerts = async () => (await env.call('GET', '/bridge/v1/events?after=0', { headers: S })).body.events.filter((e) => e.type === 'agent.model_alert')
+  const recheck = (slot, headers = admin()) => env.call('POST', '/api/agent/models/recheck', { headers, body: { slot } })
+  // the test above left the breaker open (its reports were off): the cool-down ends, one answer closes it
+  await new Promise((r) => setTimeout(r, 350))
+  assert.equal((await gateway(chat())).headers.get('x-agent-model'), 'primary')
+  const before = (await alerts()).length
+  base.refuse = 402 // no balance
+  try {
+    const r = await gateway(chat())
+    assert.equal(r.status, 200)
+    assert.equal(r.headers.get('x-agent-model'), 'backup')
+    let h = (await health()).health
+    assert.ok(h.alerts.primaryAuthAt)
+    assert.deepEqual(h.keyHistory.map((e) => [e.slot, e.code, e.recoveredAt]), [['primary', 'http_402', null]])
+    // still no balance: the re-check says so and changes nothing else
+    const still = await recheck('base')
+    assert.deepEqual([still.status, still.body.result.ok, still.body.result.code], [200, false, 'http_402'])
+    assert.doesNotMatch(JSON.stringify(still.body), /Insufficient Balance/)
+  } finally {
+    base.refuse = 0
+  }
+  await new Promise((r) => setTimeout(r, 5_100)) // a re-check of the same model is refused for 5 s (each one is billed)
+  const ok = await recheck('base')
+  assert.equal(ok.status, 200)
+  assert.equal(ok.body.result.ok, true)
+  const h = ok.body.health
+  assert.equal(h.alerts.primaryAuthAt, null)
+  assert.ok(h.alerts.primaryRecoveredAt)
+  assert.deepEqual(h.keyHistory.map((e) => [e.slot, e.code, e.recoveredAt]), [['primary', 'http_402', h.alerts.primaryRecoveredAt]])
+  assert.deepEqual((await health()).health.keyHistory, h.keyHistory)
+  const list = (await alerts()).slice(before)
+  assert.deepEqual(list.map((e) => e.payload.alert), ['key_base', 'key_base_recovered'])
+  const to = await env.srv.app.kit.hooks.recipientsFor({ type: 'agent.model_alert', payload: list[1].payload })
+  assert.equal(to.template, 'agent.model_key_base_recovered')
+  // answering again changes nothing more
+  assert.equal((await gateway(chat())).headers.get('x-agent-model'), 'primary')
+  assert.equal((await alerts()).length - before, 2)
+  // administrators only, the two router slots only
+  assert.deepEqual([(await recheck('embedding')).status, (await recheck('embedding')).body.error], [400, 'invalid_slot'])
+  for (const headers of [env.people.manager.web, S]) assert.ok([401, 403].includes((await recheck('base', headers)).status))
 })

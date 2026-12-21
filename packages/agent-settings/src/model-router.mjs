@@ -25,7 +25,12 @@
 //   back                 the base model answers again after an alert ({ minutes } it was down)
 //   key_base / key_backup   the provider refused that model's key or will not bill it (401 / 402 / 403): once, until the model
 //                           answers again
+//   key_base_recovered / key_backup_recovered   that model answered again after such an alert ({ minutes } since the alert):
+//                           once per alert. It replaces `back` when both would be sent for the same answer. The key history keeps
+//                           the failure with its recoveredAt; nothing is deleted from it
 //   unavailable          neither model answered a request (at most once per `unavailableEveryMs`)
+// recheck(slot) asks one model once (a one-token request) on an administrator's request ("re-check now"): an answer marks an
+// open key alert recovered, a refused key opens one; the 24-hour numbers and the breaker's failure count are not touched.
 // The router sees what goes through it: the gateway (failover on) and the knowledge-graph build. Without failover DSH talks to
 // the provider directly, and only DSH's own logs see its failures.
 import { LlmError, endpointOf, headersOf, parseJsonAnswer } from './llm.mjs'
@@ -34,7 +39,11 @@ export const FAILOVER_STATUS = Object.freeze([401, 402, 403, 408, 500, 502, 503,
 /** The provider refused this model's key or will not bill it: reported once as key_base / key_backup. */
 const KEY_CODES = new Set(['http_401', 'http_402', 'http_403'])
 export const DEFAULTS = Object.freeze({ threshold: 3, cooldownMs: 60_000, firstByteTimeoutMs: 30_000, idleTimeoutMs: 120_000, rateWaitMaxMs: 2_000, recent: 50, unavailableEveryMs: 30 * 60_000 })
-export const ALERTS = Object.freeze(['failover', 'failing', 'back', 'key_base', 'key_backup', 'unavailable'])
+export const ALERTS = Object.freeze(['failover', 'failing', 'back', 'key_base', 'key_backup', 'key_base_recovered', 'key_backup_recovered', 'unavailable'])
+/** The key history (failures with their recoveredAt) keeps this many entries, newest first. */
+const KEY_HISTORY = 20
+/** A re-check of the same model is refused within this time (each one is a billed request). */
+export const RECHECK_EVERY_MS = 5_000
 const HOUR = 3_600_000
 
 /** Seconds or an HTTP date → milliseconds to wait; null when absent or unreadable. */
@@ -66,7 +75,10 @@ export function createModelRouter({
   const breaker = { failures: 0, openUntil: 0, probing: false }
   const buckets = new Map() // hour → { requests, ok, rejected, failed, failovers, errors: { code: n }, ms }
   const recent = [] // the last failovers / failures (metadata)
-  const alerts = { primaryAuthAt: null, backupAuthAt: null }
+  // primaryAuthAt / backupAuthAt: an open key alert; *RecoveredAt: when the last one was closed by an answer
+  const alerts = { primaryAuthAt: null, backupAuthAt: null, primaryRecoveredAt: null, backupRecoveredAt: null }
+  const keyHistory = [] // { slot, code, at, recoveredAt } newest first: a failure stays here, recovered or not
+  const rechecks = { primary: -Infinity, backup: -Infinity }
   const incident = { since: null, unavailableAt: -Infinity } // since: the time of the failing / failover alert
   const alert = (kind, extra = {}) => {
     try { Promise.resolve(onAlert({ kind, at: new Date(now()).toISOString(), ...extra })).catch(() => {}) } catch { /* a report never breaks a request */ }
@@ -82,15 +94,38 @@ export function createModelRouter({
     recent.unshift({ at: new Date(now()).toISOString(), ...entry })
     recent.length = Math.min(recent.length, DEFAULTS.recent)
   }
+  const AUTH = { primary: 'primaryAuthAt', backup: 'backupAuthAt' }
+  const RECOVERED = { primary: 'primaryRecoveredAt', backup: 'backupRecoveredAt' }
+  const KIND = { primary: 'key_base', backup: 'key_backup' }
+  /** A refused / unbilled key (401 / 402 / 403): one alert and one history entry until that model answers again. */
+  function keyFailed(slot, code) {
+    if (!KEY_CODES.has(code) || alerts[AUTH[slot]]) return
+    const at = new Date(now()).toISOString()
+    alerts[AUTH[slot]] = at
+    alerts[RECOVERED[slot]] = null
+    keyHistory.unshift({ slot, code, at, recoveredAt: null })
+    keyHistory.length = Math.min(keyHistory.length, KEY_HISTORY)
+    alert(KIND[slot])
+  }
+  /** The model answered: an open key alert becomes recovered (once). → true when a recovered alert was sent */
+  function keyAnswered(slot) {
+    const since = alerts[AUTH[slot]]
+    if (!since) return false
+    const at = new Date(now()).toISOString()
+    alerts[AUTH[slot]] = null
+    alerts[RECOVERED[slot]] = at
+    for (const e of keyHistory) if (e.slot === slot && e.recoveredAt === null) e.recoveredAt = at
+    note({ slot, outcome: 'recovered', code: keyHistory.find((e) => e.slot === slot)?.code ?? 'key' })
+    log(`[model-router] the ${slot} model's key answers again`)
+    alert(`${KIND[slot]}_recovered`, { minutes: Math.max(1, Math.round((now() - Date.parse(since)) / 60_000)) })
+    return true
+  }
   function primaryFailed(code) {
     breaker.failures += 1
     breaker.probing = false
     const b = bucket()
     b.errors[code] = (b.errors[code] ?? 0) + 1
-    if (KEY_CODES.has(code) && !alerts.primaryAuthAt) {
-      alerts.primaryAuthAt = new Date(now()).toISOString()
-      alert('key_base')
-    }
+    keyFailed('primary', code)
     if (breaker.failures >= threshold && incident.since === null) {
       incident.since = now()
       alert(targets().backup ? 'failover' : 'failing', { failures: breaker.failures })
@@ -100,14 +135,16 @@ export function createModelRouter({
       breaker.openUntil = now() + cooldownMs
     }
   }
-  function primaryOk() {
+  /** answered: a real answer (2xx), not a refused request (400 …): only an answer says the key works again. */
+  function primaryOk(answered = true) {
     if (breaker.failures >= threshold) log('[model-router] primary is answering again')
-    if (incident.since !== null) alert('back', { minutes: Math.max(1, Math.round((now() - incident.since) / 60_000)) })
+    // one report for one answer: a recovered key says the base model is back too
+    const recovered = answered && keyAnswered('primary')
+    if (incident.since !== null && !recovered) alert('back', { minutes: Math.max(1, Math.round((now() - incident.since) / 60_000)) })
     incident.since = null
     breaker.failures = 0
     breaker.openUntil = 0
     breaker.probing = false
-    alerts.primaryAuthAt = null
   }
 
   /** One attempt on one model. → { kind: 'ok' | 'pass' | 'fail', status, code, stream?, text?, contentType?, wait? } */
@@ -209,8 +246,8 @@ export function createModelRouter({
       attempts.push({ slot, code: r.kind === 'ok' ? 'ok' : r.code })
       if (r.kind === 'aborted') { if (slot === 'primary') breaker.probing = false; return { status: 499, target: slot, aborted: true, text: '', contentType: 'application/json', attempts } }
       if (r.kind === 'ok' || r.kind === 'pass') {
-        if (slot === 'primary') primaryOk()
-        else if (r.kind === 'ok') alerts.backupAuthAt = null
+        if (slot === 'primary') primaryOk(r.kind === 'ok')
+        else if (r.kind === 'ok') keyAnswered('backup')
         const failedOver = slot === 'backup' && attempts.length > 1
         if (r.kind === 'ok') b.ok += 1
         else b.rejected += 1
@@ -222,10 +259,7 @@ export function createModelRouter({
         return { status: r.status, target: slot, stream: r.stream ?? null, text: r.text ?? null, contentType: r.contentType, attempts }
       }
       if (slot === 'primary') primaryFailed(r.code)
-      else if (KEY_CODES.has(r.code) && !alerts.backupAuthAt) {
-        alerts.backupAuthAt = new Date(now()).toISOString()
-        alert('key_backup')
-      }
+      else keyFailed('backup', r.code)
       last = r
     }
     b.failed += 1
@@ -264,11 +298,35 @@ export function createModelRouter({
       avgMs: sum.requests ? Math.round(sum.ms / sum.requests) : null,
       primaryErrors: sum.errors,
       breaker: { state: breaker.openUntil > now() ? 'open' : breaker.failures >= threshold ? 'probing' : 'closed', failures: breaker.failures, until: breaker.openUntil > now() ? new Date(breaker.openUntil).toISOString() : null },
-      backup: Boolean(backup), alerts: { ...alerts }, recent: recent.slice(0, 20),
+      backup: Boolean(backup), alerts: { ...alerts }, keyHistory: keyHistory.map((e) => ({ ...e })), recent: recent.slice(0, 20),
     }
   }
 
-  return { request, health }
+  /**
+   * "Re-check now": one cheap request (one token, not streamed) to one model — 'primary' | 'backup'. An answer closes that model's
+   * open key alert as recovered (and, for the base model, closes the breaker like any answer); a refused key opens one. Not counted
+   * in the 24-hour numbers. → { ok, slot, ms, code? } (code: 'not_configured' without that model, 'too_soon' within
+   * RECHECK_EVERY_MS of the last re-check of the same model, else the failure's code)
+   */
+  async function recheck(slot = 'primary', { signal = null } = {}) {
+    if (slot !== 'primary' && slot !== 'backup') throw new TypeError('recheck: slot is primary or backup')
+    const target = targets()[slot] ?? null
+    if (!target) return { ok: false, slot, ms: 0, code: 'not_configured' }
+    if (now() - rechecks[slot] < RECHECK_EVERY_MS) return { ok: false, slot, ms: 0, code: 'too_soon' }
+    rechecks[slot] = now()
+    const t0 = now()
+    const r = await attempt(slot, target, { messages: [{ role: 'user', content: 'ping' }], max_tokens: 1, temperature: 0 }, signal)
+    const ms = now() - t0
+    if (r.kind === 'ok') {
+      if (slot === 'primary') primaryOk(true)
+      else keyAnswered('backup')
+      return { ok: true, slot, ms }
+    }
+    keyFailed(slot, r.code)
+    return { ok: false, slot, ms, code: r.code }
+  }
+
+  return { request, health, recheck }
 }
 
 /**

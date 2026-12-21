@@ -61,10 +61,16 @@ request to another model. The switch therefore sits below DSH, in this plugin:
 - **Health** (`GET /api/agent/models/health`, admins; shown on the Models page): the last 24 hours as numbers — requests, success
   rate, answers by the backup, failures, the breaker, a refused-key alert, the recent failovers with their codes. Metadata only:
   never a prompt, an answer, a key or a provider's error body. Kept in memory (a restart clears it).
+- **Key recovery and "re-check now"** (from a suggestion in DSH Discussions #15965): a 401 / 402 / 403 key alert is closed as
+  recovered when that model really answers again (2xx; a refused 400 does not count). The failure stays in `keyHistory` with its
+  `recoveredAt` (also `alerts.primaryRecoveredAt` / `backupRecoveredAt`); the Models page shows "recovered at <time>".
+  `POST /api/agent/models/recheck { slot: 'base' | 'backup' }` (admins; the "Re-check now" button) sends that model one one-token
+  request and returns `{ result: { ok, ms, code? }, health }`; at most one per model every 5 s, not counted in the 24-hour numbers.
 - **SNS reports** (the manifest event `agent.model_alert`, when the system declares it; "the AI's model has a problem, or recovers"
   on the SNS page, on by default): one report per change of state, to the report roles — the breaker opened (`agent.model_failover`
   with a backup, `agent.model_failing` without one), the base model is back (`agent.model_back`, with the minutes it was down), a
-  refused key (`agent.model_key_base` / `agent.model_key_backup`, once until that model answers again), neither model answered
+  refused key (`agent.model_key_base` / `agent.model_key_backup`, once until that model answers again), that key answering again
+  (`agent.model_key_base_recovered` / `agent.model_key_backup_recovered`, once per key alert, instead of `agent.model_back`), neither model answered
   (`agent.model_unavailable`, at most every 30 minutes). Counts only. The router sees what goes through it: the gateway and the
   knowledge-graph build; with failover off DSH talks to the provider directly and only DSH's logs see its failures.
 

@@ -71,6 +71,7 @@ const M = {
   approval_expired: { ja: '承認の期限（7 日）が切れました。もう一度アップロードしてください。', en: 'The approval expired (7 days). Upload the document again.', zh: '审批已过期（7 天），请重新上传文档。' },
   not_found: { ja: '見つかりませんでした。画面を読み込み直してください。', en: 'Not found. Reload the screen.', zh: '没有找到，请重新加载画面。' },
   invalid_target: { ja: 'テストする対象を選び直してください。', en: 'Choose what to test again.', zh: '请重新选择要测试的对象。' },
+  invalid_slot: { ja: '再確認するモデルを選び直してください。', en: 'Choose the model to re-check again.', zh: '请重新选择要再确认的模型。' },
   invalid_action: { ja: '操作を選び直してください。', en: 'Choose the action again.', zh: '请重新选择操作。' },
   invalid_role: { ja: '比べる役割を選び直してください。', en: 'Choose the role to compare again.', zh: '请重新选择要对比的角色。' },
   insufficient_role: { ja: 'この操作は管理者だけができます。', en: 'Only an administrator can do this.', zh: '只有管理员可以做这个操作。' },
